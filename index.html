@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BTC/USD Live Chart</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap">
+<style>
+  :root {
+    --bg: #0e0e13; --panel: #15151c; --line: #25252f;
+    --text: #ececf4; --muted: #8a8a9e; --accent: #7132f5;
+    --up: #2ebd85; --down: #f6465d;
+    color-scheme: dark;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    background: var(--bg); color: var(--text);
+    font-family: Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+    display: flex; flex-direction: column;
+    padding: env(safe-area-inset-top, 0) 0 env(safe-area-inset-bottom, 0);
+  }
+  header {
+    display: flex; flex-wrap: wrap; align-items: baseline; gap: 12px 28px;
+    padding: 16px 20px; border-bottom: 1px solid var(--line);
+  }
+  .pair { font-size: 15px; font-weight: 600; color: var(--muted); }
+  .price { font-size: 34px; font-weight: 600; font-variant-numeric: tabular-nums; letter-spacing: -0.5px; }
+  .price.up { color: var(--up); } .price.down { color: var(--down); }
+  .stats { display: flex; flex-wrap: wrap; gap: 6px 24px; font-size: 13px; color: var(--muted); }
+  .stats b { color: var(--text); font-weight: 500; font-variant-numeric: tabular-nums; margin-left: 6px; }
+  .stats .pos { color: var(--up); } .stats .neg { color: var(--down); }
+  .toolbar { display: flex; align-items: center; gap: 4px; padding: 10px 20px; border-bottom: 1px solid var(--line); }
+  .toolbar button {
+    background: none; border: 0; color: var(--muted); font: inherit; font-size: 13px; font-weight: 500;
+    padding: 6px 12px; border-radius: 6px; cursor: pointer;
+  }
+  .toolbar button:hover { color: var(--text); }
+  .toolbar button[aria-pressed="true"] { background: var(--accent); color: #fff; }
+  .toolbar button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .status { margin-left: auto; font-size: 12px; color: var(--muted); display: flex; align-items: center; gap: 6px; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
+  .dot.live { background: var(--up); }
+  #chart { flex: 1; min-height: 320px; position: relative; }
+  #msg { position: absolute; inset: 0; display: none; place-items: center; text-align: center; padding: 24px; color: var(--muted); font-size: 14px; }
+</style>
+</head>
+<body>
+<header>
+  <span class="pair">BTC/USD</span>
+  <span class="price" id="price">—</span>
+  <div class="stats">
+    <span>24h change<b id="chg">—</b></span>
+    <span>24h high<b id="hi">—</b></span>
+    <span>24h low<b id="lo">—</b></span>
+    <span>24h volume<b id="vol">—</b></span>
+  </div>
+</header>
+<div class="toolbar" id="tf">
+  <button data-i="1">1m</button>
+  <button data-i="5">5m</button>
+  <button data-i="15">15m</button>
+  <button data-i="60" aria-pressed="true">1h</button>
+  <button data-i="240">4h</button>
+  <button data-i="1440">1d</button>
+  <span class="status"><span class="dot" id="dot"></span><span id="state">Connecting</span></span>
+</div>
+<div id="chart"><div id="msg"></div></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/lightweight-charts/4.1.3/lightweight-charts.standalone.production.js"></script>
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var msg = $("msg");
+  if (!window.LightweightCharts) {
+    msg.style.display = "grid";
+    msg.textContent = "The chart library didn't load. Check your connection and reload.";
+    return;
+  }
+
+  var box = $("chart");
+  var chart = LightweightCharts.createChart(box, {
+    autoSize: true,
+    layout: { background: { color: "#0e0e13" }, textColor: "#8a8a9e", fontFamily: "Inter, system-ui, sans-serif" },
+    grid: { vertLines: { color: "#1b1b24" }, horzLines: { color: "#1b1b24" } },
+    rightPriceScale: { borderColor: "#25252f" },
+    timeScale: { borderColor: "#25252f", timeVisible: true, secondsVisible: false },
+    crosshair: { mode: 0 }
+  });
+  var candles = chart.addCandlestickSeries({
+    upColor: "#2ebd85", downColor: "#f6465d",
+    borderUpColor: "#2ebd85", borderDownColor: "#f6465d",
+    wickUpColor: "#2ebd85", wickDownColor: "#f6465d"
+  });
+  var volume = chart.addHistogramSeries({ priceFormat: { type: "volume" }, priceScaleId: "vol" });
+  chart.priceScale("vol").applyOptions({ scaleMargins: { top: 0.82, bottom: 0 } });
+
+  var interval = 60, ws = null, retry = null, lastPrice = null, gen = 0;
+  var usd = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
+  var num = new Intl.NumberFormat("en-US", { maximumFractionDigits: 2 });
+
+  function setState(live, text) {
+    $("dot").className = "dot" + (live ? " live" : "");
+    $("state").textContent = text;
+  }
+  function volColor(c) { return c.close >= c.open ? "rgba(46,189,133,.35)" : "rgba(246,70,93,.35)"; }
+  function push(c) {
+    candles.update(c);
+    volume.update({ time: c.time, value: c.volume, color: volColor(c) });
+  }
+  function showPrice(p) {
+    var el = $("price");
+    if (lastPrice !== null && p !== lastPrice) el.className = "price " + (p > lastPrice ? "up" : "down");
+    lastPrice = p;
+    el.textContent = usd.format(p);
+  }
+
+  function loadHistory(myGen) {
+    return fetch("https://api.kraken.com/0/public/OHLC?pair=XBTUSD&interval=" + interval)
+      .then(function (r) { return r.json(); })
+      .then(function (j) {
+        if (myGen !== gen) return;
+        if (j.error && j.error.length) throw new Error(j.error.join(", "));
+        var key = Object.keys(j.result).filter(function (k) { return k !== "last"; })[0];
+        var rows = j.result[key].map(function (r) {
+          return { time: r[0], open: +r[1], high: +r[2], low: +r[3], close: +r[4], volume: +r[6] };
+        });
+        candles.setData(rows);
+        volume.setData(rows.map(function (c) { return { time: c.time, value: c.volume, color: volColor(c) }; }));
+        chart.timeScale().fitContent();
+        if (rows.length) showPrice(rows[rows.length - 1].close);
+        msg.style.display = "none";
+      });
+  }
+
+  function connect(myGen) {
+    ws = new WebSocket("wss://ws.kraken.com/v2");
+    ws.onopen = function () {
+      setState(true, "Live");
+      ws.send(JSON.stringify({ method: "subscribe", params: { channel: "ohlc", symbol: ["BTC/USD"], interval: interval } }));
+      ws.send(JSON.stringify({ method: "subscribe", params: { channel: "ticker", symbol: ["BTC/USD"] } }));
+    };
+    ws.onmessage = function (e) {
+      if (myGen !== gen) return;
+      var m; try { m = JSON.parse(e.data); } catch (x) { return; }
+      if (!m.data || !m.data.length) return;
+      if (m.channel === "ohlc") {
+        m.data.forEach(function (d) {
+          push({
+            time: Math.floor(Date.parse(d.interval_begin) / 1000),
+            open: d.open, high: d.high, low: d.low, close: d.close, volume: d.volume
+          });
+          showPrice(d.close);
+        });
+      } else if (m.channel === "ticker") {
+        var t = m.data[0];
+        var pct = t.change_pct;
+        $("chg").textContent = (pct >= 0 ? "+" : "") + pct.toFixed(2) + "%";
+        $("chg").className = pct >= 0 ? "pos" : "neg";
+        $("hi").textContent = usd.format(t.high);
+        $("lo").textContent = usd.format(t.low);
+        $("vol").textContent = num.format(t.volume) + " BTC";
+      }
+    };
+    ws.onclose = function () {
+      if (myGen !== gen) return;
+      setState(false, "Reconnecting");
+      retry = setTimeout(function () { connect(myGen); }, 2000);
+    };
+    ws.onerror = function () { try { ws.close(); } catch (x) {} };
+  }
+
+  function start() {
+    gen++;
+    var myGen = gen;
+    clearTimeout(retry);
+    if (ws) { ws.onclose = null; try { ws.close(); } catch (x) {} }
+    setState(false, "Connecting");
+    loadHistory(myGen).catch(function (err) {
+      msg.style.display = "grid";
+      msg.textContent = "Couldn't load price history from Kraken (" + err.message + "). Reload to try again.";
+    });
+    connect(myGen);
+  }
+
+  $("tf").addEventListener("click", function (e) {
+    var b = e.target.closest("button[data-i]");
+    if (!b) return;
+    [].forEach.call($("tf").querySelectorAll("button"), function (x) { x.setAttribute("aria-pressed", "false"); });
+    b.setAttribute("aria-pressed", "true");
+    interval = +b.dataset.i;
+    lastPrice = null;
+    start();
+  });
+
+  start();
+})();
+</script>
+</body>
+</html>

@@ -25,7 +25,6 @@ Bitline shows the Bitcoin price against the US dollar as it moves. Candlesticks 
 - **Buys and sells.** A live order book shows buy and sell orders with depth, next to a feed of the latest trades.
 - **Indicators.** RSI, MACD, moving averages (MA 20, EMA 50) and Bollinger Bands, switched on and off with one click.
 - **Full-screen block clock.** One click shows the latest Bitcoin block number in giant type, with the time, date and live price.
-- **Four coins.** Switch between Bitcoin, Ethereum, Solana and XRP.
 - **Price alerts.** Set a price and get a notification when it's crossed, while the page is open.
 - **Live price in the tab title,** and big trades highlighted in the trades list.
 - **Block clock extras.** Halving countdown, network fees, difficulty change and the fear and greed index.

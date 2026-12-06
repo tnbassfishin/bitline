@@ -163,12 +163,6 @@
       Bitline
     </div>
     <div class="nav-right">
-      <div class="seg" id="coins" role="group" aria-label="Coin">
-        <button data-c="BTC" aria-pressed="true">BTC</button>
-        <button data-c="ETH" aria-pressed="false">ETH</button>
-        <button data-c="SOL" aria-pressed="false">SOL</button>
-        <button data-c="XRP" aria-pressed="false">XRP</button>
-      </div>
       <button class="clockbtn" id="alertBtn" type="button" aria-label="Price alerts">Alerts</button>
       <button class="clockbtn" id="clockBtn" type="button" aria-label="Open full-screen clock">
         <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 6V2h4M10 2h4v4M14 10v4h-4M6 14H2v-4"/></svg>
@@ -340,9 +334,6 @@
 
   var COINS = {
     BTC: { code: "BTC", name: "Bitcoin", sym: "₿", rest: "XBTUSD", ws: "BTC/USD" },
-    ETH: { code: "ETH", name: "Ethereum", sym: "Ξ", rest: "ETHUSD", ws: "ETH/USD" },
-    SOL: { code: "SOL", name: "Solana", sym: "◎", rest: "SOLUSD", ws: "SOL/USD" },
-    XRP: { code: "XRP", name: "XRP", sym: "✕", rest: "XRPUSD", ws: "XRP/USD" }
   };
   var COIN = COINS.BTC;
   var interval = 60, ws = null, retry = null, lastPrice = null, gen = 0, flash = null;
@@ -726,7 +717,6 @@
   function setCoin(code) {
     COIN = COINS[code] || COINS.BTC;
     $("aSym").textContent = COIN.sym; $("aName").textContent = COIN.name; $("kCoin").textContent = COIN.name;
-    [].forEach.call($("coins").querySelectorAll("button"), function (b) { b.setAttribute("aria-pressed", String(b.dataset.c === COIN.code)); });
     ["price", "chg", "hi", "lo", "vol", "kPrice", "kChg"].forEach(function (id) { $(id).textContent = "—"; });
     lastPrice = null;
   }
@@ -769,11 +759,6 @@
     if (!b) return;
     alerts.splice(+b.dataset.i, 1); renderAlerts(); save();
   });
-  $("coins").addEventListener("click", function (e) {
-    var b = e.target.closest("button[data-c]");
-    if (!b) return;
-    setCoin(b.dataset.c); save(); start();
-  });
   $("tabs").addEventListener("click", function (e) {
     var b = e.target.closest("button[data-t]");
     if (!b) return;
@@ -786,7 +771,7 @@
     [].forEach.call($("tf").querySelectorAll("button"), function (x) { x.setAttribute("aria-pressed", String(+x.dataset.i === interval)); });
   }
   if (saved.mode) Object.assign(mode, saved.mode);
-  setCoin(saved.coin || "BTC");
+  setCoin("BTC");
   renderAlerts();
   applyMode();
   start();

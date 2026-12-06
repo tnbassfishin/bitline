@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src https://api.kraken.com wss://ws.kraken.com https://mempool.space; img-src data:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src https://api.kraken.com wss://ws.kraken.com https://mempool.space https://blockstream.info; img-src data:; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <title>Bitline – Bitcoin live</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap">
@@ -54,10 +54,12 @@
     text-align: center; padding: 24px; background: var(--bg); color: var(--text); cursor: pointer;
   }
   #clock.on { display: flex; }
-  .k-date { font-size: clamp(16px, 2.4vw, 30px); color: var(--muted); margin-bottom: 2vh; }
-  .k-time { font-size: clamp(72px, 24vw, 340px); font-weight: 600; letter-spacing: -0.045em; line-height: 1; font-variant-numeric: tabular-nums; white-space: nowrap; }
-  .k-sec { font-size: .28em; color: var(--muted); letter-spacing: -0.02em; margin-left: .2em; font-weight: 500; }
-  .k-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 3vh 6vw; margin-top: 7vh; }
+  .k-label { font-size: clamp(14px, 2vw, 26px); color: var(--muted); margin-bottom: 1vh; }
+  .k-block { font-size: clamp(64px, 19vw, 340px); font-weight: 600; letter-spacing: -0.045em; line-height: 1; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .k-age { font-size: clamp(14px, 2vw, 26px); color: var(--muted); margin-top: 2vh; }
+  .k-item b.k-clock { font-size: clamp(24px, 3.4vw, 52px); white-space: nowrap; }
+  .k-sec { font-size: .45em; color: var(--muted); letter-spacing: -0.02em; margin-left: .2em; font-weight: 500; }
+  .k-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 3vh 6vw; margin-top: 8vh; align-items: flex-end; }
   .k-item span { display: block; font-size: clamp(12px, 1.5vw, 18px); color: var(--muted); margin-bottom: 6px; }
   .k-item b { font-size: clamp(22px, 3.6vw, 52px); font-weight: 600; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
   .k-hint { position: absolute; bottom: calc(20px + env(safe-area-inset-bottom, 0px)); font-size: 12px; color: var(--muted); }
@@ -211,13 +213,13 @@
 </div>
 
 <div id="clock" role="dialog" aria-label="Full-screen clock">
-  <div class="k-date" id="kDate"></div>
-  <div class="k-time"><span id="kHM">--:--</span><span class="k-sec" id="kS"></span></div>
+  <div class="k-label">Latest Bitcoin block</div>
+  <div class="k-block" id="kBlock">—</div>
+  <div class="k-age" id="kAge">—</div>
   <div class="k-row">
+    <div class="k-item"><span id="kDate"></span><b class="k-clock"><span id="kHM">--:--</span><span class="k-sec" id="kS"></span></b></div>
     <div class="k-item"><span>Bitcoin</span><b id="kPrice">—</b></div>
     <div class="k-item"><span>Past 24 hours</span><b id="kChg">—</b></div>
-    <div class="k-item"><span>Block</span><b id="kBlock">—</b></div>
-    <div class="k-item"><span>Last block found</span><b id="kAge">—</b></div>
   </div>
   <div class="k-hint">Click anywhere or press Esc to close</div>
 </div>
@@ -601,12 +603,18 @@
     $("kDate").textContent = d.toLocaleDateString([], { weekday: "long", month: "long", day: "numeric", year: "numeric" });
     if (blk) {
       var m = Math.max(0, Math.floor((Date.now() / 1000 - blk.timestamp) / 60));
-      $("kAge").textContent = m < 1 ? "Just now" : m + (m === 1 ? " minute ago" : " minutes ago");
+      $("kAge").textContent = m < 1 ? "Found just now" : "Found " + m + (m === 1 ? " minute ago" : " minutes ago");
     }
   }
+  function getBlocks() {
+    return fetch("https://mempool.space/api/v1/blocks")
+      .then(function (r) { if (!r.ok) throw new Error("bad"); return r.json(); })
+      .catch(function () {
+        return fetch("https://blockstream.info/api/blocks").then(function (r) { return r.json(); });
+      });
+  }
   function loadBlock() {
-    fetch("https://mempool.space/api/v1/blocks")
-      .then(function (r) { return r.json(); })
+    getBlocks()
       .then(function (a) {
         if (!a || !a.length) return;
         blk = a[0];

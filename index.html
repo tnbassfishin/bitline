@@ -41,7 +41,23 @@
   .status { margin-left: auto; font-size: 12px; color: var(--muted); display: flex; align-items: center; gap: 6px; }
   .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
   .dot.live { background: var(--up); }
-  #chart { flex: 1; min-height: 320px; position: relative; }
+  .main { flex: 1; display: flex; min-height: 0; }
+  #chart { flex: 1; min-width: 0; min-height: 320px; position: relative; }
+  aside {
+    width: 300px; flex: none; border-left: 1px solid var(--line); overflow-y: auto;
+    font-size: 12px; font-variant-numeric: tabular-nums;
+  }
+  aside h2 { margin: 0; padding: 12px 14px 6px; font-size: 13px; font-weight: 600; color: var(--muted); }
+  .cols, .row { display: grid; grid-template-columns: 1.2fr 1fr 1fr; padding: 2px 14px; }
+  .cols { color: var(--muted); font-size: 11px; padding-bottom: 4px; }
+  .r { text-align: right; }
+  .row .up, .up-t { color: var(--up); } .row .down, .down-t { color: var(--down); }
+  .mid { padding: 6px 14px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); color: var(--muted); }
+  @media (max-width: 800px) {
+    .main { flex-direction: column; }
+    #chart { flex: none; height: 360px; }
+    aside { width: auto; border-left: 0; border-top: 1px solid var(--line); overflow: visible; }
+  }
   #msg { position: absolute; inset: 0; display: none; place-items: center; text-align: center; padding: 24px; color: var(--muted); font-size: 14px; }
 </style>
 </head>
@@ -65,7 +81,19 @@
   <button data-i="1440">1d</button>
   <span class="status"><span class="dot" id="dot"></span><span id="state">Connecting</span></span>
 </div>
-<div id="chart"><div id="msg"></div></div>
+<div class="main">
+  <div id="chart"><div id="msg"></div></div>
+  <aside>
+    <h2>Order book</h2>
+    <div class="cols"><span>Price (USD)</span><span class="r">Size (BTC)</span><span class="r">Total</span></div>
+    <div id="asks"></div>
+    <div class="mid" id="mid">Waiting for orders</div>
+    <div id="bids"></div>
+    <h2>Recent trades</h2>
+    <div class="cols"><span>Price (USD)</span><span class="r">Size (BTC)</span><span class="r">Time</span></div>
+    <div id="trades"></div>
+  </aside>
+</div>
 
 <script src="https://cdn.jsdelivr.net/npm/lightweight-charts@4.1.3/dist/lightweight-charts.standalone.production.js"></script>
 <script>
@@ -133,12 +161,74 @@
       });
   }
 
+  var bids = new Map(), asks = new Map(), tradeList = [], dirty = false;
+  var fmt2 = new Intl.NumberFormat("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  var fmt4 = new Intl.NumberFormat("en-US", { minimumFractionDigits: 4, maximumFractionDigits: 4 });
+
+  function schedule() {
+    if (dirty) return;
+    dirty = true;
+    requestAnimationFrame(renderAll);
+  }
+  function applyLevels(map, levels) {
+    levels.forEach(function (l) { if (l.qty === 0) map.delete(l.price); else map.set(l.price, l.qty); });
+  }
+  function trim(map, asc) {
+    if (map.size <= 25) return;
+    Array.from(map.keys()).sort(function (a, b) { return asc ? a - b : b - a; })
+      .slice(25).forEach(function (k) { map.delete(k); });
+  }
+  function onBook(m) {
+    var d = m.data[0];
+    if (m.type === "snapshot") { bids.clear(); asks.clear(); }
+    applyLevels(bids, d.bids || []);
+    applyLevels(asks, d.asks || []);
+    trim(bids, false); trim(asks, true);
+    schedule();
+  }
+  function onTrades(m) {
+    if (m.type === "snapshot") tradeList = [];
+    tradeList = m.data.concat(tradeList)
+      .sort(function (a, b) { return Date.parse(b.timestamp) - Date.parse(a.timestamp); })
+      .slice(0, 14);
+    schedule();
+  }
+  function bookRow(r, cls, max) {
+    var w = Math.min(100, r[2] / max * 100).toFixed(1);
+    var rgb = cls === "up" ? "46,189,133" : "246,70,93";
+    return '<div class="row" style="background:linear-gradient(to left,rgba(' + rgb + ',.16) ' + w + '%,transparent ' + w + '%)">' +
+      '<span class="' + cls + '">' + fmt2.format(r[0]) + '</span>' +
+      '<span class="r">' + fmt4.format(r[1]) + '</span>' +
+      '<span class="r">' + fmt4.format(r[2]) + '</span></div>';
+  }
+  function levels(map, asc) {
+    var cum = 0;
+    return Array.from(map.keys()).sort(function (a, b) { return asc ? a - b : b - a; }).slice(0, 10)
+      .map(function (p) { cum += map.get(p); return [p, map.get(p), cum]; });
+  }
+  function renderAll() {
+    dirty = false;
+    var a = levels(asks, true), b = levels(bids, false);
+    var max = Math.max(a.length ? a[a.length - 1][2] : 0, b.length ? b[b.length - 1][2] : 0) || 1;
+    $("asks").innerHTML = a.slice().reverse().map(function (r) { return bookRow(r, "down", max); }).join("");
+    $("bids").innerHTML = b.map(function (r) { return bookRow(r, "up", max); }).join("");
+    if (a.length && b.length) $("mid").textContent = "Spread " + fmt2.format(a[0][0] - b[0][0]) + " USD";
+    $("trades").innerHTML = tradeList.map(function (t) {
+      var cls = t.side === "buy" ? "up" : "down";
+      return '<div class="row"><span class="' + cls + '">' + fmt2.format(t.price) + '</span>' +
+        '<span class="r">' + fmt4.format(t.qty) + '</span>' +
+        '<span class="r">' + new Date(t.timestamp).toLocaleTimeString([], { hour12: false }) + '</span></div>';
+    }).join("");
+  }
+
   function connect(myGen) {
     ws = new WebSocket("wss://ws.kraken.com/v2");
     ws.onopen = function () {
       setState(true, "Live");
       ws.send(JSON.stringify({ method: "subscribe", params: { channel: "ohlc", symbol: ["BTC/USD"], interval: interval } }));
       ws.send(JSON.stringify({ method: "subscribe", params: { channel: "ticker", symbol: ["BTC/USD"] } }));
+      ws.send(JSON.stringify({ method: "subscribe", params: { channel: "book", symbol: ["BTC/USD"], depth: 25 } }));
+      ws.send(JSON.stringify({ method: "subscribe", params: { channel: "trade", symbol: ["BTC/USD"], snapshot: true } }));
     };
     ws.onmessage = function (e) {
       if (myGen !== gen) return;
@@ -152,6 +242,10 @@
           });
           showPrice(d.close);
         });
+      } else if (m.channel === "book") {
+        onBook(m);
+      } else if (m.channel === "trade") {
+        onTrades(m);
       } else if (m.channel === "ticker") {
         var t = m.data[0];
         var pct = t.change_pct;
@@ -174,6 +268,8 @@
     gen++;
     var myGen = gen;
     clearTimeout(retry);
+    bids.clear(); asks.clear(); tradeList = [];
+    schedule();
     if (ws) { ws.onclose = null; try { ws.close(); } catch (x) {} }
     setState(false, "Connecting");
     loadHistory(myGen).catch(function (err) {

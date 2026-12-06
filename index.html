@@ -9,25 +9,20 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap">
 <style>
   :root {
-    --bg: #f5f5f7; --card: #ffffff; --text: #1d1d1f; --muted: #86868b;
-    --line: rgba(0,0,0,.08); --grid: rgba(0,0,0,.05);
-    --seg: rgba(120,120,128,.12); --seg-on: #ffffff;
-    --up: #34c759; --down: #ff453a;
-    --shadow: 0 1px 2px rgba(0,0,0,.04), 0 8px 30px rgba(0,0,0,.04);
-    color-scheme: light dark;
-  }
-  @media (prefers-color-scheme: dark) {
-    :root {
-      --bg: #000000; --card: #1c1c1e; --text: #f5f5f7; --muted: #98989d;
-      --line: rgba(255,255,255,.10); --grid: rgba(255,255,255,.06);
-      --seg: rgba(118,118,128,.24); --seg-on: #636366;
-      --shadow: none;
-    }
+    --bg: #0d0b09; --card: #171310; --text: #ece4d8; --muted: #8f8272;
+    --line: rgba(214,170,110,.11); --grid: rgba(214,170,110,.06);
+    --seg: rgba(214,170,110,.10); --seg-on: #3a2e1f;
+    --btc: #c98a3a;
+    --up: #3fa77a; --down: #d0584f;
+    --shadow: none;
+    color-scheme: dark;
   }
   * { box-sizing: border-box; }
   html { -webkit-text-size-adjust: 100%; }
   body {
-    margin: 0; background: var(--bg); color: var(--text);
+    margin: 0; color: var(--text);
+    background: radial-gradient(1100px 520px at 50% -12%, rgba(201,138,58,.09), transparent 70%), var(--bg);
+    background-attachment: fixed;
     font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", Inter, system-ui, "Segoe UI", sans-serif;
     -webkit-font-smoothing: antialiased;
     padding: env(safe-area-inset-top, 0) env(safe-area-inset-right, 0) env(safe-area-inset-bottom, 0) env(safe-area-inset-left, 0);
@@ -40,7 +35,7 @@
   .brand svg { width: 28px; height: 28px; }
   .status { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); }
   .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
-  .dot.live { background: var(--up); box-shadow: 0 0 0 4px rgba(52,199,89,.18); }
+  .dot.live { background: var(--up); box-shadow: 0 0 0 4px rgba(63,167,122,.2); }
 
   .nav-right { display: flex; align-items: center; gap: 16px; }
   .clockbtn {
@@ -48,14 +43,14 @@
     padding: 6px 14px; border-radius: 999px; cursor: pointer; display: inline-flex; align-items: center; gap: 7px;
   }
   .clockbtn svg { width: 14px; height: 14px; }
-  .clockbtn:focus-visible { outline: 2px solid #0a84ff; outline-offset: 2px; }
+  .clockbtn:focus-visible { outline: 2px solid var(--btc); outline-offset: 2px; }
   #clock {
     position: fixed; inset: 0; z-index: 50; display: none; flex-direction: column; align-items: center; justify-content: center;
     text-align: center; padding: 24px; background: var(--bg); color: var(--text); cursor: pointer;
   }
   #clock.on { display: flex; }
   .k-label { font-size: clamp(14px, 2vw, 26px); color: var(--muted); margin-bottom: 1vh; }
-  .k-block { font-size: clamp(64px, 19vw, 340px); font-weight: 600; letter-spacing: -0.045em; line-height: 1; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .k-block { color: var(--btc); font-size: clamp(64px, 19vw, 340px); font-weight: 600; letter-spacing: -0.045em; line-height: 1; font-variant-numeric: tabular-nums; white-space: nowrap; }
   .k-age { font-size: clamp(14px, 2vw, 26px); color: var(--muted); margin-top: 2vh; }
   .k-item b.k-clock { font-size: clamp(24px, 3.4vw, 52px); white-space: nowrap; }
   .k-sec { font-size: .45em; color: var(--muted); letter-spacing: -0.02em; margin-left: .2em; font-weight: 500; }
@@ -64,6 +59,7 @@
   .k-item b { font-size: clamp(22px, 3.6vw, 52px); font-weight: 600; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
   .k-hint { position: absolute; bottom: calc(20px + env(safe-area-inset-bottom, 0px)); font-size: 12px; color: var(--muted); }
   .hero { flex: none; display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px 40px; padding: 2px 0 16px; }
+  .btc { color: var(--btc); font-weight: 600; margin-right: 3px; }
   .asset { font-size: 15px; font-weight: 500; color: var(--muted); }
   .price {
     font-size: clamp(34px, 4.6vw, 54px); font-weight: 600; letter-spacing: -0.035em; line-height: 1.05;
@@ -78,7 +74,7 @@
   .stat b { font-size: 16px; font-weight: 500; }
 
   .grid { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 16px; align-items: stretch; flex: 1; min-height: 0; }
-  .card { background: var(--card); border-radius: 22px; box-shadow: var(--shadow); overflow: hidden; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 22px; box-shadow: var(--shadow); overflow: hidden; }
   .chartcard { padding: 14px 14px 8px; display: flex; flex-direction: column; min-height: 0; }
   .bar { flex: none; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; margin: 0 0 12px 6px; }
   .seg { flex: none; display: inline-flex; background: var(--seg); border-radius: 10px; padding: 2px; }
@@ -89,9 +85,9 @@
     transition: background .15s ease, color .15s ease;
   }
   .chip::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--c); opacity: .45; }
-  .chip[aria-pressed="true"] { color: var(--text); background: var(--seg-on); box-shadow: 0 1px 3px rgba(0,0,0,.14); }
+  .chip[aria-pressed="true"] { color: var(--text); background: var(--seg-on); box-shadow: 0 1px 3px rgba(0,0,0,.35); }
   .chip[aria-pressed="true"]::before { opacity: 1; }
-  .chip:focus-visible { outline: 2px solid #0a84ff; outline-offset: 1px; }
+  .chip:focus-visible { outline: 2px solid var(--btc); outline-offset: 1px; }
   #oscbox { flex: none; position: relative; height: 150px; display: none; border-top: 1px solid var(--line); margin-top: 6px; }
   #osc { position: absolute; inset: 0; }
   #osclabel { position: absolute; z-index: 2; left: 8px; top: 6px; font-size: 12px; color: var(--muted); pointer-events: none; font-variant-numeric: tabular-nums; }
@@ -99,8 +95,8 @@
     border: 0; background: none; color: var(--text); font: inherit; font-size: 13px; font-weight: 500;
     padding: 5px 14px; border-radius: 8px; cursor: pointer; transition: background .15s ease;
   }
-  .seg button[aria-pressed="true"] { background: var(--seg-on); box-shadow: 0 1px 3px rgba(0,0,0,.14); }
-  .seg button:focus-visible { outline: 2px solid #0a84ff; outline-offset: 1px; }
+  .seg button[aria-pressed="true"] { background: var(--seg-on); box-shadow: 0 1px 3px rgba(0,0,0,.35); }
+  .seg button:focus-visible { outline: 2px solid var(--btc); outline-offset: 1px; }
   #chart { position: relative; flex: 1; min-height: 0; }
   #msg { position: absolute; inset: 0; display: none; place-items: center; text-align: center; padding: 24px; color: var(--muted); font-size: 15px; }
 
@@ -134,15 +130,15 @@
   <nav class="top">
     <div class="brand">
       <svg viewBox="0 0 512 512" aria-hidden="true">
-        <rect width="512" height="512" rx="115" fill="#1d1d1f"/>
+        <rect width="512" height="512" rx="115" fill="#1a1410"/>
         <g stroke-linecap="round" stroke-width="10">
-          <line x1="166" y1="190" x2="166" y2="350" stroke="#8e8e93"/>
-          <line x1="256" y1="150" x2="256" y2="330" stroke="#f5f5f7"/>
-          <line x1="346" y1="100" x2="346" y2="290" stroke="#30d158"/>
+          <line x1="166" y1="190" x2="166" y2="350" stroke="#7d7060"/>
+          <line x1="256" y1="150" x2="256" y2="330" stroke="#e6dccd"/>
+          <line x1="346" y1="100" x2="346" y2="290" stroke="#c98a3a"/>
         </g>
-        <rect x="144" y="240" width="44" height="80" rx="11" fill="#8e8e93"/>
-        <rect x="234" y="190" width="44" height="90" rx="11" fill="#f5f5f7"/>
-        <rect x="324" y="130" width="44" height="100" rx="11" fill="#30d158"/>
+        <rect x="144" y="240" width="44" height="80" rx="11" fill="#7d7060"/>
+        <rect x="234" y="190" width="44" height="90" rx="11" fill="#e6dccd"/>
+        <rect x="324" y="130" width="44" height="100" rx="11" fill="#c98a3a"/>
       </svg>
       Bitline
     </div>
@@ -157,7 +153,7 @@
 
   <section class="hero">
     <div>
-    <div class="asset">Bitcoin</div>
+    <div class="asset"><span class="btc">₿</span>Bitcoin</div>
     <div class="price num" id="price">—</div>
     <div class="sub"><span class="chg num" id="chg">—</span><span class="muted">past 24 hours</span></div>
     </div>
@@ -180,11 +176,11 @@
         <button data-i="1440">1d</button>
       </div>
       <div class="chips" id="chips" role="group" aria-label="Indicators">
-        <button class="chip" data-k="sma" style="--c:#ff9f0a" aria-pressed="false">MA 20</button>
-        <button class="chip" data-k="ema" style="--c:#0a84ff" aria-pressed="false">EMA 50</button>
-        <button class="chip" data-k="bb" style="--c:#64d2ff" aria-pressed="false">Bollinger</button>
-        <button class="chip" data-k="rsi" style="--c:#bf5af2" aria-pressed="true">RSI</button>
-        <button class="chip" data-k="macd" style="--c:#0a84ff" aria-pressed="false">MACD</button>
+        <button class="chip" data-k="sma" style="--c:#d9a15a" aria-pressed="false">MA 20</button>
+        <button class="chip" data-k="ema" style="--c:#7aa2c8" aria-pressed="false">EMA 50</button>
+        <button class="chip" data-k="bb" style="--c:#8e9aa8" aria-pressed="false">Bollinger</button>
+        <button class="chip" data-k="rsi" style="--c:#c98a3a" aria-pressed="true">RSI</button>
+        <button class="chip" data-k="macd" style="--c:#7aa2c8" aria-pressed="false">MACD</button>
       </div>
       </div>
       <div id="chart"><div id="msg"></div></div>
@@ -224,7 +220,7 @@
   <div class="k-hint">Click anywhere or press Esc to close</div>
 </div>
 
-<script src="https://cdn.jsdelivr.net/npm/lightweight-charts@4.1.3/dist/lightweight-charts.standalone.production.js" integrity="sha384-JZigAjwiaZtkUbA44CWkPaT3iBb/mU5pO6QOANp+OqHd4q+1+7MG1kzp2OOP9ZfP" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/lightweight-charts@4.1.3/dist/lightweight-charts.standalone.production.js"></script>
 <script>
 (function () {
   var $ = function (id) { return document.getElementById(id); };
@@ -235,13 +231,13 @@
     return;
   }
 
-  var UP = "#34c759", DOWN = "#ff453a";
+  var UP = "#3fa77a", DOWN = "#d0584f";
   var chart = LightweightCharts.createChart($("chart"), {
     autoSize: true,
     layout: { background: { type: "solid", color: "transparent" }, fontFamily: "-apple-system, BlinkMacSystemFont, Inter, system-ui, sans-serif", fontSize: 12 },
     rightPriceScale: { borderVisible: false },
     timeScale: { borderVisible: false, timeVisible: true, secondsVisible: false },
-    crosshair: { mode: 0, vertLine: { labelBackgroundColor: "#636366" }, horzLine: { labelBackgroundColor: "#636366" } }
+    crosshair: { mode: 0, vertLine: { labelBackgroundColor: "#4a3d2c" }, horzLine: { labelBackgroundColor: "#4a3d2c" } }
   });
   var candles = chart.addCandlestickSeries({
     upColor: UP, downColor: DOWN, borderUpColor: UP, borderDownColor: DOWN, wickUpColor: UP, wickDownColor: DOWN
@@ -255,22 +251,22 @@
     layout: { background: { type: "solid", color: "transparent" }, fontFamily: "-apple-system, BlinkMacSystemFont, Inter, system-ui, sans-serif", fontSize: 12 },
     rightPriceScale: { borderVisible: false, minimumWidth: 72, scaleMargins: { top: 0.15, bottom: 0.1 } },
     timeScale: { borderVisible: false, timeVisible: true, secondsVisible: false },
-    crosshair: { mode: 0, vertLine: { labelBackgroundColor: "#636366" }, horzLine: { labelBackgroundColor: "#636366" } }
+    crosshair: { mode: 0, vertLine: { labelBackgroundColor: "#4a3d2c" }, horzLine: { labelBackgroundColor: "#4a3d2c" } }
   });
   function line(color, extra) {
     return Object.assign({ color: color, lineWidth: 1, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false }, extra || {});
   }
-  var sSma = chart.addLineSeries(line("#ff9f0a", { visible: false }));
-  var sEma = chart.addLineSeries(line("#0a84ff", { visible: false }));
-  var sBbU = chart.addLineSeries(line("#64d2ff", { visible: false }));
-  var sBbM = chart.addLineSeries(line("#64d2ff", { visible: false, lineStyle: 2 }));
-  var sBbL = chart.addLineSeries(line("#64d2ff", { visible: false }));
-  var sRsi = osc.addLineSeries(line("#bf5af2", { lineWidth: 2, autoscaleInfoProvider: function () { return { priceRange: { minValue: 0, maxValue: 100 } }; } }));
-  sRsi.createPriceLine({ price: 70, color: "#8e8e93", lineWidth: 1, lineStyle: 2, axisLabelVisible: true, title: "" });
-  sRsi.createPriceLine({ price: 30, color: "#8e8e93", lineWidth: 1, lineStyle: 2, axisLabelVisible: true, title: "" });
+  var sSma = chart.addLineSeries(line("#d9a15a", { visible: false }));
+  var sEma = chart.addLineSeries(line("#7aa2c8", { visible: false }));
+  var sBbU = chart.addLineSeries(line("#8e9aa8", { visible: false }));
+  var sBbM = chart.addLineSeries(line("#8e9aa8", { visible: false, lineStyle: 2 }));
+  var sBbL = chart.addLineSeries(line("#8e9aa8", { visible: false }));
+  var sRsi = osc.addLineSeries(line("#c98a3a", { lineWidth: 2, autoscaleInfoProvider: function () { return { priceRange: { minValue: 0, maxValue: 100 } }; } }));
+  sRsi.createPriceLine({ price: 70, color: "#6e6254", lineWidth: 1, lineStyle: 2, axisLabelVisible: true, title: "" });
+  sRsi.createPriceLine({ price: 30, color: "#6e6254", lineWidth: 1, lineStyle: 2, axisLabelVisible: true, title: "" });
   var sHist = osc.addHistogramSeries({ priceLineVisible: false, lastValueVisible: false, visible: false });
-  var sMacd = osc.addLineSeries(line("#0a84ff", { lineWidth: 2, visible: false }));
-  var sSig = osc.addLineSeries(line("#ff9f0a", { visible: false }));
+  var sMacd = osc.addLineSeries(line("#7aa2c8", { lineWidth: 2, visible: false }));
+  var sSig = osc.addLineSeries(line("#d9a15a", { visible: false }));
 
   var syncing = false;
   function link(a, b) {
@@ -306,7 +302,7 @@
     $("dot").className = "dot" + (live ? " live" : "");
     $("state").textContent = text;
   }
-  function volColor(c) { return c.close >= c.open ? "rgba(52,199,89,.30)" : "rgba(255,69,58,.30)"; }
+  function volColor(c) { return c.close >= c.open ? "rgba(63,167,122,.30)" : "rgba(208,88,79,.30)"; }
   function push(c) {
     candles.update(c);
     var last = data[data.length - 1];
@@ -408,7 +404,7 @@
       for (i = 0; i < t.length; i++) {
         if (mac[i] != null && sg[i] != null) {
           var h = mac[i] - sg[i];
-          hist.push({ time: t[i], value: h, color: h >= 0 ? "rgba(52,199,89,.55)" : "rgba(255,69,58,.55)" });
+          hist.push({ time: t[i], value: h, color: h >= 0 ? "rgba(63,167,122,.55)" : "rgba(208,88,79,.55)" });
         }
       }
       sHist.setData(hist); sMacd.setData(pts(t, mac)); sSig.setData(pts(t, sg));
@@ -494,7 +490,7 @@
   }
   function bookRow(r, cls, max) {
     var w = Math.min(100, r[2] / max * 100).toFixed(1);
-    var rgb = cls === "up" ? "52,199,89" : "255,69,58";
+    var rgb = cls === "up" ? "63,167,122" : "208,88,79";
     return '<div class="row" style="background:linear-gradient(to left,rgba(' + rgb + ',.14) ' + w + '%,transparent ' + w + '%)">' +
       '<span class="' + cls + '">' + fmt2.format(r[0]) + '</span>' +
       '<span class="r">' + fmt4.format(r[1]) + '</span>' +

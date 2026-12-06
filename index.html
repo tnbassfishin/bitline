@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src https://api.kraken.com wss://ws.kraken.com; img-src data:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src https://api.kraken.com wss://ws.kraken.com https://mempool.space; img-src data:; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <title>Bitline – Bitcoin live</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap">
@@ -42,6 +42,25 @@
   .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
   .dot.live { background: var(--up); box-shadow: 0 0 0 4px rgba(52,199,89,.18); }
 
+  .nav-right { display: flex; align-items: center; gap: 16px; }
+  .clockbtn {
+    border: 0; background: var(--seg); color: var(--text); font: inherit; font-size: 13px; font-weight: 500;
+    padding: 6px 14px; border-radius: 999px; cursor: pointer; display: inline-flex; align-items: center; gap: 7px;
+  }
+  .clockbtn svg { width: 14px; height: 14px; }
+  .clockbtn:focus-visible { outline: 2px solid #0a84ff; outline-offset: 2px; }
+  #clock {
+    position: fixed; inset: 0; z-index: 50; display: none; flex-direction: column; align-items: center; justify-content: center;
+    text-align: center; padding: 24px; background: var(--bg); color: var(--text); cursor: pointer;
+  }
+  #clock.on { display: flex; }
+  .k-date { font-size: clamp(16px, 2.4vw, 30px); color: var(--muted); margin-bottom: 2vh; }
+  .k-time { font-size: clamp(72px, 24vw, 340px); font-weight: 600; letter-spacing: -0.045em; line-height: 1; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .k-sec { font-size: .28em; color: var(--muted); letter-spacing: -0.02em; margin-left: .2em; font-weight: 500; }
+  .k-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 3vh 6vw; margin-top: 7vh; }
+  .k-item span { display: block; font-size: clamp(12px, 1.5vw, 18px); color: var(--muted); margin-bottom: 6px; }
+  .k-item b { font-size: clamp(22px, 3.6vw, 52px); font-weight: 600; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+  .k-hint { position: absolute; bottom: calc(20px + env(safe-area-inset-bottom, 0px)); font-size: 12px; color: var(--muted); }
   .hero { flex: none; display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px 40px; padding: 2px 0 16px; }
   .asset { font-size: 15px; font-weight: 500; color: var(--muted); }
   .price {
@@ -125,7 +144,13 @@
       </svg>
       Bitline
     </div>
-    <div class="status"><span class="dot" id="dot"></span><span id="state">Connecting</span></div>
+    <div class="nav-right">
+      <button class="clockbtn" id="clockBtn" type="button" aria-label="Open full-screen clock">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 6V2h4M10 2h4v4M14 10v4h-4M6 14H2v-4"/></svg>
+        Clock
+      </button>
+      <div class="status"><span class="dot" id="dot"></span><span id="state">Connecting</span></div>
+    </div>
   </nav>
 
   <section class="hero">
@@ -183,6 +208,18 @@
   <footer>
     US dollars and BTC. Data from Kraken. Not financial advice. Charts by <a href="https://www.tradingview.com/" target="_blank" rel="noopener">TradingView Lightweight Charts</a>.
   </footer>
+</div>
+
+<div id="clock" role="dialog" aria-label="Full-screen clock">
+  <div class="k-date" id="kDate"></div>
+  <div class="k-time"><span id="kHM">--:--</span><span class="k-sec" id="kS"></span></div>
+  <div class="k-row">
+    <div class="k-item"><span>Bitcoin</span><b id="kPrice">—</b></div>
+    <div class="k-item"><span>Past 24 hours</span><b id="kChg">—</b></div>
+    <div class="k-item"><span>Block</span><b id="kBlock">—</b></div>
+    <div class="k-item"><span>Last block found</span><b id="kAge">—</b></div>
+  </div>
+  <div class="k-hint">Click anywhere or press Esc to close</div>
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/lightweight-charts@4.1.3/dist/lightweight-charts.standalone.production.js" integrity="sha384-JZigAjwiaZtkUbA44CWkPaT3iBb/mU5pO6QOANp+OqHd4q+1+7MG1kzp2OOP9ZfP" crossorigin="anonymous"></script>
@@ -285,6 +322,7 @@
     }
     lastPrice = p;
     el.textContent = usd.format(p);
+    $("kPrice").textContent = usd.format(p);
   }
 
   var data = [], indDirty = false;
@@ -513,6 +551,8 @@
         var t = m.data[0], pct = t.change_pct;
         $("chg").textContent = (pct >= 0 ? "+" : "") + pct.toFixed(2) + "%";
         $("chg").className = "chg num " + (pct >= 0 ? "pos" : "neg");
+        $("kChg").textContent = $("chg").textContent;
+        $("kChg").style.color = pct >= 0 ? UP : DOWN;
         $("hi").textContent = usd.format(t.high);
         $("lo").textContent = usd.format(t.low);
         $("vol").textContent = num.format(t.volume) + " BTC";
@@ -549,6 +589,55 @@
     interval = +b.dataset.i;
     lastPrice = null;
     start();
+  });
+
+  var clockEl = $("clock"), timer = null, blockTimer = null, wake = null, blk = null;
+  var h12 = new Intl.DateTimeFormat([], { hour: "numeric" }).resolvedOptions().hour12;
+  function pad(n) { return (n < 10 ? "0" : "") + n; }
+  function tick() {
+    var d = new Date(), h = d.getHours();
+    $("kHM").textContent = (h12 ? (h % 12 || 12) : pad(h)) + ":" + pad(d.getMinutes());
+    $("kS").textContent = pad(d.getSeconds()) + (h12 ? " " + (h < 12 ? "AM" : "PM") : "");
+    $("kDate").textContent = d.toLocaleDateString([], { weekday: "long", month: "long", day: "numeric", year: "numeric" });
+    if (blk) {
+      var m = Math.max(0, Math.floor((Date.now() / 1000 - blk.timestamp) / 60));
+      $("kAge").textContent = m < 1 ? "Just now" : m + (m === 1 ? " minute ago" : " minutes ago");
+    }
+  }
+  function loadBlock() {
+    fetch("https://mempool.space/api/v1/blocks")
+      .then(function (r) { return r.json(); })
+      .then(function (a) {
+        if (!a || !a.length) return;
+        blk = a[0];
+        $("kBlock").textContent = new Intl.NumberFormat("en-US").format(blk.height);
+        tick();
+      })
+      .catch(function () {});
+  }
+  function openClock() {
+    clockEl.classList.add("on");
+    tick();
+    clearInterval(timer); clearInterval(blockTimer);
+    timer = setInterval(tick, 1000);
+    loadBlock();
+    blockTimer = setInterval(loadBlock, 20000);
+    if (clockEl.requestFullscreen) clockEl.requestFullscreen().catch(function () {});
+    if (navigator.wakeLock) navigator.wakeLock.request("screen").then(function (w) { wake = w; }).catch(function () {});
+  }
+  function closeClock() {
+    clockEl.classList.remove("on");
+    clearInterval(timer); clearInterval(blockTimer);
+    if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(function () {});
+    if (wake) { wake.release().catch(function () {}); wake = null; }
+  }
+  $("clockBtn").addEventListener("click", openClock);
+  clockEl.addEventListener("click", closeClock);
+  document.addEventListener("fullscreenchange", function () {
+    if (!document.fullscreenElement && clockEl.classList.contains("on")) closeClock();
+  });
+  document.addEventListener("keydown", function (e) {
+    if (e.key === "Escape" && clockEl.classList.contains("on")) closeClock();
   });
 
   applyMode();

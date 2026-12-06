@@ -1,0 +1,145 @@
+/* Bitline stats: long price history, valuation models, market data and Lightning. */
+(function () {
+  "use strict";
+  var B = window.Bitline;
+  var S = B.stats = {
+    history: null,   // [[unixSeconds, price], ...] daily, oldest first
+    gecko: null,     // CoinGecko market data
+    dominance: null, // % of total crypto market cap
+    bc: null,        // blockchain.info 24h stats
+    ln: null,        // Lightning network stats
+    hr: null,        // hashrate history [[t, h/s], ...]
+    models: null     // values worked out from history
+  };
+  var GENESIS = Date.UTC(2009, 0, 3) / 1000;
+  var HKEY = "bitline-history";
+
+  function changed(part) { B.emit("stats", part); }
+
+  // ── Price history ──
+  function fromCache() {
+    try {
+      var c = JSON.parse(localStorage.getItem(HKEY) || "null");
+      if (c && c.v && c.v.length > 1000 && Date.now() - c.t < 6 * 3600e3) return c.v;
+    } catch (e) {}
+    return null;
+  }
+  function toCache(v) { try { localStorage.setItem(HKEY, JSON.stringify({ t: Date.now(), v: v })); } catch (e) {} }
+
+  function fromBlockchainInfo() {
+    return B.getJSON("https://api.blockchain.info/charts/market-price?timespan=all&sampled=false&format=json&cors=true")
+      .then(function (j) {
+        var v = (j.values || []).filter(function (p) { return p.y > 0; }).map(function (p) { return [p.x, p.y]; });
+        if (v.length < 1000) throw new Error("short history");
+        return v;
+      });
+  }
+  // Kraken fallback: weekly candles back to 2013 joined to daily candles for the last two years.
+  function fromKraken() {
+    var url = "https://api.kraken.com/0/public/OHLC?pair=XBTUSD&interval=";
+    function rows(j) { var k = Object.keys(j.result).filter(function (x) { return x !== "last"; })[0]; return j.result[k].map(function (r) { return [r[0], +r[4]]; }); }
+    return Promise.all([B.getJSON(url + 10080), B.getJSON(url + 1440)]).then(function (r) {
+      var w = rows(r[0]), d = rows(r[1]), start = d.length ? d[0][0] : Infinity;
+      return w.filter(function (p) { return p[0] < start; }).concat(d);
+    });
+  }
+  function loadHistory() {
+    var c = fromCache();
+    if (c) { setHistory(c); return; }
+    fromBlockchainInfo().catch(fromKraken).then(function (v) { toCache(v); setHistory(v); })
+      .catch(function () { changed("history-failed"); });
+  }
+  function setHistory(v) { S.history = v; computeModels(); changed("history"); }
+
+  // ── Models from history ──
+  function mean(a) { var s = 0; for (var i = 0; i < a.length; i++) s += a[i]; return a.length ? s / a.length : null; }
+  function computeModels() {
+    var h = S.history;
+    if (!h || !h.length) return;
+    var closes = h.map(function (p) { return p[1]; });
+    var m = {};
+    m.ma200d = closes.length >= 200 ? mean(closes.slice(-200)) : null;
+    m.ma200w = closes.length >= 1400 ? mean(closes.slice(-1400)) : null;
+    m.ma50d = mean(closes.slice(-50));
+
+    // Power law: log10(price) = a + b * log10(days since Genesis), least squares over the whole history
+    var xs = [], ys = [];
+    h.forEach(function (p) {
+      var d = (p[0] - GENESIS) / 86400;
+      if (d > 500 && p[1] > 0) { xs.push(Math.log10(d)); ys.push(Math.log10(p[1])); }
+    });
+    var mx = mean(xs), my = mean(ys), sxy = 0, sxx = 0;
+    for (var i = 0; i < xs.length; i++) { sxy += (xs[i] - mx) * (ys[i] - my); sxx += (xs[i] - mx) * (xs[i] - mx); }
+    var b = sxy / sxx, a = my - b * mx, res = [];
+    for (i = 0; i < xs.length; i++) res.push(ys[i] - (a + b * xs[i]));
+    res.sort(function (p, q) { return p - q; });
+    m.pl = { a: a, b: b, lo: res[Math.floor(res.length * 0.02)], hi: res[Math.floor(res.length * 0.98)] };
+
+    // All-time high from daily prices
+    var ath = h.reduce(function (best, p) { return p[1] > best[1] ? p : best; }, h[0]);
+    m.athDaily = { price: ath[1], t: ath[0] };
+
+    // Month-end closes and monthly returns
+    var months = {};
+    h.forEach(function (p) { var d = new Date(p[0] * 1000); months[d.getUTCFullYear() * 12 + d.getUTCMonth()] = p[1]; });
+    var keys = Object.keys(months).map(Number).sort(function (x, y) { return x - y; });
+    m.monthly = {};
+    for (i = 1; i < keys.length; i++) {
+      if (keys[i] - keys[i - 1] !== 1) continue;
+      var y = Math.floor(keys[i] / 12), mo = keys[i] % 12;
+      (m.monthly[y] = m.monthly[y] || {})[mo] = months[keys[i]] / months[keys[i - 1]] - 1;
+    }
+    m.yearClose = {};
+    keys.forEach(function (k) { m.yearClose[Math.floor(k / 12)] = months[k]; });
+    S.models = m;
+  }
+
+  S.powerLaw = function (t) {
+    var pl = S.models && S.models.pl;
+    if (!pl) return null;
+    var lx = Math.log10((t - GENESIS) / 86400), mid = pl.a + pl.b * lx;
+    return { fair: Math.pow(10, mid), low: Math.pow(10, mid + pl.lo), high: Math.pow(10, mid + pl.hi) };
+  };
+  // Price closest to a moment, from daily history
+  S.priceAt = function (t) {
+    var h = S.history;
+    if (!h || !h.length || t < h[0][0] - 86400) return null;
+    var lo = 0, hi = h.length - 1;
+    while (lo < hi) { var mid = (lo + hi) >> 1; if (h[mid][0] < t) lo = mid + 1; else hi = mid; }
+    return h[lo][1];
+  };
+  // Change from n days ago to now
+  S.changeSince = function (days, now) {
+    var h = S.history;
+    if (!h || !now) return null;
+    var p = S.priceAt(Date.now() / 1000 - days * 86400);
+    return p ? (now / p - 1) * 100 : null;
+  };
+
+  // ── Live market and network data ──
+  function loadGecko() {
+    B.getJSON("https://api.coingecko.com/api/v3/coins/bitcoin?localization=false&tickers=false&community_data=false&developer_data=false&sparkline=false")
+      .then(function (j) { S.gecko = j.market_data; changed("gecko"); }).catch(function () {});
+    B.getJSON("https://api.coingecko.com/api/v3/global")
+      .then(function (j) { S.dominance = j.data.market_cap_percentage.btc; changed("dominance"); }).catch(function () {});
+  }
+  function loadBc() {
+    B.getJSON("https://api.blockchain.info/stats?cors=true").then(function (j) { S.bc = j; changed("bc"); }).catch(function () {});
+  }
+  function loadLn() {
+    B.getJSON("https://mempool.space/api/v1/lightning/statistics/latest").then(function (j) { S.ln = j.latest; changed("ln"); }).catch(function () {});
+  }
+  function loadHr() {
+    B.getJSON("https://mempool.space/api/v1/mining/hashrate/3m").then(function (j) {
+      S.hr = (j.hashrates || []).map(function (p) { return [p.timestamp, p.avgHashrate]; });
+      changed("hr");
+    }).catch(function () {});
+  }
+
+  loadHistory(); loadGecko(); loadBc(); loadLn(); loadHr();
+  setInterval(loadGecko, 5 * 60e3);
+  setInterval(loadBc, 10 * 60e3);
+  setInterval(loadLn, 60 * 60e3);
+  setInterval(loadHr, 30 * 60e3);
+  setInterval(function () { if (Date.now() - (S.history ? S.history[S.history.length - 1][0] * 1000 : 0) > 30 * 3600e3) { try { localStorage.removeItem(HKEY); } catch (e) {} loadHistory(); } }, 3 * 3600e3);
+})();

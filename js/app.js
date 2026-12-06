@@ -3,6 +3,8 @@
   "use strict";
   var B = window.Bitline, C = B.chain, $ = B.$, F = B.fmt;
   var VIEWS = {
+    overview: { title: "Overview", sub: "The whole Bitcoin network at a glance" },
+    timechain: { title: "Timechain", sub: "Travel through every block since Genesis" },
     market: { title: "Market", sub: "Bitcoin in US dollars, live from Kraken" },
     blocks: { title: "Blocks", sub: "Every block of the last day, and any block before it" },
     mempool: { title: "Mempool", sub: "Transactions waiting for a block, and what it costs to get in" }
@@ -10,7 +12,7 @@
 
   // ── Views ──
   function go(view) {
-    if (!VIEWS[view]) view = "market";
+    if (!VIEWS[view]) view = "overview";
     B.view = view;
     Object.keys(VIEWS).forEach(function (v) { $("v-" + v).hidden = v !== view; });
     [].forEach.call(document.querySelectorAll("[data-view]"), function (b) {
@@ -91,7 +93,7 @@
   }
   B.on("chain", function () { if (clockEl.classList.contains("on")) fillClock(); });
   $("clockBtn").addEventListener("click", openClock);
-  $("clockBtn2").addEventListener("click", openClock);
+  document.addEventListener("click", function (e) { if (e.target.closest("#ovClock")) openClock(); });
   clockEl.addEventListener("click", closeClock);
   document.addEventListener("fullscreenchange", function () {
     if (!document.fullscreenElement && clockEl.classList.contains("on")) closeClock();
@@ -119,7 +121,7 @@
     }
     var mod = e.metaKey || e.ctrlKey;
     if (!mod || e.altKey || e.shiftKey) return;
-    var map = { "1": "market", "2": "blocks", "3": "mempool", "4": "clock", "f": "search", "k": "search" };
+    var map = { "1": "overview", "2": "timechain", "3": "market", "4": "blocks", "5": "mempool", "6": "clock", "f": "search", "k": "search" };
     var name = map[e.key.toLowerCase()];
     if (name) { e.preventDefault(); command(name); }
   });
@@ -131,7 +133,7 @@
 
   // ── Start ──
   var saved = B.load();
-  go(saved.view || "market");
+  go(saved.view || "overview");
   function thumbs() { B.thumb && (B.thumb($("tf")), B.thumb($("tabs"))); }
   window.addEventListener("resize", thumbs);
   setTimeout(thumbs, 300);

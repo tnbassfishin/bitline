@@ -89,8 +89,16 @@
     }).join("");
   }
 
+  // Blocks of the last 24 hours, newest first, and whether the full day has loaded
+  B.day = function () {
+    var from = Date.now() / 1000 - DAY;
+    return { blocks: list.filter(function (b) { return b.timestamp >= from; }), complete: !!(list.length && list[list.length - 1].timestamp <= from) };
+  };
+
   function render() {
     if (!list.length) return;
+    B.emit("day");
+    if (B.view !== "blocks") { $("sbBlock").textContent = F.int(list[0].height); return; }
     renderDay();
     renderTable();
     $("sbBlock").textContent = F.int(list[0].height);
@@ -195,6 +203,7 @@
     showLoading("Block");
     C.blockByHeight(h).then(showBlock).catch(function () { fail("Couldn't find block " + F.int(h) + "."); });
   }
+  B.openHeight = openHeight;
   B.openBlock = function (b) {
     if (b && b.id) { showLoading("Block"); C.blockByHash(b.id).then(showBlock).catch(function () { showBlock(b); }); }
   };

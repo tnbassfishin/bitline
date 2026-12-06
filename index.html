@@ -30,58 +30,63 @@
     -webkit-font-smoothing: antialiased;
     padding: env(safe-area-inset-top, 0) env(safe-area-inset-right, 0) env(safe-area-inset-bottom, 0) env(safe-area-inset-left, 0);
   }
-  .wrap { max-width: 1240px; margin: 0 auto; padding: 0 24px 40px; }
+  .wrap { max-width: 1440px; margin: 0 auto; padding: 0 24px 12px; height: 100vh; height: 100dvh; display: flex; flex-direction: column; }
   .num { font-variant-numeric: tabular-nums; }
 
-  .top { display: flex; align-items: center; justify-content: space-between; height: 64px; }
+  .top { display: flex; align-items: center; justify-content: space-between; height: 52px; flex: none; }
   .brand { display: flex; align-items: center; gap: 10px; font-size: 17px; font-weight: 600; letter-spacing: -0.01em; }
   .brand svg { width: 28px; height: 28px; }
   .status { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); }
   .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
   .dot.live { background: var(--up); box-shadow: 0 0 0 4px rgba(52,199,89,.18); }
 
-  .hero { padding: 28px 0 32px; }
-  .asset { font-size: 17px; font-weight: 500; color: var(--muted); }
+  .hero { flex: none; display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px 40px; padding: 2px 0 16px; }
+  .asset { font-size: 15px; font-weight: 500; color: var(--muted); }
   .price {
-    font-size: clamp(44px, 7vw, 72px); font-weight: 600; letter-spacing: -0.035em; line-height: 1.05;
-    margin: 6px 0 10px; transition: color .9s ease;
+    font-size: clamp(34px, 4.6vw, 54px); font-weight: 600; letter-spacing: -0.035em; line-height: 1.05;
+    margin: 2px 0 4px; transition: color .9s ease;
   }
-  .sub { display: flex; align-items: baseline; gap: 10px; font-size: 17px; }
+  .sub { display: flex; align-items: baseline; gap: 10px; font-size: 15px; }
   .chg { font-weight: 500; }
   .pos { color: var(--up); } .neg { color: var(--down); }
   .muted { color: var(--muted); }
-  .stats { display: flex; flex-wrap: wrap; gap: 8px 40px; margin-top: 28px; }
+  .stats { display: flex; flex-wrap: wrap; gap: 8px 36px; }
   .stat span { display: block; font-size: 13px; color: var(--muted); margin-bottom: 2px; }
-  .stat b { font-size: 17px; font-weight: 500; }
+  .stat b { font-size: 16px; font-weight: 500; }
 
-  .grid { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 20px; align-items: start; }
+  .grid { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 16px; align-items: stretch; flex: 1; min-height: 0; }
   .card { background: var(--card); border-radius: 22px; box-shadow: var(--shadow); overflow: hidden; }
-  .chartcard { padding: 18px 18px 10px; }
-  .seg { display: inline-flex; background: var(--seg); border-radius: 10px; padding: 2px; margin: 0 0 14px 6px; }
+  .chartcard { padding: 14px 14px 8px; display: flex; flex-direction: column; min-height: 0; }
+  .seg { align-self: flex-start; flex: none; display: inline-flex; background: var(--seg); border-radius: 10px; padding: 2px; margin: 0 0 14px 6px; }
   .seg button {
     border: 0; background: none; color: var(--text); font: inherit; font-size: 13px; font-weight: 500;
     padding: 5px 14px; border-radius: 8px; cursor: pointer; transition: background .15s ease;
   }
   .seg button[aria-pressed="true"] { background: var(--seg-on); box-shadow: 0 1px 3px rgba(0,0,0,.14); }
   .seg button:focus-visible { outline: 2px solid #0a84ff; outline-offset: 1px; }
-  #chart { position: relative; height: 440px; }
+  #chart { position: relative; flex: 1; min-height: 0; }
   #msg { position: absolute; inset: 0; display: none; place-items: center; text-align: center; padding: 24px; color: var(--muted); font-size: 15px; }
 
-  .side { display: grid; gap: 20px; }
-  .panel { padding: 18px 0 10px; font-size: 13px; }
-  .panel h2 { margin: 0; padding: 0 20px 10px; font-size: 17px; font-weight: 600; letter-spacing: -0.01em; }
+  .side { display: grid; grid-template-rows: 3fr 2fr; gap: 16px; min-height: 0; }
+  .panel { padding: 14px 0 6px; font-size: 13px; display: flex; flex-direction: column; min-height: 0; }
+  .book { flex: 1; min-height: 0; overflow: hidden; }
+  .book .row { flex: none; }
+  .asks { display: flex; flex-direction: column-reverse; }
+  .panel h2 { flex: none; margin: 0; padding: 0 20px 8px; font-size: 17px; font-weight: 600; letter-spacing: -0.01em; }
   .cols, .row { display: grid; grid-template-columns: 1.2fr 1fr 1fr; padding: 3px 20px; font-variant-numeric: tabular-nums; }
-  .cols { color: var(--muted); font-size: 12px; padding-bottom: 6px; }
+  .cols { flex: none; color: var(--muted); font-size: 12px; padding-bottom: 6px; }
   .r { text-align: right; }
   .row .up { color: var(--up); } .row .down { color: var(--down); }
-  .mid { padding: 9px 20px; margin: 4px 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); color: var(--muted); font-size: 12px; }
-  footer { margin-top: 28px; font-size: 12px; color: var(--muted); line-height: 1.5; }
+  .mid { flex: none; padding: 7px 20px; margin: 2px 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); color: var(--muted); font-size: 12px; }
+  footer { flex: none; margin-top: 10px; font-size: 11px; color: var(--muted); line-height: 1.4; }
   footer a { color: inherit; }
 
   @media (max-width: 900px) {
-    .wrap { padding: 0 16px 32px; }
-    .grid { grid-template-columns: 1fr; }
-    #chart { height: 340px; }
+    .wrap { height: auto; padding: 0 16px 24px; }
+    .grid { grid-template-columns: 1fr; flex: none; }
+    #chart { flex: none; height: 340px; }
+    .side { grid-template-rows: none; }
+    .book { flex: none; max-height: 260px; }
     .stats { gap: 8px 28px; }
   }
 </style>
@@ -107,9 +112,11 @@
   </nav>
 
   <section class="hero">
+    <div>
     <div class="asset">Bitcoin</div>
     <div class="price num" id="price">—</div>
     <div class="sub"><span class="chg num" id="chg">—</span><span class="muted">past 24 hours</span></div>
+    </div>
     <div class="stats">
       <div class="stat"><span>High</span><b class="num" id="hi">—</b></div>
       <div class="stat"><span>Low</span><b class="num" id="lo">—</b></div>
@@ -134,21 +141,20 @@
       <section class="card panel">
         <h2>Order book</h2>
         <div class="cols"><span>Price</span><span class="r">Size</span><span class="r">Total</span></div>
-        <div id="asks"></div>
+        <div class="book asks" id="asks"></div>
         <div class="mid num" id="mid">Waiting for orders</div>
-        <div id="bids"></div>
+        <div class="book" id="bids"></div>
       </section>
       <section class="card panel">
         <h2>Recent trades</h2>
         <div class="cols"><span>Price</span><span class="r">Size</span><span class="r">Time</span></div>
-        <div id="trades"></div>
+        <div class="book" id="trades"></div>
       </section>
     </div>
   </div>
 
   <footer>
-    Prices in US dollars, sizes in BTC. Market data from Kraken. For information only, not financial advice.
-    Charts by <a href="https://www.tradingview.com/" target="_blank" rel="noopener">TradingView Lightweight Charts</a>.
+    US dollars and BTC. Data from Kraken. Not financial advice. Charts by <a href="https://www.tradingview.com/" target="_blank" rel="noopener">TradingView Lightweight Charts</a>.
   </footer>
 </div>
 
@@ -259,7 +265,7 @@
     if (m.type === "snapshot") tradeList = [];
     tradeList = m.data.concat(tradeList)
       .sort(function (a, b) { return Date.parse(b.timestamp) - Date.parse(a.timestamp); })
-      .slice(0, 14);
+      .slice(0, 24);
     schedule();
   }
   function bookRow(r, cls, max) {
@@ -272,14 +278,15 @@
   }
   function levels(map, asc) {
     var cum = 0;
-    return Array.from(map.keys()).sort(function (a, b) { return asc ? a - b : b - a; }).slice(0, 10)
+    return Array.from(map.keys()).sort(function (a, b) { return asc ? a - b : b - a; }).slice(0, 25)
       .map(function (p) { cum += map.get(p); return [p, map.get(p), cum]; });
   }
   function renderAll() {
     dirty = false;
     var a = levels(asks, true), b = levels(bids, false);
-    var max = Math.max(a.length ? a[a.length - 1][2] : 0, b.length ? b[b.length - 1][2] : 0) || 1;
-    $("asks").innerHTML = a.slice().reverse().map(function (r) { return bookRow(r, "down", max); }).join("");
+    var ai = Math.min(a.length, 12) - 1, bi = Math.min(b.length, 12) - 1;
+    var max = Math.max(ai >= 0 ? a[ai][2] : 0, bi >= 0 ? b[bi][2] : 0) || 1;
+    $("asks").innerHTML = a.map(function (r) { return bookRow(r, "down", max); }).join("");
     $("bids").innerHTML = b.map(function (r) { return bookRow(r, "up", max); }).join("");
     if (a.length && b.length) $("mid").textContent = "Spread " + fmt2.format(a[0][0] - b[0][0]) + " USD";
     $("trades").innerHTML = tradeList.map(function (t) {

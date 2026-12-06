@@ -59,7 +59,21 @@
   .grid { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 16px; align-items: stretch; flex: 1; min-height: 0; }
   .card { background: var(--card); border-radius: 22px; box-shadow: var(--shadow); overflow: hidden; }
   .chartcard { padding: 14px 14px 8px; display: flex; flex-direction: column; min-height: 0; }
-  .seg { align-self: flex-start; flex: none; display: inline-flex; background: var(--seg); border-radius: 10px; padding: 2px; margin: 0 0 14px 6px; }
+  .bar { flex: none; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; margin: 0 0 12px 6px; }
+  .seg { flex: none; display: inline-flex; background: var(--seg); border-radius: 10px; padding: 2px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip {
+    border: 0; background: var(--seg); color: var(--muted); font: inherit; font-size: 12px; font-weight: 500;
+    padding: 6px 12px; border-radius: 999px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px;
+    transition: background .15s ease, color .15s ease;
+  }
+  .chip::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--c); opacity: .45; }
+  .chip[aria-pressed="true"] { color: var(--text); background: var(--seg-on); box-shadow: 0 1px 3px rgba(0,0,0,.14); }
+  .chip[aria-pressed="true"]::before { opacity: 1; }
+  .chip:focus-visible { outline: 2px solid #0a84ff; outline-offset: 1px; }
+  #oscbox { flex: none; position: relative; height: 150px; display: none; border-top: 1px solid var(--line); margin-top: 6px; }
+  #osc { position: absolute; inset: 0; }
+  #osclabel { position: absolute; z-index: 2; left: 8px; top: 6px; font-size: 12px; color: var(--muted); pointer-events: none; font-variant-numeric: tabular-nums; }
   .seg button {
     border: 0; background: none; color: var(--text); font: inherit; font-size: 13px; font-weight: 500;
     padding: 5px 14px; border-radius: 8px; cursor: pointer; transition: background .15s ease;
@@ -87,6 +101,7 @@
     .wrap { height: auto; padding: 0 16px 24px; }
     .grid { grid-template-columns: 1fr; flex: none; }
     #chart { flex: none; height: 340px; }
+    #oscbox { height: 130px; }
     .side { grid-template-rows: none; }
     .book { flex: none; max-height: 260px; }
     .stats { gap: 8px 28px; }
@@ -128,6 +143,7 @@
 
   <div class="grid">
     <section class="card chartcard">
+      <div class="bar">
       <div class="seg" id="tf" role="group" aria-label="Timeframe">
         <button data-i="1">1m</button>
         <button data-i="5">5m</button>
@@ -136,7 +152,16 @@
         <button data-i="240">4h</button>
         <button data-i="1440">1d</button>
       </div>
+      <div class="chips" id="chips" role="group" aria-label="Indicators">
+        <button class="chip" data-k="sma" style="--c:#ff9f0a" aria-pressed="false">MA 20</button>
+        <button class="chip" data-k="ema" style="--c:#0a84ff" aria-pressed="false">EMA 50</button>
+        <button class="chip" data-k="bb" style="--c:#64d2ff" aria-pressed="false">Bollinger</button>
+        <button class="chip" data-k="rsi" style="--c:#bf5af2" aria-pressed="true">RSI</button>
+        <button class="chip" data-k="macd" style="--c:#0a84ff" aria-pressed="false">MACD</button>
+      </div>
+      </div>
       <div id="chart"><div id="msg"></div></div>
+      <div id="oscbox"><div id="osclabel"></div><div id="osc"></div></div>
     </section>
 
     <div class="side">
@@ -184,12 +209,48 @@
   });
   var volume = chart.addHistogramSeries({ priceFormat: { type: "volume" }, priceScaleId: "vol" });
   chart.priceScale("vol").applyOptions({ scaleMargins: { top: 0.84, bottom: 0 } });
+  chart.applyOptions({ rightPriceScale: { minimumWidth: 72 } });
+
+  var osc = LightweightCharts.createChart($("osc"), {
+    autoSize: true,
+    layout: { background: { type: "solid", color: "transparent" }, fontFamily: "-apple-system, BlinkMacSystemFont, Inter, system-ui, sans-serif", fontSize: 12 },
+    rightPriceScale: { borderVisible: false, minimumWidth: 72, scaleMargins: { top: 0.15, bottom: 0.1 } },
+    timeScale: { borderVisible: false, timeVisible: true, secondsVisible: false },
+    crosshair: { mode: 0, vertLine: { labelBackgroundColor: "#636366" }, horzLine: { labelBackgroundColor: "#636366" } }
+  });
+  function line(color, extra) {
+    return Object.assign({ color: color, lineWidth: 1, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false }, extra || {});
+  }
+  var sSma = chart.addLineSeries(line("#ff9f0a", { visible: false }));
+  var sEma = chart.addLineSeries(line("#0a84ff", { visible: false }));
+  var sBbU = chart.addLineSeries(line("#64d2ff", { visible: false }));
+  var sBbM = chart.addLineSeries(line("#64d2ff", { visible: false, lineStyle: 2 }));
+  var sBbL = chart.addLineSeries(line("#64d2ff", { visible: false }));
+  var sRsi = osc.addLineSeries(line("#bf5af2", { lineWidth: 2, autoscaleInfoProvider: function () { return { priceRange: { minValue: 0, maxValue: 100 } }; } }));
+  sRsi.createPriceLine({ price: 70, color: "#8e8e93", lineWidth: 1, lineStyle: 2, axisLabelVisible: true, title: "" });
+  sRsi.createPriceLine({ price: 30, color: "#8e8e93", lineWidth: 1, lineStyle: 2, axisLabelVisible: true, title: "" });
+  var sHist = osc.addHistogramSeries({ priceLineVisible: false, lastValueVisible: false, visible: false });
+  var sMacd = osc.addLineSeries(line("#0a84ff", { lineWidth: 2, visible: false }));
+  var sSig = osc.addLineSeries(line("#ff9f0a", { visible: false }));
+
+  var syncing = false;
+  function link(a, b) {
+    a.timeScale().subscribeVisibleLogicalRangeChange(function (r) {
+      if (syncing || !r) return;
+      syncing = true;
+      try { b.timeScale().setVisibleLogicalRange(r); } catch (x) {}
+      syncing = false;
+    });
+  }
+  link(chart, osc); link(osc, chart);
 
   function css(name) { return getComputedStyle(document.documentElement).getPropertyValue(name).trim(); }
   function applyTheme() {
-    chart.applyOptions({
-      layout: { textColor: css("--muted") },
-      grid: { vertLines: { color: css("--grid") }, horzLines: { color: css("--grid") } }
+    [chart, osc].forEach(function (c) {
+      c.applyOptions({
+        layout: { textColor: css("--muted") },
+        grid: { vertLines: { color: css("--grid") }, horzLines: { color: css("--grid") } }
+      });
     });
   }
   applyTheme();
@@ -209,6 +270,10 @@
   function volColor(c) { return c.close >= c.open ? "rgba(52,199,89,.30)" : "rgba(255,69,58,.30)"; }
   function push(c) {
     candles.update(c);
+    var last = data[data.length - 1];
+    if (last && last.time === c.time) data[data.length - 1] = c;
+    else if (!last || c.time > last.time) data.push(c);
+    scheduleInd();
     volume.update({ time: c.time, value: c.volume, color: volColor(c) });
   }
   function showPrice(p) {
@@ -222,6 +287,121 @@
     el.textContent = usd.format(p);
   }
 
+  var data = [], indDirty = false;
+  var mode = { sma: false, ema: false, bb: false, osc: "rsi" };
+
+  function sma(v, n) {
+    var out = new Array(v.length).fill(null), s = 0;
+    for (var i = 0; i < v.length; i++) {
+      s += v[i];
+      if (i >= n) s -= v[i - n];
+      if (i >= n - 1) out[i] = s / n;
+    }
+    return out;
+  }
+  function ema(v, n) {
+    var out = new Array(v.length).fill(null), k = 2 / (n + 1);
+    var start = v.findIndex(function (x) { return x != null; });
+    if (start < 0 || v.length - start < n) return out;
+    var sum = 0, i;
+    for (i = start; i < start + n; i++) sum += v[i];
+    var p = sum / n;
+    out[start + n - 1] = p;
+    for (i = start + n; i < v.length; i++) { p = v[i] * k + p * (1 - k); out[i] = p; }
+    return out;
+  }
+  function rsi(v, n) {
+    var out = new Array(v.length).fill(null);
+    if (v.length <= n) return out;
+    var g = 0, l = 0, i, d;
+    for (i = 1; i <= n; i++) { d = v[i] - v[i - 1]; if (d > 0) g += d; else l -= d; }
+    g /= n; l /= n;
+    out[n] = l === 0 ? 100 : 100 - 100 / (1 + g / l);
+    for (i = n + 1; i < v.length; i++) {
+      d = v[i] - v[i - 1];
+      g = (g * (n - 1) + (d > 0 ? d : 0)) / n;
+      l = (l * (n - 1) + (d < 0 ? -d : 0)) / n;
+      out[i] = l === 0 ? 100 : 100 - 100 / (1 + g / l);
+    }
+    return out;
+  }
+  function pts(t, v) {
+    var o = [];
+    for (var i = 0; i < t.length; i++) if (v[i] != null) o.push({ time: t[i], value: v[i] });
+    return o;
+  }
+  function lastOf(v) { for (var i = v.length - 1; i >= 0; i--) if (v[i] != null) return v[i]; return null; }
+  function scheduleInd() {
+    if (indDirty) return;
+    indDirty = true;
+    requestAnimationFrame(renderInd);
+  }
+  function renderInd() {
+    indDirty = false;
+    if (!data.length) return;
+    var t = data.map(function (c) { return c.time; });
+    var cl = data.map(function (c) { return c.close; });
+    var i, j;
+    if (mode.sma) sSma.setData(pts(t, sma(cl, 20)));
+    if (mode.ema) sEma.setData(pts(t, ema(cl, 50)));
+    if (mode.bb) {
+      var m = sma(cl, 20), up = [], lo = [];
+      for (i = 0; i < cl.length; i++) {
+        if (m[i] == null) { up.push(null); lo.push(null); continue; }
+        var ss = 0;
+        for (j = i - 19; j <= i; j++) ss += (cl[j] - m[i]) * (cl[j] - m[i]);
+        var sd = Math.sqrt(ss / 20);
+        up.push(m[i] + 2 * sd); lo.push(m[i] - 2 * sd);
+      }
+      sBbU.setData(pts(t, up)); sBbM.setData(pts(t, m)); sBbL.setData(pts(t, lo));
+    }
+    var lab = $("osclabel");
+    if (mode.osc === "rsi") {
+      var r = rsi(cl, 14);
+      sRsi.setData(pts(t, r));
+      var lr = lastOf(r);
+      lab.textContent = "RSI 14   " + (lr == null ? "—" : lr.toFixed(2));
+    } else if (mode.osc === "macd") {
+      var f = ema(cl, 12), sl = ema(cl, 26);
+      var mac = f.map(function (x, k) { return x != null && sl[k] != null ? x - sl[k] : null; });
+      var sg = ema(mac, 9), hist = [];
+      for (i = 0; i < t.length; i++) {
+        if (mac[i] != null && sg[i] != null) {
+          var h = mac[i] - sg[i];
+          hist.push({ time: t[i], value: h, color: h >= 0 ? "rgba(52,199,89,.55)" : "rgba(255,69,58,.55)" });
+        }
+      }
+      sHist.setData(hist); sMacd.setData(pts(t, mac)); sSig.setData(pts(t, sg));
+      var lm = lastOf(mac), ls = lastOf(sg);
+      lab.textContent = "MACD 12 26 9   " + (lm == null ? "—" : lm.toFixed(2)) + "  signal " + (ls == null ? "—" : ls.toFixed(2));
+    }
+  }
+  function applyMode() {
+    sSma.applyOptions({ visible: mode.sma });
+    sEma.applyOptions({ visible: mode.ema });
+    [sBbU, sBbM, sBbL].forEach(function (x) { x.applyOptions({ visible: mode.bb }); });
+    sRsi.applyOptions({ visible: mode.osc === "rsi" });
+    [sHist, sMacd, sSig].forEach(function (x) { x.applyOptions({ visible: mode.osc === "macd" }); });
+    $("oscbox").style.display = mode.osc ? "block" : "none";
+    chart.timeScale().applyOptions({ visible: !mode.osc });
+    [].forEach.call($("chips").querySelectorAll(".chip"), function (b) {
+      var k = b.dataset.k;
+      b.setAttribute("aria-pressed", String(k === "rsi" || k === "macd" ? mode.osc === k : mode[k]));
+    });
+    scheduleInd();
+    setTimeout(function () {
+      try { var r = chart.timeScale().getVisibleLogicalRange(); if (r) osc.timeScale().setVisibleLogicalRange(r); } catch (x) {}
+    }, 80);
+  }
+  $("chips").addEventListener("click", function (e) {
+    var b = e.target.closest(".chip");
+    if (!b) return;
+    var k = b.dataset.k;
+    if (k === "rsi" || k === "macd") mode.osc = mode.osc === k ? null : k;
+    else mode[k] = !mode[k];
+    applyMode();
+  });
+
   function loadHistory(myGen) {
     return fetch("https://api.kraken.com/0/public/OHLC?pair=XBTUSD&interval=" + interval)
       .then(function (r) { return r.json(); })
@@ -233,6 +413,8 @@
           return { time: r[0], open: +r[1], high: +r[2], low: +r[3], close: +r[4], volume: +r[6] };
         });
         candles.setData(rows);
+        data = rows;
+        scheduleInd();
         volume.setData(rows.map(function (c) { return { time: c.time, value: c.volume, color: volColor(c) }; }));
         chart.timeScale().fitContent();
         if (rows.length) showPrice(rows[rows.length - 1].close);
@@ -348,7 +530,7 @@
     gen++;
     var myGen = gen;
     clearTimeout(retry);
-    bids.clear(); asks.clear(); tradeList = [];
+    bids.clear(); asks.clear(); tradeList = []; data = [];
     schedule();
     if (ws) { ws.onclose = null; try { ws.close(); } catch (x) {} }
     setState(false, "Connecting");
@@ -369,6 +551,7 @@
     start();
   });
 
+  applyMode();
   start();
 })();
 </script>

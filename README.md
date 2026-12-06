@@ -23,6 +23,7 @@ Bitline shows the Bitcoin price against the US dollar as it moves. Candlesticks 
 
 - **Live updates.** Prices stream over a WebSocket connection with automatic reconnection.
 - **Buys and sells.** A live order book shows buy and sell orders with depth, next to a feed of the latest trades.
+- **Indicators.** RSI, MACD, moving averages (MA 20, EMA 50) and Bollinger Bands, switched on and off with one click.
 - **Six timeframes.** Switch between 1 minute, 5 minutes, 15 minutes, 1 hour, 4 hours and 1 day.
 - **24-hour summary.** Change, high, low and volume at a glance.
 - **Volume panel.** Colored to match each candle.

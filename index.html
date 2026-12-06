@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src https://api.kraken.com wss://ws.kraken.com https://mempool.space https://blockstream.info; img-src data:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src https://api.kraken.com wss://ws.kraken.com https://mempool.space https://blockstream.info https://api.alternative.me; img-src data:; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <title>Bitline – Bitcoin live</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap">
@@ -30,7 +30,7 @@
   .wrap { max-width: 1440px; margin: 0 auto; padding: 0 24px 12px; height: 100vh; height: 100dvh; display: flex; flex-direction: column; }
   .num { font-variant-numeric: tabular-nums; }
 
-  .top { display: flex; align-items: center; justify-content: space-between; height: 52px; flex: none; }
+  .top { display: flex; align-items: center; justify-content: space-between; min-height: 52px; flex: none; flex-wrap: wrap; gap: 8px 16px; padding: 4px 0; }
   .brand { display: flex; align-items: center; gap: 10px; font-size: 17px; font-weight: 600; letter-spacing: -0.01em; }
   .brand svg { width: 28px; height: 28px; }
   .status { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); }
@@ -50,7 +50,7 @@
   }
   #clock.on { display: flex; }
   .k-label { font-size: clamp(14px, 2vw, 26px); color: var(--muted); margin-bottom: 1vh; }
-  .k-block { color: var(--btc); font-size: clamp(64px, 19vw, 340px); font-weight: 600; letter-spacing: -0.045em; line-height: 1; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .k-block { color: var(--btc); font-size: clamp(64px, min(19vw, 30vh), 340px); font-weight: 600; letter-spacing: -0.045em; line-height: 1; font-variant-numeric: tabular-nums; white-space: nowrap; }
   .k-age { font-size: clamp(14px, 2vw, 26px); color: var(--muted); margin-top: 2vh; }
   .k-item b.k-clock { font-size: clamp(24px, 3.4vw, 52px); white-space: nowrap; }
   .k-sec { font-size: .45em; color: var(--muted); letter-spacing: -0.02em; margin-left: .2em; font-weight: 500; }
@@ -58,6 +58,21 @@
   .k-item span { display: block; font-size: clamp(12px, 1.5vw, 18px); color: var(--muted); margin-bottom: 6px; }
   .k-item b { font-size: clamp(22px, 3.6vw, 52px); font-weight: 600; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
   .k-hint { position: absolute; bottom: calc(20px + env(safe-area-inset-bottom, 0px)); font-size: 12px; color: var(--muted); }
+  .pop { position: fixed; top: 64px; right: 24px; z-index: 40; width: 290px; display: none; padding: 16px; background: var(--card); border: 1px solid var(--line); border-radius: 18px; box-shadow: 0 12px 40px rgba(0,0,0,.5); }
+  .pop.on { display: block; }
+  .pop h2 { margin: 0 0 10px; font-size: 15px; font-weight: 600; }
+  .arow { display: flex; gap: 8px; }
+  .arow input { flex: 1; min-width: 0; border: 0; border-radius: 10px; padding: 8px 12px; background: var(--seg); color: var(--text); font: inherit; font-size: 14px; }
+  .arow input:focus-visible { outline: 2px solid var(--btc); }
+  #alertList { margin-top: 10px; font-size: 13px; }
+  .al { display: flex; justify-content: space-between; align-items: center; padding: 6px 0; border-top: 1px solid var(--line); }
+  .al button { border: 0; background: none; color: var(--muted); font: inherit; font-size: 18px; cursor: pointer; }
+  .note { margin: 10px 0 0; font-size: 12px; color: var(--muted); }
+  #toast { position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%); z-index: 60; display: none; max-width: 90vw; padding: 12px 20px; border-radius: 14px; background: var(--btc); color: #120d08; font-weight: 600; }
+  .row.big { background: rgba(201,138,58,.14); font-weight: 600; }
+  .seg.tabs { display: none; }
+  .k-row2 { margin-top: 3vh; }
+  .k-row2 .k-item b { font-size: clamp(16px, 2.2vw, 30px); }
   .hero { flex: none; display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px 40px; padding: 2px 0 16px; }
   .btc { color: var(--btc); font-weight: 600; margin-right: 3px; }
   .asset { font-size: 15px; font-weight: 500; color: var(--muted); }
@@ -119,6 +134,11 @@
     .grid { grid-template-columns: 1fr; flex: none; }
     #chart { flex: none; height: 340px; }
     #oscbox { height: 130px; }
+    .seg.tabs { display: inline-flex; margin-bottom: 12px; }
+    .grid[data-tab="chart"] .side { display: none; }
+    .grid[data-tab="book"] .chartcard, .grid[data-tab="book"] .ptrades { display: none; }
+    .grid[data-tab="trades"] .chartcard, .grid[data-tab="trades"] .pbook { display: none; }
+    .pop { left: 12px; right: 12px; width: auto; }
     .side { grid-template-rows: none; }
     .book { flex: none; max-height: 260px; }
     .stats { gap: 8px 28px; }
@@ -143,6 +163,13 @@
       Bitline
     </div>
     <div class="nav-right">
+      <div class="seg" id="coins" role="group" aria-label="Coin">
+        <button data-c="BTC" aria-pressed="true">BTC</button>
+        <button data-c="ETH" aria-pressed="false">ETH</button>
+        <button data-c="SOL" aria-pressed="false">SOL</button>
+        <button data-c="XRP" aria-pressed="false">XRP</button>
+      </div>
+      <button class="clockbtn" id="alertBtn" type="button" aria-label="Price alerts">Alerts</button>
       <button class="clockbtn" id="clockBtn" type="button" aria-label="Open full-screen clock">
         <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 6V2h4M10 2h4v4M14 10v4h-4M6 14H2v-4"/></svg>
         Clock
@@ -153,7 +180,7 @@
 
   <section class="hero">
     <div>
-    <div class="asset"><span class="btc">₿</span>Bitcoin</div>
+    <div class="asset"><span class="btc" id="aSym">₿</span><span id="aName">Bitcoin</span></div>
     <div class="price num" id="price">—</div>
     <div class="sub"><span class="chg num" id="chg">—</span><span class="muted">past 24 hours</span></div>
     </div>
@@ -164,7 +191,12 @@
     </div>
   </section>
 
-  <div class="grid">
+  <div class="seg tabs" id="tabs" role="group" aria-label="View">
+    <button data-t="chart" aria-pressed="true">Chart</button>
+    <button data-t="book" aria-pressed="false">Order book</button>
+    <button data-t="trades" aria-pressed="false">Trades</button>
+  </div>
+  <div class="grid" id="grid" data-tab="chart">
     <section class="card chartcard">
       <div class="bar">
       <div class="seg" id="tf" role="group" aria-label="Timeframe">
@@ -188,14 +220,14 @@
     </section>
 
     <div class="side">
-      <section class="card panel">
+      <section class="card panel pbook">
         <h2>Order book</h2>
         <div class="cols"><span>Price</span><span class="r">Size</span><span class="r">Total</span></div>
         <div class="book asks" id="asks"></div>
         <div class="mid num" id="mid">Waiting for orders</div>
         <div class="book" id="bids"></div>
       </section>
-      <section class="card panel">
+      <section class="card panel ptrades">
         <h2>Recent trades</h2>
         <div class="cols"><span>Price</span><span class="r">Size</span><span class="r">Time</span></div>
         <div class="book" id="trades"></div>
@@ -204,9 +236,17 @@
   </div>
 
   <footer>
-    US dollars and BTC. Data from Kraken. Not financial advice. Charts by <a href="https://www.tradingview.com/" target="_blank" rel="noopener">TradingView Lightweight Charts</a>.
+    US dollars. Data from Kraken, mempool.space and alternative.me. Not financial advice. Charts by <a href="https://www.tradingview.com/" target="_blank" rel="noopener">TradingView Lightweight Charts</a>.
   </footer>
 </div>
+
+<div id="alertPanel" class="pop" role="dialog" aria-label="Price alerts">
+  <h2>Price alerts</h2>
+  <div class="arow"><input id="alertIn" type="number" inputmode="decimal" placeholder="Price in USD" aria-label="Alert price"><button class="clockbtn" id="alertAdd" type="button">Add</button></div>
+  <div id="alertList"></div>
+  <p class="note">Alerts work while this page is open in a browser tab.</p>
+</div>
+<div id="toast" role="status"></div>
 
 <div id="clock" role="dialog" aria-label="Full-screen clock">
   <div class="k-label">Latest Bitcoin block</div>
@@ -214,8 +254,14 @@
   <div class="k-age" id="kAge">—</div>
   <div class="k-row">
     <div class="k-item"><span id="kDate"></span><b class="k-clock"><span id="kHM">--:--</span><span class="k-sec" id="kS"></span></b></div>
-    <div class="k-item"><span>Bitcoin</span><b id="kPrice">—</b></div>
+    <div class="k-item"><span id="kCoin">Bitcoin</span><b id="kPrice">—</b></div>
     <div class="k-item"><span>Past 24 hours</span><b id="kChg">—</b></div>
+  </div>
+  <div class="k-row k-row2">
+    <div class="k-item"><span>Next halving</span><b id="kHalv">—</b></div>
+    <div class="k-item"><span>Fastest fee</span><b id="kFee">—</b></div>
+    <div class="k-item"><span>Next difficulty change</span><b id="kDiff">—</b></div>
+    <div class="k-item"><span>Fear and greed</span><b id="kFng">—</b></div>
   </div>
   <div class="k-hint">Click anywhere or press Esc to close</div>
 </div>
@@ -292,6 +338,13 @@
   var mq = window.matchMedia("(prefers-color-scheme: dark)");
   if (mq.addEventListener) mq.addEventListener("change", applyTheme);
 
+  var COINS = {
+    BTC: { code: "BTC", name: "Bitcoin", sym: "₿", rest: "XBTUSD", ws: "BTC/USD" },
+    ETH: { code: "ETH", name: "Ethereum", sym: "Ξ", rest: "ETHUSD", ws: "ETH/USD" },
+    SOL: { code: "SOL", name: "Solana", sym: "◎", rest: "SOLUSD", ws: "SOL/USD" },
+    XRP: { code: "XRP", name: "XRP", sym: "✕", rest: "XRPUSD", ws: "XRP/USD" }
+  };
+  var COIN = COINS.BTC;
   var interval = 60, ws = null, retry = null, lastPrice = null, gen = 0, flash = null;
   var usd = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
   var num = new Intl.NumberFormat("en-US", { maximumFractionDigits: 2 });
@@ -321,6 +374,8 @@
     lastPrice = p;
     el.textContent = usd.format(p);
     $("kPrice").textContent = usd.format(p);
+    document.title = COIN.sym + " " + new Intl.NumberFormat("en-US", { maximumFractionDigits: p >= 100 ? 0 : 2 }).format(p) + " | Bitline";
+    checkAlerts(p);
   }
 
   var data = [], indDirty = false;
@@ -436,10 +491,11 @@
     if (k === "rsi" || k === "macd") mode.osc = mode.osc === k ? null : k;
     else mode[k] = !mode[k];
     applyMode();
+    save();
   });
 
   function loadHistory(myGen) {
-    return fetch("https://api.kraken.com/0/public/OHLC?pair=XBTUSD&interval=" + interval)
+    return fetch("https://api.kraken.com/0/public/OHLC?pair=" + COIN.rest + "&interval=" + interval)
       .then(function (r) { return r.json(); })
       .then(function (j) {
         if (myGen !== gen) return;
@@ -511,7 +567,7 @@
     if (a.length && b.length) $("mid").textContent = "Spread " + fmt2.format(a[0][0] - b[0][0]) + " USD";
     $("trades").innerHTML = tradeList.map(function (t) {
       var cls = t.side === "buy" ? "up" : "down";
-      return '<div class="row"><span class="' + cls + '">' + fmt2.format(t.price) + '</span>' +
+      return '<div class="row' + (t.price * t.qty >= 50000 ? ' big' : '') + '"><span class="' + cls + '">' + fmt2.format(t.price) + '</span>' +
         '<span class="r">' + fmt4.format(t.qty) + '</span>' +
         '<span class="r">' + new Date(t.timestamp).toLocaleTimeString([], { hour12: false }) + '</span></div>';
     }).join("");
@@ -522,7 +578,7 @@
     ws.onopen = function () {
       setState(true, "Live");
       ["ohlc", "ticker", "book", "trade"].forEach(function (ch) {
-        var p = { channel: ch, symbol: ["BTC/USD"] };
+        var p = { channel: ch, symbol: [COIN.ws] };
         if (ch === "ohlc") p.interval = interval;
         if (ch === "book") p.depth = 25;
         if (ch === "trade") p.snapshot = true;
@@ -553,7 +609,7 @@
         $("kChg").style.color = pct >= 0 ? UP : DOWN;
         $("hi").textContent = usd.format(t.high);
         $("lo").textContent = usd.format(t.low);
-        $("vol").textContent = num.format(t.volume) + " BTC";
+        $("vol").textContent = num.format(t.volume) + " " + COIN.code;
       }
     };
     ws.onclose = function () {
@@ -585,11 +641,12 @@
     [].forEach.call($("tf").querySelectorAll("button"), function (x) { x.setAttribute("aria-pressed", "false"); });
     b.setAttribute("aria-pressed", "true");
     interval = +b.dataset.i;
+    save();
     lastPrice = null;
     start();
   });
 
-  var clockEl = $("clock"), timer = null, blockTimer = null, wake = null, blk = null;
+  var clockEl = $("clock"), timer = null, blockTimer = null, extraTimer = null, wake = null, blk = null;
   var h12 = new Intl.DateTimeFormat([], { hour: "numeric" }).resolvedOptions().hour12;
   function pad(n) { return (n < 10 ? "0" : "") + n; }
   function tick() {
@@ -615,9 +672,22 @@
         if (!a || !a.length) return;
         blk = a[0];
         $("kBlock").textContent = new Intl.NumberFormat("en-US").format(blk.height);
+        var nh = (Math.floor(blk.height / 210000) + 1) * 210000, left = nh - blk.height;
+        $("kHalv").textContent = new Intl.NumberFormat("en-US").format(left) + " blocks, about " + new Date(Date.now() + left * 600000).toLocaleDateString([], { month: "short", year: "numeric" });
         tick();
       })
       .catch(function () {});
+  }
+  function loadExtras() {
+    fetch("https://mempool.space/api/v1/fees/recommended").then(function (r) { return r.json(); })
+      .then(function (f) { $("kFee").textContent = f.fastestFee + " sat/vB"; }).catch(function () {});
+    fetch("https://mempool.space/api/v1/difficulty-adjustment").then(function (r) { return r.json(); })
+      .then(function (d) {
+        var c = d.difficultyChange;
+        $("kDiff").textContent = (c >= 0 ? "+" : "") + c.toFixed(1) + "% in " + new Intl.NumberFormat("en-US").format(d.remainingBlocks) + " blocks";
+      }).catch(function () {});
+    fetch("https://api.alternative.me/fng/").then(function (r) { return r.json(); })
+      .then(function (j) { var x = j.data[0]; $("kFng").textContent = x.value + " " + x.value_classification; }).catch(function () {});
   }
   function openClock() {
     clockEl.classList.add("on");
@@ -626,12 +696,15 @@
     timer = setInterval(tick, 1000);
     loadBlock();
     blockTimer = setInterval(loadBlock, 20000);
+    loadExtras();
+    clearInterval(extraTimer);
+    extraTimer = setInterval(loadExtras, 60000);
     if (clockEl.requestFullscreen) clockEl.requestFullscreen().catch(function () {});
     if (navigator.wakeLock) navigator.wakeLock.request("screen").then(function (w) { wake = w; }).catch(function () {});
   }
   function closeClock() {
     clockEl.classList.remove("on");
-    clearInterval(timer); clearInterval(blockTimer);
+    clearInterval(timer); clearInterval(blockTimer); clearInterval(extraTimer);
     if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(function () {});
     if (wake) { wake.release().catch(function () {}); wake = null; }
   }
@@ -644,6 +717,77 @@
     if (e.key === "Escape" && clockEl.classList.contains("on")) closeClock();
   });
 
+  var saved = {};
+  try { saved = JSON.parse(localStorage.getItem("bitline") || "{}") || {}; } catch (x) {}
+  var alerts = Array.isArray(saved.alerts) ? saved.alerts : [], toastT = null;
+  function save() {
+    try { localStorage.setItem("bitline", JSON.stringify({ coin: COIN.code, interval: interval, mode: mode, alerts: alerts })); } catch (x) {}
+  }
+  function setCoin(code) {
+    COIN = COINS[code] || COINS.BTC;
+    $("aSym").textContent = COIN.sym; $("aName").textContent = COIN.name; $("kCoin").textContent = COIN.name;
+    [].forEach.call($("coins").querySelectorAll("button"), function (b) { b.setAttribute("aria-pressed", String(b.dataset.c === COIN.code)); });
+    ["price", "chg", "hi", "lo", "vol", "kPrice", "kChg"].forEach(function (id) { $(id).textContent = "—"; });
+    lastPrice = null;
+  }
+  function toast(t) {
+    var el = $("toast"); el.textContent = t; el.style.display = "block";
+    clearTimeout(toastT); toastT = setTimeout(function () { el.style.display = "none"; }, 7000);
+  }
+  function renderAlerts() {
+    $("alertList").innerHTML = alerts.map(function (a, i) {
+      return '<div class="al"><span>' + a.coin + (a.dir === "above" ? " above " : " below ") + usd.format(a.price) +
+        '</span><button data-i="' + i + '" aria-label="Remove alert">×</button></div>';
+    }).join("");
+  }
+  function checkAlerts(p) {
+    var hit = false;
+    alerts = alerts.filter(function (a) {
+      if (a.coin !== COIN.code) return true;
+      if ((a.dir === "above" && p >= a.price) || (a.dir === "below" && p <= a.price)) {
+        var msg = a.coin + " crossed " + usd.format(a.price) + " (now " + usd.format(p) + ")";
+        toast(msg);
+        try { if (window.Notification && Notification.permission === "granted") new Notification("Bitline", { body: msg }); } catch (x) {}
+        hit = true;
+        return false;
+      }
+      return true;
+    });
+    if (hit) { renderAlerts(); save(); }
+  }
+  $("alertBtn").addEventListener("click", function () { $("alertPanel").classList.toggle("on"); });
+  $("alertAdd").addEventListener("click", function () {
+    var v = parseFloat($("alertIn").value);
+    if (!(v > 0) || lastPrice === null) { toast("Wait for the price to load, then enter a price."); return; }
+    alerts.push({ coin: COIN.code, price: v, dir: v > lastPrice ? "above" : "below" });
+    $("alertIn").value = "";
+    try { if (window.Notification && Notification.permission === "default") Notification.requestPermission(); } catch (x) {}
+    renderAlerts(); save();
+  });
+  $("alertList").addEventListener("click", function (e) {
+    var b = e.target.closest("button[data-i]");
+    if (!b) return;
+    alerts.splice(+b.dataset.i, 1); renderAlerts(); save();
+  });
+  $("coins").addEventListener("click", function (e) {
+    var b = e.target.closest("button[data-c]");
+    if (!b) return;
+    setCoin(b.dataset.c); save(); start();
+  });
+  $("tabs").addEventListener("click", function (e) {
+    var b = e.target.closest("button[data-t]");
+    if (!b) return;
+    $("grid").dataset.tab = b.dataset.t;
+    [].forEach.call($("tabs").querySelectorAll("button"), function (x) { x.setAttribute("aria-pressed", String(x === b)); });
+  });
+
+  if (saved.interval) {
+    interval = saved.interval;
+    [].forEach.call($("tf").querySelectorAll("button"), function (x) { x.setAttribute("aria-pressed", String(+x.dataset.i === interval)); });
+  }
+  if (saved.mode) Object.assign(mode, saved.mode);
+  setCoin(saved.coin || "BTC");
+  renderAlerts();
   applyMode();
   start();
 })();

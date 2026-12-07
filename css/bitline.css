@@ -1,6 +1,8 @@
 /* Bitline: a chronometer-dial interface. One typeface (Archivo, self-hosted, width and weight axes), quiet plates, orange only for "now". */
 @font-face { font-family: "Archivo"; src: url("../fonts/archivo-latin-wdth-normal.woff2") format("woff2"); font-weight: 100 900; font-stretch: 62% 125%; font-display: swap; }
 
+@font-face { font-family: "Source Serif 4"; src: url("../fonts/source-serif-4-latin-wght-normal.woff2") format("woff2"); font-weight: 200 900; font-display: swap; }
+
 :root {
   color-scheme: light dark;
   --ring-1: var(--label-2);
@@ -15,28 +17,30 @@
   --up: #2d7a52; --down: #b83b33; --blue: #3b5f94; --purple: #6a5a8c; --teal: #2c7a7b;
   --up-rgb: 45, 122, 82; --down-rgb: 184, 59, 51;
 
-  --window: #b4b6ba;
-  --sidebar: rgba(190, 192, 196, .94);
-  --bg: #c3c5c9;
-  --card: #d3d5d8;
-  --card-2: #c9cbce;
-  --label: rgba(18, 19, 21, .92);
-  --label-2: rgba(60, 62, 66, .84);
-  --label-3: rgba(75, 77, 82, .72);
-  --sep: rgba(0, 0, 0, .1);
+  --window: #b3b1ab;
+  --sidebar: rgba(188, 186, 180, .96);
+  --bg: #c4c2bc;
+  --card: #d5d3cd;
+  --card-2: #cbc9c3;
+  --label: #1a1814;
+  --label-2: #34322e;
+  --label-3: #46433c;
+  --sep: rgba(60, 45, 10, .16);
   --fill: rgba(90, 92, 98, .12);
   --fill-2: rgba(90, 92, 98, .2);
   --sel: rgba(0, 0, 0, .07);
   --seg-on: #e2e3e5;
   --seg-shadow: 0 1px 2px rgba(0, 0, 0, .14), 0 0 0 .5px rgba(0, 0, 0, .06);
-  --shadow: 0 0 0 1px rgba(0, 0, 0, .1);
+  --shadow: 0 0 0 1px rgba(60, 45, 10, .16);
   --sheet-shadow: 0 0 0 .5px rgba(0, 0, 0, .12), 0 24px 70px rgba(0, 0, 0, .3);
   --grid: rgba(0, 0, 0, .06);
-  --toolbar: rgba(195, 197, 201, .88);
+  --toolbar: rgba(196, 194, 188, .9);
   --radius: 10px;
 
   --font: "Archivo", system-ui, -apple-system, "Segoe UI", sans-serif;
   --rounded: var(--font);
+  --num: "Source Serif 4", "Iowan Old Style", Georgia, "Times New Roman", serif;
+  --rule: rgba(60, 45, 10, .38); --rule-soft: var(--sep);
   --mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, monospace;
 }
 
@@ -44,48 +48,48 @@
   :root:not([data-theme="light"]) {
     --up: #6fae8a; --down: #cf6b62; --blue: #7d9cc4; --purple: #a094b8; --teal: #7fb0b0;
     --up-rgb: 111, 174, 138; --down-rgb: 207, 107, 98;
-    --window: #0c0d0f;
-    --sidebar: rgba(24, 25, 28, .94);
-    --bg: #131416;
-    --card: #1b1c1f;
-    --card-2: #17181a;
-    --label: rgba(196, 195, 188, .9);
-    --label-2: rgba(150, 150, 144, .82);
-    --label-3: rgba(132, 132, 127, .74);
-    --sep: rgba(255, 255, 255, .08);
+    --window: #0d0c0a;
+    --sidebar: rgba(18, 17, 15, .96);
+    --bg: #151412;
+    --card: #1d1b18;
+    --card-2: #181715;
+    --label: #c9c7bf;
+    --label-2: #a8a69e;
+    --label-3: #969489;
+    --sep: rgba(214, 190, 140, .12); --rule: rgba(214, 190, 140, .34);
     --fill: rgba(150, 150, 150, .16);
     --fill-2: rgba(150, 150, 150, .26);
     --sel: rgba(255, 255, 255, .07);
     --seg-on: #34363b;
     --seg-shadow: 0 1px 2px rgba(0, 0, 0, .35), inset 0 .5px 0 rgba(255, 255, 255, .08);
-    --shadow: 0 0 0 1px rgba(255, 255, 255, .08);
+    --shadow: 0 0 0 1px rgba(214, 190, 140, .12);
     --sheet-shadow: 0 0 0 .5px rgba(255, 255, 255, .12), 0 30px 80px rgba(0, 0, 0, .65);
     --grid: rgba(255, 255, 255, .045);
-    --toolbar: rgba(26, 27, 30, .9);
+    --toolbar: rgba(21, 20, 18, .92);
   }
 }
 :root[data-theme="dark"] {
   color-scheme: dark;
     --up: #6fae8a; --down: #cf6b62; --blue: #7d9cc4; --purple: #a094b8; --teal: #7fb0b0;
     --up-rgb: 111, 174, 138; --down-rgb: 207, 107, 98;
-    --window: #0c0d0f;
-    --sidebar: rgba(24, 25, 28, .94);
-    --bg: #131416;
-    --card: #1b1c1f;
-    --card-2: #17181a;
-    --label: rgba(196, 195, 188, .9);
-    --label-2: rgba(150, 150, 144, .82);
-    --label-3: rgba(132, 132, 127, .74);
-    --sep: rgba(255, 255, 255, .08);
+    --window: #0d0c0a;
+    --sidebar: rgba(18, 17, 15, .96);
+    --bg: #151412;
+    --card: #1d1b18;
+    --card-2: #181715;
+    --label: #c9c7bf;
+    --label-2: #a8a69e;
+    --label-3: #969489;
+    --sep: rgba(214, 190, 140, .12); --rule: rgba(214, 190, 140, .34);
     --fill: rgba(150, 150, 150, .16);
     --fill-2: rgba(150, 150, 150, .26);
     --sel: rgba(255, 255, 255, .07);
     --seg-on: #34363b;
     --seg-shadow: 0 1px 2px rgba(0, 0, 0, .35), inset 0 .5px 0 rgba(255, 255, 255, .08);
-    --shadow: 0 0 0 1px rgba(255, 255, 255, .08);
+    --shadow: 0 0 0 1px rgba(214, 190, 140, .12);
     --sheet-shadow: 0 0 0 .5px rgba(255, 255, 255, .12), 0 30px 80px rgba(0, 0, 0, .65);
     --grid: rgba(255, 255, 255, .045);
-    --toolbar: rgba(26, 27, 30, .9);
+    --toolbar: rgba(21, 20, 18, .92);
   }
 :root[data-theme="light"] { color-scheme: light; }
 
@@ -1155,50 +1159,72 @@ kbd { font: 600 12px var(--font); padding: 2px 7px; border-radius: 5px; backgrou
 .jumps .chip:hover { background: var(--fill); color: var(--label); }
 .jumps .chip[data-h="now"] { background: var(--tool-on); color: var(--label); box-shadow: none; }
 
-/* ── Private-bank graphite: warm greys, gold hairlines, condensed figures, tracked labels ── */
-:root { --gold-line: rgba(201, 162, 74, .5); --gold-faint: rgba(201, 162, 74, .22); }
-@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --window: #0d0c0a; --bg: #151412; --card: #1d1b18; --card-2: #181715; --sidebar: rgba(18, 17, 15, .96); --sep: rgba(214, 190, 140, .11); --shadow: 0 0 0 1px rgba(214, 190, 140, .11); } }
-:root[data-theme="dark"] { --window: #0d0c0a; --bg: #151412; --card: #1d1b18; --card-2: #181715; --sidebar: rgba(18, 17, 15, .96); --sep: rgba(214, 190, 140, .11); --shadow: 0 0 0 1px rgba(214, 190, 140, .11); }
-:root[data-theme="light"] { --window: #b3b1ab; --bg: #c4c2bc; --card: #d5d3cd; --card-2: #cbc9c3; --sidebar: rgba(188, 186, 180, .96); --sep: rgba(60, 45, 10, .14); --shadow: 0 0 0 1px rgba(60, 45, 10, .14); }
-@media (prefers-color-scheme: light) { :root:not([data-theme="dark"]) { --gold-line: rgba(122, 92, 20, .55); --gold-faint: rgba(122, 92, 20, .25); } }
-:root[data-theme="light"] { --gold-line: rgba(122, 92, 20, .55); --gold-faint: rgba(122, 92, 20, .25); }
-
-/* figures: tall and condensed, like a ledger */
-.t-big, .big-h, .hero-row .price, .price { font-stretch: 76%; font-weight: 500; letter-spacing: -0.01em; }
-.t-big small { font-stretch: 100%; }
-
-/* labels: tracked small caps */
-.t-label, .sb-head, .card-head h2, .card-head h3 {
-  text-transform: uppercase; letter-spacing: .09em; font-size: 10.5px; font-weight: 600;
-}
-.sb-head { color: var(--accent-text, var(--accent)); opacity: .85; }
-.t-label { color: var(--label-2); }
-
-/* section titles carry a gold rule */
-.section-title { font-stretch: 85%; font-weight: 600; letter-spacing: .01em; padding-bottom: 9px; border-bottom: 1px solid var(--gold-faint); position: relative; }
-.section-title::after { content: ""; position: absolute; left: 0; bottom: -1px; width: 44px; height: 2px; background: var(--accent); }
-.sec-head { border: 0; }
-
-/* cards: square-ish, gold-capped */
-:root { --radius: 4px; }
-.card { border-radius: 4px; border-top: 2px solid var(--gold-line); box-shadow: var(--shadow); }
-.card-head { border-bottom-color: var(--gold-faint); }
-
-/* sidebar: gold spine */
-.sidebar { border-right: 1px solid var(--gold-faint); }
-.sb-top { border-bottom: 1px solid var(--gold-faint); font-stretch: 85%; letter-spacing: .12em; text-transform: uppercase; font-size: 13px; }
-.sb-item { border-radius: 2px; }
-.sb-item[aria-current="page"] { background: linear-gradient(90deg, var(--gold-faint), transparent 85%); color: var(--accent-text, var(--accent)); }
-.sb-item[aria-current="page"] svg { color: var(--accent-text, var(--accent)); }
-.sb-item svg { color: var(--label-3); }
-.seg, .btn, input, select { border-radius: 3px; }
-.seg [aria-pressed="true"], .seg .on { color: var(--accent-text, var(--accent)); }
-.rail-track { border-bottom-color: var(--gold-line); }
-.tiles > .card, .tile.card, .tiles .tile { border-top-width: 1px; border-top-color: var(--sep); }
-
 /* Timechain rings: gold, copper, steel */
 :root { --ring-1: #c9a24a; --ring-2: #a9744a; --ring-3: #7f93a8; }
 :root[data-theme="light"] { --ring-1: #8f6f1c; --ring-2: #8a5a30; --ring-3: #4f6478; }
 @media (prefers-color-scheme: light) { :root:not([data-theme="dark"]) { --ring-1: #8f6f1c; --ring-2: #8a5a30; --ring-3: #4f6478; } }
 .dial-fg { stroke-width: 5px; }
 .dial-bg { opacity: .35; }
+
+
+/* ═══ Assay ledger ═══
+   Engraved serif figures, ruled rows instead of boxes, gold only where something is live. */
+
+/* Figures: lining, tabular, one serif. Labels and prose stay in Archivo. */
+.price, .t-big, .big-h, .fee .f-rate, .day-stats b, .mini b, .hb-h, .pc-changes b, .cube b, .cube .c-fee, .cube-wrap .c-top,
+.table td.h, .k-block, .k-item b, .mn-time b, .mn-target b, .mn-grid b, .stat b, .stat2 b, .cc-val b, .calc input, .ring-n, .dial-h,
+.hs-read b, .pc-read b, .tip b, .heroblock .t-big, .hero-row .price {
+  font-family: var(--num); font-stretch: 100%; font-weight: 500; font-variant-numeric: lining-nums tabular-nums; font-feature-settings: "lnum", "tnum";
+}
+.price, .big-h, .hb-h, .hero-row .price, .k-block, .dial-h { font-weight: 560; letter-spacing: -0.015em; }
+.t-big { letter-spacing: -0.01em; }
+.t-big small { font-family: var(--font); }
+
+/* Labels: plain, readable. Uppercase is kept only for section eyebrows. */
+.t-label, .card-head h2, .card-head h3, .range-l { text-transform: none; letter-spacing: 0; font-size: 12px; font-weight: 500; color: var(--label-2); }
+.sb-head { text-transform: uppercase; letter-spacing: .1em; font-size: 10.5px; font-weight: 600; color: var(--label-3); }
+.sb-top { text-transform: none; letter-spacing: -0.01em; font-stretch: 100%; font-size: 15px; }
+
+/* Ruled rows instead of boxes: only the chart and the dial keep a fill */
+.card { background: transparent; box-shadow: none; border-radius: 0; border-top: 1px solid var(--rule); }
+.pricecard, .dialcard, .card.fill { background: var(--card); }
+.card-head { border-bottom: 1px solid var(--sep); }
+.tiles > .card, .tile.card, .tiles .tile { border-top: 1px solid var(--sep); }
+.sheet, .sheet .card, #chips { border-radius: 4px; }
+:root { --radius: 2px; }
+.seg, .btn, input, select, .chip { border-radius: 3px; }
+
+/* One gold moment per screen: the live block, the now tick, the current page */
+:root a, :root .table td.h, :root .otd-w, :root .tl-d span, :root .hb-h, :root .cube-wrap .c-top, :root .mn-target b, :root .tip b,
+:root .tabbar button[aria-current="page"], :root .seg [aria-pressed="true"], :root .seg .on { color: var(--label); }
+:root a { text-decoration: underline; text-decoration-color: var(--accent); text-underline-offset: 3px; text-decoration-thickness: 1px; }
+:root .heroblock .big-h, :root .k-block { color: var(--accent-text, var(--accent)); }
+.sb-item svg, .t-label svg { color: var(--label-3); }
+.sb-item[aria-current="page"] { background: transparent; color: var(--label); box-shadow: inset 2px 0 0 var(--accent); font-weight: 600; }
+.sb-item[aria-current="page"] svg { color: var(--accent-text, var(--accent)); }
+.sidebar { border-right: 1px solid var(--rule); }
+.strip-now span { color: var(--accent-text, var(--accent)) !important; }
+
+/* Ledger tables: a heavy rule under the header, faint zebra, figures right-aligned */
+.table th { color: var(--label-2); font-weight: 600; border-bottom: 2px solid var(--rule); background: var(--card); }
+.table tbody tr:nth-child(even) td { background: rgba(214, 190, 140, .035); }
+:root[data-theme="light"] .table tbody tr:nth-child(even) td { background: rgba(60, 45, 10, .045); }
+@media (prefers-color-scheme: light) { :root:not([data-theme="dark"]) .table tbody tr:nth-child(even) td { background: rgba(60, 45, 10, .045); } }
+.table tbody tr + tr td { border-top: 1px solid var(--sep); }
+.table td.r, .table th.r { font-family: var(--num); font-weight: 500; }
+.table th.r { font-family: var(--font); font-weight: 600; }
+
+/* Focus: one visible gold ring everywhere */
+:focus-visible, .scrub input[type=range]:focus-visible { outline: 2px solid var(--accent-text, var(--accent)); outline-offset: 2px; border-radius: 3px; }
+.card :focus-visible, .table tbody tr:focus-visible { outline-offset: -2px; }
+
+/* Print: a ledger page */
+@media print {
+  body, .table td, .table th { font-family: var(--num); }
+  .card { border-top: 1px solid #000; }
+  .table th { border-bottom: 2px solid #000; background: #fff; }
+  .table tbody tr:nth-child(even) td { background: #f2f2f2; }
+  a { text-decoration: underline; }
+}
+.dialcard { background: transparent; }
+.sb-item[aria-current="page"] { border-radius: 0; }

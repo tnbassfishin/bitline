@@ -187,3 +187,22 @@
   setTimeout(thumbs, 300);
   thumbs();
 })();
+
+// Offline notice: say so plainly and show how old the data on screen is
+(function () {
+  var B = window.Bitline, el = document.getElementById("offline");
+  function age() {
+    if (!B.lastOk) return "no data yet";
+    var m = Math.round((Date.now() - B.lastOk) / 60000);
+    return m < 1 ? "just now" : m + (m === 1 ? " minute ago" : " minutes ago");
+  }
+  function paint() {
+    var stale = B.lastOk && Date.now() - B.lastOk > 3 * 60000;
+    if (navigator.onLine === false) { el.hidden = false; el.textContent = "Offline · showing data from " + age(); }
+    else if (stale) { el.hidden = false; el.textContent = "Can't reach data sources · last update " + age(); }
+    else el.hidden = true;
+  }
+  window.addEventListener("online", paint); window.addEventListener("offline", paint);
+  setInterval(paint, 30000);
+  B.paintOffline = paint;
+})();

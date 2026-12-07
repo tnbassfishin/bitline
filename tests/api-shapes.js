@@ -19,6 +19,7 @@ const checks = [
   ["Kraken ticker (currencies)", "https://api.kraken.com/0/public/Ticker?pair=XBTUSD,XBTEUR,XBTGBP,XBTJPY,XBTCAD,XBTAUD,XBTCHF", j => Object.keys(j.result).length === 7 && Object.values(j.result).every(r => +r.c[0] > 0)],
   ["CoinGecko bitcoin", "https://api.coingecko.com/api/v3/coins/bitcoin?localization=false&tickers=false&community_data=false&developer_data=false&sparkline=false", j => j.market_data.current_price.usd > 0 && j.market_data.ath_date.usd],
   ["CoinGecko global", "https://api.coingecko.com/api/v3/global", j => j.data.market_cap_percentage.btc > 0],
+  ["CoinMetrics community", "https://community-api.coinmetrics.io/v4/timeseries/asset-metrics?assets=btc&metrics=CapMVRVCur,CapRealUSD,SplyCur,IssTotUSD&frequency=1d&page_size=3&start_time=2024-01-01", j => Array.isArray(j.data) && j.data[0] && +j.data[0].CapMVRVCur > 0 && +j.data[0].CapRealUSD > 0 && +j.data[0].SplyCur > 0 && +j.data[0].IssTotUSD > 0],
   ["Fear and greed", "https://api.alternative.me/fng/", j => +j.data[0].value >= 0],
   ["blockchain.info stats", "https://api.blockchain.info/stats?cors=true", j => j.market_price_usd > 0],
   ...["market-price", "market-cap", "trade-volume", "hash-rate", "difficulty", "miners-revenue", "transaction-fees-usd", "cost-per-transaction", "n-transactions", "estimated-transaction-volume-usd", "avg-block-size", "mempool-size", "n-unique-addresses", "utxo-count", "total-bitcoins"]

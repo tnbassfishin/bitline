@@ -127,6 +127,7 @@
     function once() {
       return fetch(url, opts).then(function (r) {
         if (!r.ok) { var e = new Error("HTTP " + r.status); e.status = r.status; throw e; }
+        B.lastOk = Date.now();
         return r.json();
       });
     }

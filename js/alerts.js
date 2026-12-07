@@ -5,7 +5,7 @@
   var saved = B.load();
   var list = Array.isArray(saved.netAlerts) ? saved.netAlerts : [];
   var blocksOn = !!saved.blockNotify;
-  function save() { B.save({ netAlerts: list, blockNotify: blocksOn }); }
+  function save() { B.save({ netAlerts: list, blockNotify: blocksOn }); B.emit("netalerts"); }
 
   function short(x) { return x.length > 18 ? x.slice(0, 8) + "…" + x.slice(-6) : x; }
   function label(a) {

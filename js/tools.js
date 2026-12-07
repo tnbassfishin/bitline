@@ -34,7 +34,8 @@
     field("pfUnit", "Unit", '<select id="ID"><option value="btc">BTC</option><option value="sat">sats</option></select>') +
     field("pfPrice", "Price per bitcoin (USD)", '<input id="ID" type="text" inputmode="decimal" placeholder="Filled in from history">') +
     '<button class="btn primary" type="submit">Add</button></form></section>' +
-    '<section class="card"><div class="card-head"><h2>Transactions</h2><div class="pf-tools"><button class="btn" id="pfExport" type="button">Export</button><label class="btn" for="pfImport">Import</label><input id="pfImport" type="file" accept="application/json" hidden></div></div><div id="pfList"></div></section></div>';
+    '<section class="card"><div class="card-head"><h2>Transactions</h2><div class="pf-tools"><button class="btn" id="pfExport" type="button">Export</button><label class="btn" for="pfImport">Import</label><input id="pfImport" type="file" accept="application/json" hidden></div></div><div id="pfList"></div></section>' +
+    '<section class="card"><div class="card-head"><h2>Watchlist</h2><span class="muted">Addresses you follow, read only</span></div><form class="form" id="wlForm" autocomplete="off"><label class="fld"><span>Bitcoin address</span><input id="wlAddr" type="text" spellcheck="false" placeholder="bc1…"></label><label class="fld"><span>Label (optional)</span><input id="wlName" type="text" maxlength="30"></label><button class="btn primary" type="submit">Add</button></form><div id="wlList"></div></section></div>';
 
   function holdings() {
     var btc = 0, spent = 0, bought = 0, boughtBtc = 0;
@@ -85,6 +86,33 @@
       (rows ? '<div class="tbl-x"><table class="table"><thead><tr><th>Bought</th><th class="r">Left</th><th class="r hide-s">Price</th><th class="r">Unrealized</th><th class="r hide-s">Term</th></tr></thead><tbody>' + rows + '</tbody></table></div>' : "") +
       '<p class="muted" style="font-size:12px;margin:8px 0 0">A simple estimate for your own records, not tax advice. Rules differ by country and by how you account for sales.</p>';
   }
+  // ── Watchlist: live balance of addresses you follow (no keys, public data) ──
+  var wl = (B.load().watchlist || []), wlData = {};
+  function wlSave() { B.save({ watchlist: wl }); }
+  function wlRender() {
+    var p = B.spot(), total = 0;
+    $("wlList").innerHTML = wl.length ? '<div class="tbl-x"><table class="table"><thead><tr><th>Address</th><th class="r">Balance</th><th class="r hide-s">Value</th><th class="r hide-s">Transactions</th><th></th></tr></thead><tbody>' + wl.map(function (w, i) {
+      var d = wlData[w.a], bal = d ? (d.chain_stats.funded_txo_sum - d.chain_stats.spent_txo_sum + d.mempool_stats.funded_txo_sum - d.mempool_stats.spent_txo_sum) / 1e8 : null;
+      if (bal != null) total += bal;
+      return '<tr><td><b>' + esc(w.n || "Address") + '</b><br><code class="muted" style="font-size:11px">' + esc(w.a.slice(0, 10)) + '…' + esc(w.a.slice(-6)) + '</code></td><td class="r">' + (bal != null ? F.fixed(bal, 8) + ' BTC' : "…") + '</td><td class="r hide-s">' + (bal != null && p ? money(bal * p) : "—") + '</td><td class="r hide-s">' + (d ? F.int(d.chain_stats.tx_count + d.mempool_stats.tx_count) : "—") + '</td><td class="r"><button class="btn icon" data-wdel="' + i + '" type="button" aria-label="Stop following this address">×</button></td></tr>';
+    }).join("") + '</tbody></table></div>' + (wl.length > 1 ? '<p class="muted" style="margin:8px 0 0">Total ' + F.fixed(total, 8) + ' BTC' + (p ? ' · ' + money(total * p) : "") + '</p>' : "") : '<div class="empty">Add an address to follow its balance.</div>';
+  }
+  function wlLoad() {
+    wl.forEach(function (w) { C.address(w.a).then(function (d) { wlData[w.a] = d; wlRender(); }).catch(function () {}); });
+  }
+  $("wlForm").addEventListener("submit", function (e) {
+    e.preventDefault();
+    var a = $("wlAddr").value.trim();
+    if (!/^(bc1[0-9a-z]{11,87}|[13][a-km-zA-HJ-NP-Z1-9]{25,34})$/i.test(a)) { B.toast("That doesn't look like a Bitcoin address."); return; }
+    if (wl.some(function (w) { return w.a === a; })) { B.toast("Already following that address."); return; }
+    if (wl.length >= 25) { B.toast("You can follow up to 25 addresses."); return; }
+    wl.push({ a: a, n: $("wlName").value.trim() }); wlSave(); $("wlAddr").value = ""; $("wlName").value = ""; wlRender(); wlLoad();
+  });
+  $("wlList").addEventListener("click", function (e) {
+    var b = e.target.closest("[data-wdel]"); if (!b) return;
+    wl.splice(+b.dataset.wdel, 1); wlSave(); wlRender();
+  });
+  wlRender();
   function fillPrice() {
     var d = $("pfDate").value, p = d && S.priceAt && S.priceAt(ts(d));
     if (d === today() && B.spot()) p = B.spot();
@@ -238,6 +266,7 @@
 
   function renderCalc() { whatIf(); feeCalc(); hours(); mining(); drawCard(); }
   B.on("view", function (v) {
+    if (v === "portfolio") wlLoad();
     if (v === "portfolio") { fillPrice(); pfRender(); }
     if (v === "calc") renderCalc();
   });

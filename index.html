@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; manifest-src 'self'; worker-src 'self'; connect-src https://api.kraken.com wss://ws.kraken.com https://mempool.space wss://mempool.space https://blockstream.info https://api.alternative.me https://api.blockchain.info https://api.coingecko.com; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; manifest-src 'self'; worker-src 'self'; connect-src https://api.kraken.com wss://ws.kraken.com https://mempool.space wss://mempool.space https://blockstream.info https://api.alternative.me https://api.blockchain.info https://api.coingecko.com https://community-api.coinmetrics.io; img-src 'self' data:; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="description" content="A live Bitcoin dashboard: price, network, every block since Genesis and the mempool.">
 <link rel="canonical" href="https://tnbassfishin.github.io/bitline/">
@@ -23,8 +23,8 @@
 <title>Bitline – Bitcoin live</title>
 <link rel="icon" href="logo.svg?v=2" type="image/svg+xml">
 <link rel="icon" href="apple-touch-icon.png?v=2" type="image/png" sizes="180x180">
-<link rel="stylesheet" href="css/bitline.css?v=all2">
-<script src="js/core.js?v=all2"></script>
+<link rel="stylesheet" href="css/bitline.css?v=all4">
+<script src="js/core.js?v=all4"></script>
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -78,6 +78,7 @@
       <div class="mini"><span>Block</span><b id="sbBlock">—</b></div>
       <label class="mini cursel"><span>Currency</span><select id="curSel" aria-label="Display currency"></select></label>
       <div class="status"><span class="dot" id="dot"></span><span id="state">Connecting</span></div>
+      <div class="status off" id="offline" role="status" hidden></div>
     </div>
   </aside>
 
@@ -172,10 +173,12 @@
                 <select id="ctype" aria-label="Chart type"><option value="candle">Candles</option><option value="hollow">Hollow candles</option><option value="ha">Heikin Ashi</option><option value="renko">Renko</option><option value="bars">Bars</option><option value="line">Line</option><option value="area">Area</option><option value="baseline">Baseline</option></select>
                 <select id="ccmp" aria-label="Compare with another coin"><option value="">Compare…</option><option value="ETHUSD">Ethereum</option><option value="SOLUSD">Solana</option><option value="XRPUSD">XRP</option><option value="LTCUSD">Litecoin</option><option value="ADAUSD">Cardano</option><option value="DOGEUSD">Dogecoin</option></select>
                 <select id="cscale" aria-label="Price scale"><option value="normal">Linear</option><option value="log">Log</option><option value="percent">Percent</option></select>
+                <select id="clay" aria-label="Saved layouts"><option value="">Layouts</option></select><button class="chip" id="lSave" style="--c:#8e8e93" type="button">Save layout</button><button class="chip" id="lDel" style="--c:#8e8e93" type="button">Delete layout</button>
                 <span class="chips" id="dtools" role="group" aria-label="Drawing tools">
                   <button class="chip" data-tool="h" style="--c:#ff9f0a" type="button" aria-pressed="false">Line</button>
                   <button class="chip" data-tool="tl" style="--c:#0a84ff" type="button" aria-pressed="false">Trend</button>
                   <button class="chip" data-tool="fib" style="--c:#30d158" type="button" aria-pressed="false">Fib</button>
+                  <button class="chip" data-tool="alert" style="--c:#ff9f0a" type="button" aria-pressed="false">Alert</button>
                   <button class="chip" data-tool="replay" style="--c:#bf5af2" type="button" aria-pressed="false">Replay</button>
                   <button class="chip" id="dClear" style="--c:#8e8e93" type="button">Clear</button>
                   <button class="chip" id="dShare" style="--c:#8e8e93" type="button">Share</button>
@@ -420,7 +423,11 @@
       <div class="arow"><select id="naKind" aria-label="Alert type"><option value="feeBelow">Fee falls below</option><option value="feeAbove">Fee rises above</option><option value="height">Block height reached</option></select><input id="naIn" type="number" inputmode="decimal" placeholder="sat/vB" aria-label="Alert value"><button class="btn primary" id="naAdd" type="button">Add</button></div>
       <div id="naList"></div>
       <label class="toggle"><input type="checkbox" id="naBlocks"><span>Notify me for every new block</span></label>
-      <p class="note">Alerts work while Bitline is open in a browser tab. A static page can't wake your browser when it is closed.</p>
+      <div id="bgBox" hidden>
+        <label class="toggle"><input type="checkbox" id="bgOn"><span>Also alert me when Bitline is closed</span></label>
+        <p class="note" id="bgNote"></p>
+      </div>
+      <p class="note" id="noBg">Alerts work while Bitline is open in a browser tab. To get them with the tab closed, the site owner can set up the free background service in the <code>worker</code> folder.</p>
     </div>
   </div>
 </div>
@@ -450,19 +457,21 @@
 </div>
 
 <script src="js/vendor/lightweight-charts.standalone.production.js"></script>
-<script src="js/market.js?v=all2"></script>
-<script src="js/chain.js?v=all2"></script>
-<script src="js/blocks.js?v=all2"></script>
-<script src="js/mempool.js?v=all2"></script>
-<script src="js/stats.js?v=all2"></script>
-<script src="js/alerts.js?v=all2"></script>
-<script src="js/charts.js?v=all2"></script>
-<script src="js/network.js?v=all2"></script>
-<script src="js/tools.js?v=all2"></script>
-<script src="js/palette.js?v=all2"></script>
-<script src="js/overview.js?v=all2"></script>
-<script src="js/customize.js?v=all2"></script>
-<script src="js/timechain.js?v=all2"></script>
-<script src="js/app.js?v=all2"></script>
+<script src="js/market.js?v=all4"></script>
+<script src="js/chain.js?v=all4"></script>
+<script src="js/blocks.js?v=all4"></script>
+<script src="js/mempool.js?v=all4"></script>
+<script src="js/stats.js?v=all4"></script>
+<script src="js/alerts.js?v=all4"></script>
+<script src="js/charts.js?v=all4"></script>
+<script src="js/network.js?v=all4"></script>
+<script src="js/tools.js?v=all4"></script>
+<script src="js/push-config.js?v=all4"></script>
+<script src="js/push.js?v=all4"></script>
+<script src="js/palette.js?v=all4"></script>
+<script src="js/overview.js?v=all4"></script>
+<script src="js/customize.js?v=all4"></script>
+<script src="js/timechain.js?v=all4"></script>
+<script src="js/app.js?v=all4"></script>
 </body>
 </html>

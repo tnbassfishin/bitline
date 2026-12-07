@@ -39,13 +39,15 @@
 | **Market** | Live candlesticks, volume, order book and trades from Kraken across 21 timeframes like TradingView (1m to 12M; the in-between ones are built from Kraken's native candles), with eight chart types (candles, hollow, Heikin Ashi, Renko, bars, line, area, baseline), linear, log and percent scales, range presets (YTD to All), a legend, RSI, MACD, Stochastic, ATR, OBV, VWAP, moving averages and Bollinger Bands, Ichimoku, Renko, a compare-with-another-coin overlay, bar-by-bar replay, drawing tools (horizontal line, trend line, Fibonacci), image export, full screen and a link that carries your chart setup. |
 | **Blocks** | Every block of the last 24 hours on one timeline colored by fee level, and a list of recent blocks with miner, size and fees. Search by block height, block hash, transaction ID or Bitcoin address, and step block by block in the details. |
 | **Mempool** | Blocks waiting to be mined next to the newest mined ones, fees for four speeds in sat/vB and dollars, mempool size, the next difficulty adjustment, hashrate and the halving countdown. |
-| **Charts** | 17 Bitcoin charts (price, market cap, hashrate, difficulty, miner revenue, fees, transactions, block size, mempool, addresses, UTXOs, supply, Lightning) with one shared range from 1W to All, refreshed every few minutes while open. Expand any chart for a log scale, to compare it with another, or to download it as CSV or an image. If blockchain.info is down, the charts that mempool.space can rebuild still load. Below them: mining pool share, difficulty adjustment history, the mempool by fee rate and the top Lightning nodes. |
+| **Charts** | 21 Bitcoin charts (price, market cap, hashrate, difficulty, miner revenue, fees, transactions, block size, mempool, addresses, UTXOs, supply, MVRV, realized price and cap, Puell multiple, Lightning) with one shared range from 1W to All, refreshed every few minutes while open. Expand any chart for a log scale, to compare it with another, or to download it as CSV or an image. If blockchain.info is down, the charts that mempool.space can rebuild still load. Below them: mining pool share, difficulty adjustment history, the mempool by fee rate and the top Lightning nodes. |
 | **Portfolio** | Log buys and sells and see holdings, value today, profit and loss, average buy price and first-in-first-out tax lots with realized and unrealized gains. It stays in your browser; export or import it as JSON. |
 | **Calculators** | A what-if ("what if I had bought $50 a week"), a fee helper with the cheapest hours of the day, a mining profit calculator (with the effect of the next difficulty change) and a shareable price card. |
 | **Customize** | Pick an accent color and hide any Overview section or tile (button at the bottom of Overview, or ⌘K). You can copy a link that carries your look. |
 | **Command palette** | Press ⌘K to jump to any page or chart, search a block, transaction or address, or change currency and sound. |
 | **Block Clock** | The latest block number in giant type, full screen, with the time, price, fees, difficulty and a live countdown to the last block (about 2140). |
 | **Alerts** | Notifications for a price crossing a level, the fastest fee rising or falling past a rate, a block height being reached, or every new block. You can also watch a transaction until it confirms or an address for new activity. They work while Bitline is open in a tab. |
+| **Background alerts** | Optional. A small Cloudflare Worker in `worker/` checks your alerts every minute and sends a web push, so they reach you with the tab closed. Setup is in `worker/README.md`. |
+| **Watchlist** | Follow addresses in Portfolio and see their live balances, read only. |
 | **Currency** | Show amounts in USD, EUR, GBP, JPY, CAD, AUD or CHF. The Market page stays in dollars, since that is what Kraken trades. |
 | **Install** | Add it to your home screen or desktop as an app. It opens offline too, though live data needs a connection. |
 
@@ -120,7 +122,8 @@ Bitline has no accounts, no tracking and no server of its own. Your settings, pr
 | `js/network.js` | Mining pool share, difficulty history, fee levels and Lightning nodes |
 | `js/alerts.js` | Fee, block height, transaction and address alerts |
 | `sw.js`, `manifest.webmanifest` | Make Bitline installable and usable offline |
-| `tests/` | `npm test` runs a smoke test with mocked data. `npm run check:api` checks that the live data sources still answer as expected. |
+| `tests/` | `npm test` runs the alert Worker tests and a browser smoke test with mocked data. `npm run check:api` checks that the live data sources still answer as expected. |
+| `worker/` | The optional background-alert Worker for Cloudflare, with its own README. |
 
 Pages can be linked to directly, for example `#/charts`, `#/block/900000`, `#/tx/<id>`, `#/address/<address>` and `#/chart/hash/1year`.
 

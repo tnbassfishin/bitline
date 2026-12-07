@@ -36,6 +36,10 @@
     { id: "addr", t: "Active addresses", d: "Unique addresses used per day", fmt: num, s: bc("n-unique-addresses") },
     { id: "utxo", t: "UTXO set", d: "Unspent coins that exist", fmt: num, s: bc("utxo-count") },
     { id: "supply", t: "Circulating supply", d: "Bitcoin mined so far", fmt: function (v) { return F.fixed(v / 1e6, 3) + "M BTC"; }, s: bc("total-bitcoins", 1e-8) },
+    { id: "mvrv", t: "MVRV ratio", d: "Market cap divided by realized cap", fmt: function (v) { return v.toFixed(2); }, s: { src: "cm", kind: "mvrv" } },
+    { id: "rprice", t: "Realized price", d: "Average price at which every coin last moved", fmt: price, s: { src: "cm", kind: "rprice" } },
+    { id: "rcap", t: "Realized cap", d: "Every coin valued at the price it last moved", fmt: usd, s: { src: "cm", kind: "rcap" } },
+    { id: "puell", t: "Puell multiple", d: "Daily miner issuance against its one-year average", fmt: function (v) { return v.toFixed(2); }, s: { src: "cm", kind: "puell" } },
     { id: "ln", t: "Lightning capacity", d: "Bitcoin locked in Lightning channels", fmt: function (v) { return F.int(Math.round(v)) + " BTC"; }, s: { src: "ln", key: "total_capacity", mul: 1e-8 } },
     { id: "lnn", t: "Lightning nodes", d: "Public nodes on the network", fmt: num, s: { src: "ln", key: "nodes", mul: 1 } }
   ];
@@ -43,6 +47,28 @@
   B.chartList = CHARTS.map(function (c) { return { id: c.id, title: c.t }; });
   var cache = {}, cards = {}, queue = [], busy = 0, lastOk = 0;
 
+  // CoinMetrics community data: free, no key. Realized price is realized cap per coin; Puell needs a year of lead-in.
+  var CM = { mvrv: ["CapMVRVCur"], rprice: ["CapRealUSD", "SplyCur"], rcap: ["CapRealUSD"], puell: ["IssTotUSD"] };
+  var RDAYS = { "7days": 7, "30days": 30, "90days": 90, "180days": 180, "1year": 365, "2years": 730, "5years": 1825, "10years": 3650, all: 0 };
+  function fetchCm(kind) {
+    var days = RDAYS[range], lead = kind === "puell" ? 365 : 0, since = days ? Date.now() / 1000 - (days + lead) * 86400 : Date.UTC(2010, 6, 18) / 1000;
+    var url = "https://community-api.coinmetrics.io/v4/timeseries/asset-metrics?assets=btc&metrics=" + CM[kind].join(",") + "&frequency=1d&page_size=10000&start_time=" + new Date(since * 1000).toISOString().slice(0, 10);
+    return B.getJSON(url).then(function (j) {
+      var rows = (j.data || []).map(function (d) {
+        var t = Date.parse(d.time) / 1000, a = +d[CM[kind][0]], b = CM[kind][1] ? +d[CM[kind][1]] : 1;
+        return [t, kind === "rprice" ? (b > 0 ? a / b : NaN) : a];
+      }).filter(function (p) { return isFinite(p[1]); });
+      if (kind === "puell") {
+        var out = [], sum = 0;
+        rows.forEach(function (p, i) { sum += p[1]; if (i >= 365) sum -= rows[i - 365][1]; if (i >= 364) out.push([p[0], p[1] / (sum / 365)]); });
+        rows = out;
+      }
+      var from = days ? Date.now() / 1000 - days * 86400 : 0;
+      rows = rows.filter(function (p) { return p[0] >= from; });
+      if (rows.length < 2) throw new Error("empty");
+      return rows;
+    });
+  }
   function fetchSeries(c) {
     var r = RANGES.filter(function (x) { return x[0] === range; })[0];
     if (c.s.src === "ln") { // short windows sometimes come back empty, so fall back to a longer one and trim
@@ -63,6 +89,7 @@
         });
       });
     }
+    if (c.s.src === "cm") return fetchCm(c.s.kind);
     var url = "https://api.blockchain.info/charts/" + c.s.name + "?timespan=" + r[0] + "&sampled=true&format=json&cors=true";
     return B.getJSON(url).then(function (j) {
       var v = (j.values || []).map(function (p) { return [p.x, p.y * c.s.mul]; });

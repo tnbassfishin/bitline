@@ -192,7 +192,10 @@
       }, 250);
     }
   }
+  var painted = null;
+  function paintAgo() { if (painted) $("atAgo").textContent = (painted.exact ? "At " + F.time(painted.t) + " · " : "") + F.ago(painted.t); }
   function paintTime(h, t, exact) {
+    painted = { t: t, exact: exact };
     $("dialD").textContent = (exact ? "" : "about ") + new Date(t * 1000).toLocaleDateString([], { month: "short", day: "numeric", year: "numeric" });
     $("atWhen").innerHTML = esc(new Date(t * 1000).toLocaleDateString([], { month: "short", day: "numeric", year: "numeric" })) + (exact ? "" : "<small>estimated</small>");
     $("atAgo").textContent = (exact ? "At " + F.time(t) + " · " : "") + F.ago(t);
@@ -349,4 +352,5 @@
   B.on("stats", function (p) { if (p === "history" && B.view === "timechain") show(); });
   B.on("view", function (v) { if (v === "timechain") full(); });
   setInterval(function () { if (B.view === "timechain" && !document.hidden && selected == null) drawDay(); }, 30000);
+  setInterval(function () { if (B.view === "timechain" && !document.hidden) paintAgo(); }, 15000);
 })();

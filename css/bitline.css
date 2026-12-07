@@ -990,3 +990,20 @@ body { font-variant-numeric: tabular-nums; }
 .sb-item[aria-current="page"] svg { color: var(--label); }
 .sb-item[aria-current="page"]::before { background: var(--label); }
 .tabbar button[aria-current="page"] { color: var(--label); font-weight: 650; }
+
+/* ── Ruled panels: a section is one surface divided by hairlines, not a grid of boxes ── */
+.sec > .tiles { gap: 0; background: var(--card); border-radius: var(--radius); box-shadow: var(--shadow); overflow: hidden; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); }
+.sec > .tiles > .tile { background: transparent; border-radius: 0; box-shadow: 1px 1px 0 0 var(--sep); padding: 16px 20px 18px; min-height: 0; }
+.sec > .tiles > .tile .t-big { font-size: 26px; }
+.sec > .tiles > .tile .t-sub + .t-rows { margin-top: 14px; }
+.sec > .tiles > .tile.cz-off { display: none !important; }
+.sec > .tiles > .tile:focus-within { position: relative; z-index: 1; }
+
+/* Timechain side column: one panel, sections divided by rules */
+.tc-side { gap: 0; background: var(--card); border-radius: var(--radius); box-shadow: var(--shadow); overflow: hidden; }
+.tc-side > .tile { background: transparent; border-radius: 0; box-shadow: none; padding: 16px 20px 18px; }
+.tc-side > .tile + .tile { border-top: 1px solid var(--sep); }
+.tc-side .t-sub + .t-rows { margin-top: 14px; }
+.finder { gap: 6px 12px; }
+.finder .f-out { min-height: 0; }
+.dialcard .jumps { gap: 6px; }

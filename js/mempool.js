@@ -22,7 +22,7 @@
       var when = i === 0 ? "Next block" : "In ~" + ((i + 1) * 10) + " min";
       if (i === pend.length - 1 && pend.length >= 8) when = "Later";
       return '<div class="cube-wrap pend"><div class="c-top">' + when + '</div>' +
-        '<div class="cube" style="--c:' + B.feeColor(m.medianFee) + ';--g:' + B.feeGradient(m.feeRange, m.medianFee) + ';--fl:' + fill.toFixed(0) + '%"><span class="fill-lvl"></span>' +
+        '<div class="cube" style="--c:' + B.feeColor(m.medianFee) + ';--stops:' + B.feeStops(m.feeRange, m.medianFee) + ';--fl:' + fill.toFixed(0) + '%"><span class="fill-lvl"></span>' +
         cubeInner(m.medianFee, m.feeRange, m.totalFees, m.nTx) + '</div></div>';
     }).join("") || '<div class="loading" style="padding:40px 20px"><span class="spinner"></span>Loading</div>';
 
@@ -31,7 +31,7 @@
     $("stripMined").innerHTML = mined.map(function (b, i) {
       var x = b.extras || {};
       return '<div class="cube-wrap"><div class="c-top">' + F.int(b.height) + '</div>' +
-        '<button class="cube' + (i === 0 && isNew ? ' new' : '') + '" type="button" data-hash="' + esc(b.id) + '" aria-label="Block ' + b.height + '" style="--c:' + B.feeColor(x.medianFee || 1) + ';--g:' + B.feeGradient(x.feeRange, x.medianFee || 1) + ';--fl:' + Math.min(100, (b.weight || 0) / 4e4).toFixed(0) + '%"><span class="fill-lvl"></span>' +
+        '<button class="cube' + (i === 0 && isNew ? ' new' : '') + '" type="button" data-hash="' + esc(b.id) + '" aria-label="Block ' + b.height + '" style="--c:' + B.feeColor(x.medianFee || 1) + ';--stops:' + B.feeStops(x.feeRange, x.medianFee || 1) + ';--fl:' + Math.min(100, (b.weight || 0) / 4e4).toFixed(0) + '%"><span class="fill-lvl"></span>' +
         cubeInner(x.medianFee || 0, x.feeRange, x.totalFees, b.tx_count) +
         '<span class="c-time">' + esc(F.agoShort(b.timestamp)) + '</span></button>' +
         '<div class="c-pool">' + esc(x.pool && x.pool.name || "") + '</div></div>';

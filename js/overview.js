@@ -163,7 +163,7 @@
       gridLines(min, max, log, W, H, Y) +
       '<path d="' + d + "L" + (W - GUT).toFixed(1) + " " + H + "L0 " + H + 'Z" fill="url(#ovGrad)"/>' +
       '<path d="' + d + '" fill="none" stroke="' + col + '" stroke-width="2" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>' +
-      '<line id="ovCross" y1="0" y2="' + H + '" class="cross" style="display:none"/><circle id="ovDot" r="4.5" class="dot-c" style="display:none" fill="' + col + '"/>';
+      '<line id="ovCross" y1="0" y2="' + H + '" class="cross" data-s="display:none"/><circle id="ovDot" r="4.5" class="dot-c" data-s="display:none" fill="' + col + '"/>';
     svg._map = { X: X, Y: Y, ys: ys, W: W };
     var first = pts[0][1], last = pts[pts.length - 1][1];
     var label = range === "all" ? "since " + new Date(pts[0][0] * 1000).getFullYear() : LABELS[range];
@@ -267,7 +267,7 @@
     var a = Math.min(1, Math.abs(r) / (year ? 2 : 0.4)) * 0.75 + 0.1;
     var rgb = r >= 0 ? B.css("--up-rgb") : B.css("--down-rgb");
     var pct = r * 100, txt = (pct >= 0 ? "+" : "") + (Math.abs(pct) >= 100 ? Math.round(pct) : pct.toFixed(1)) + "%";
-    return '<td style="background:rgba(' + rgb + ',' + a.toFixed(2) + ')"' + (a > 0.55 ? ' class="strong"' : "") + '>' + txt + "</td>";
+    return '<td data-s="background:rgba(' + rgb + ',' + a.toFixed(2) + ')"' + (a > 0.55 ? ' class="strong"' : "") + '>' + txt + "</td>";
   }
 
   // ── Converter ──

@@ -35,7 +35,7 @@
     field("pfPrice", "Price per bitcoin (USD)", '<input id="ID" type="text" inputmode="decimal" placeholder="Filled in from history">') +
     '<button class="btn primary" type="submit">Add</button></form></section>' +
     '<section class="card"><div class="card-head"><h2>Transactions</h2><div class="pf-tools"><button class="btn" id="pfExport" type="button">Export</button><label class="btn" for="pfImport">Import</label><input id="pfImport" type="file" accept="application/json" hidden></div></div><div id="pfList"></div></section>' +
-    '<section class="card"><div class="card-head"><h2>Watchlist</h2><span class="muted">Addresses and wallets you follow, read only</span></div><form class="form" id="wlForm" autocomplete="off"><label class="fld"><span>Address, wallet key or multisig descriptor</span><input id="wlAddr" type="text" spellcheck="false" placeholder="bc1…, zpub… or wsh(sortedmulti(…))"></label><label class="fld"><span>Label (optional)</span><input id="wlName" type="text" maxlength="30"></label><label class="fld"><span>Address type (plain xpub only)</span><select id="wlType"><option value="">Legacy (1…)</option><option value="p2wpkh">Native SegWit (bc1q…)</option><option value="p2sh-p2wpkh">Wrapped SegWit (3…)</option><option value="p2tr">Taproot (bc1p…)</option></select></label><button class="btn primary" type="submit">Add</button></form><div id="wlList"></div><h3 class="wl-h">Recent activity</h3><div id="wlAct"></div><p class="muted" style="margin:10px 0 0;font-size:12px">A wallet key shows every address you have used, so only follow keys you are comfortable with mempool.space seeing. Never paste a private key (xprv, yprv, zprv).</p></section></div>';
+    '<section class="card"><div class="card-head"><h2>Watchlist</h2><span class="muted">Addresses and wallets you follow, read only</span></div><form class="form" id="wlForm" autocomplete="off"><label class="fld"><span>Address, wallet key or multisig descriptor</span><input id="wlAddr" type="text" spellcheck="false" placeholder="bc1…, zpub… or wsh(sortedmulti(…))"></label><label class="fld"><span>Label (optional)</span><input id="wlName" type="text" maxlength="30"></label><label class="fld"><span>Address type (plain xpub only)</span><select id="wlType"><option value="">Legacy (1…)</option><option value="p2wpkh">Native SegWit (bc1q…)</option><option value="p2sh-p2wpkh">Wrapped SegWit (3…)</option><option value="p2tr">Taproot (bc1p…)</option></select></label><button class="btn primary" type="submit">Add</button></form><div id="wlList"></div><h3 class="wl-h">Recent activity</h3><div id="wlAct"></div><p class="muted" data-s="margin:10px 0 0;font-size:12px">A wallet key shows every address you have used, so only follow keys you are comfortable with mempool.space seeing. Never paste a private key (xprv, yprv, zprv).</p></section></div>';
 
   function holdings() {
     var btc = 0, spent = 0, bought = 0, boughtBtc = 0;
@@ -85,8 +85,8 @@
       stat("Realized, held a year or less", sgn(L.realized.short, money), "", cls(L.realized.short)) + stat("Realized, held over a year", sgn(L.realized.long, money), "", cls(L.realized.long)) +
       stat("Unrealized", p ? sgn(unreal, money) : "—", "on what you still hold", cls(unreal)) + '</div>' +
       (rows ? '<div class="tbl-x"><table class="table"><thead><tr><th>Bought</th><th class="r">Left</th><th class="r hide-s">Price</th><th class="r">Unrealized</th><th class="r hide-s">Term</th></tr></thead><tbody>' + rows + '</tbody></table></div>' : "") +
-      '<div class="al-row" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><button class="btn" id="pfCsvGains" type="button">Download realized gains (CSV)</button><button class="btn" id="pfCsvTx" type="button">Download all transactions (CSV)</button></div>' +
-      '<p class="muted" style="font-size:12px;margin:8px 0 0">A simple estimate for your own records, not tax advice. Rules differ by country and by how you account for sales.</p>';
+      '<div class="al-row" data-s="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><button class="btn" id="pfCsvGains" type="button">Download realized gains (CSV)</button><button class="btn" id="pfCsvTx" type="button">Download all transactions (CSV)</button></div>' +
+      '<p class="muted" data-s="font-size:12px;margin:8px 0 0">A simple estimate for your own records, not tax advice. Rules differ by country and by how you account for sales.</p>';
   }
   function r2(n) { return Math.round(n * 100) / 100; }
   document.addEventListener("click", function (e) {
@@ -114,7 +114,7 @@
     if (bal != null) wlTotal += bal;
     var kind = sc && sc.type === "multi" ? "multisig" : { "p2wpkh": "native SegWit", "p2sh-p2wpkh": "wrapped SegWit", "p2pkh": "legacy", "p2tr": "taproot" }[sc && sc.type] || "wallet";
     var sub = sc ? (sc.err ? esc(sc.err) : sc.done ? sc.used + " used address" + (sc.used === 1 ? "" : "es") + " · " + kind + (sc.capped ? " · scan limit reached, the balance may be incomplete" : "") : "Scanning… " + sc.checked + " checked") : "Waiting";
-    return '<tr><td><b>' + esc(w.n || "Wallet") + '</b><br><code class="muted" style="font-size:11px">' + esc(w.x.length > 40 ? w.x.slice(0, 14) : w.x.slice(0, 8)) + '…' + esc(w.x.slice(-6)) + '</code><br><span class="muted" style="font-size:11px">' + sub + '</span></td><td class="r">' + (bal != null ? F.fixed(bal, 8) + ' BTC' : "…") + '</td><td class="r hide-s">' + (bal != null && p ? money(bal * p) : "—") + '</td><td class="r hide-s">' + (sc && sc.done ? F.int(sc.tx) : "—") + '</td><td class="r"><button class="btn icon" data-wbell="' + i + '" type="button" aria-pressed="' + !!w.al + '" aria-label="Alert me to new activity on this wallet" title="Alert me to new activity">' + BELL + '</button><button class="btn icon" data-wdel="' + i + '" type="button" aria-label="Stop following this wallet">×</button></td></tr>';
+    return '<tr><td><b>' + esc(w.n || "Wallet") + '</b><br><code class="muted" data-s="font-size:11px">' + esc(w.x.length > 40 ? w.x.slice(0, 14) : w.x.slice(0, 8)) + '…' + esc(w.x.slice(-6)) + '</code><br><span class="muted" data-s="font-size:11px">' + sub + '</span></td><td class="r">' + (bal != null ? F.fixed(bal, 8) + ' BTC' : "…") + '</td><td class="r hide-s">' + (bal != null && p ? money(bal * p) : "—") + '</td><td class="r hide-s">' + (sc && sc.done ? F.int(sc.tx) : "—") + '</td><td class="r"><button class="btn icon" data-wbell="' + i + '" type="button" aria-pressed="' + !!w.al + '" aria-label="Alert me to new activity on this wallet" title="Alert me to new activity">' + BELL + '</button><button class="btn icon" data-wdel="' + i + '" type="button" aria-label="Stop following this wallet">×</button></td></tr>';
   }
   function wlScan(w) {
     var X = window.BitlineXpub, sc = wScan[wk(w)] = { sats: 0, tx: 0, used: 0, checked: 0, done: false, type: "", addrs: [], maxRecv: -1 };
@@ -150,8 +150,8 @@
       if (w.x) return wlWalletRow(w, i);
       var d = wlData[w.a], bal = d ? (d.chain_stats.funded_txo_sum - d.chain_stats.spent_txo_sum + d.mempool_stats.funded_txo_sum - d.mempool_stats.spent_txo_sum) / 1e8 : null;
       if (bal != null) total += bal;
-      return '<tr><td><b>' + esc(w.n || "Address") + '</b><br><code class="muted" style="font-size:11px">' + esc(w.a.slice(0, 10)) + '…' + esc(w.a.slice(-6)) + '</code></td><td class="r">' + (bal != null ? F.fixed(bal, 8) + ' BTC' : "…") + '</td><td class="r hide-s">' + (bal != null && p ? money(bal * p) : "—") + '</td><td class="r hide-s">' + (d ? F.int(d.chain_stats.tx_count + d.mempool_stats.tx_count) : "—") + '</td><td class="r"><button class="btn icon" data-wbell="' + i + '" type="button" aria-pressed="' + !!w.al + '" aria-label="Alert me to new activity on this address" title="Alert me to new activity">' + BELL + '</button><button class="btn icon" data-wdel="' + i + '" type="button" aria-label="Stop following this address">×</button></td></tr>';
-    }).join("") + '</tbody></table></div>' + (wl.length > 1 ? '<p class="muted" style="margin:8px 0 0">Total ' + F.fixed(total + wlTotal, 8) + ' BTC' + (p ? ' · ' + money((total + wlTotal) * p) : "") + '</p>' : "") : '<div class="empty">Add an address or a wallet key to follow its balance.</div>';
+      return '<tr><td><b>' + esc(w.n || "Address") + '</b><br><code class="muted" data-s="font-size:11px">' + esc(w.a.slice(0, 10)) + '…' + esc(w.a.slice(-6)) + '</code></td><td class="r">' + (bal != null ? F.fixed(bal, 8) + ' BTC' : "…") + '</td><td class="r hide-s">' + (bal != null && p ? money(bal * p) : "—") + '</td><td class="r hide-s">' + (d ? F.int(d.chain_stats.tx_count + d.mempool_stats.tx_count) : "—") + '</td><td class="r"><button class="btn icon" data-wbell="' + i + '" type="button" aria-pressed="' + !!w.al + '" aria-label="Alert me to new activity on this address" title="Alert me to new activity">' + BELL + '</button><button class="btn icon" data-wdel="' + i + '" type="button" aria-label="Stop following this address">×</button></td></tr>';
+    }).join("") + '</tbody></table></div>' + (wl.length > 1 ? '<p class="muted" data-s="margin:8px 0 0">Total ' + F.fixed(total + wlTotal, 8) + ' BTC' + (p ? ' · ' + money((total + wlTotal) * p) : "") + '</p>' : "") : '<div class="empty">Add an address or a wallet key to follow its balance.</div>';
   }
   // Recent activity: what each followed address or wallet received or sent, newest first
   var act = {}, actBusy = false;
@@ -189,7 +189,7 @@
     all.sort(function (a, b) { return (b.r.t || 9e12) - (a.r.t || 9e12); });
     $("wlAct").innerHTML = all.length ? '<div class="tbl-x"><table class="table"><thead><tr><th>When</th><th>Wallet</th><th class="r">Amount</th></tr></thead><tbody>' + all.slice(0, 20).map(function (x) {
       return '<tr><td><button class="linkbtn" type="button" data-atx="' + esc(x.r.id) + '">' + (x.r.t ? esc(F.date(x.r.t)) : "Unconfirmed") + '</button></td><td>' + esc(x.n) + '</td><td class="r ' + (x.r.net >= 0 ? "pos" : "neg") + '">' + (x.r.net >= 0 ? "+" : "−") + F.fixed(Math.abs(x.r.net) / 1e8, 8) + ' BTC</td></tr>';
-    }).join("") + '</tbody></table></div><p class="muted" style="margin:6px 0 0;font-size:12px">Latest transactions for each followed address; for wallets, its first 10 used addresses. Tap a date to open the transaction.</p>' : '<div class="empty">' + (wl.length ? "Loading…" : "Nothing yet.") + '</div>';
+    }).join("") + '</tbody></table></div><p class="muted" data-s="margin:6px 0 0;font-size:12px">Latest transactions for each followed address; for wallets, its first 10 used addresses. Tap a date to open the transaction.</p>' : '<div class="empty">' + (wl.length ? "Loading…" : "Nothing yet.") + '</div>';
   }
   $("wlAct").addEventListener("click", function (e) { var b = e.target.closest("[data-atx]"); if (b && B.routes.tx) B.routes.tx(b.dataset.atx); });
   function wlLoad() {
@@ -278,7 +278,7 @@
     field("wiAmt", "Amount in USD", '<input id="ID" type="text" inputmode="decimal" value="50">') +
     field("wiEvery", "How often", '<select id="ID"><option value="7">Every week</option><option value="14">Every 2 weeks</option><option value="30">Every month</option><option value="1">Every day</option></select>') +
     field("wiStart", "Starting", '<input id="ID" type="date" value="2018-01-01" max="' + today() + '">') +
-    '</form><div class="stat-row" id="wiOut"></div><div class="tl" id="wiChart"></div><p class="note" style="padding:0 18px 14px">A look at the past. It doesn\'t predict the future, and ignores fees and taxes.</p></section>' +
+    '</form><div class="stat-row" id="wiOut"></div><div class="tl" id="wiChart"></div><p class="note" data-s="padding:0 18px 14px">A look at the past. It doesn\'t predict the future, and ignores fees and taxes.</p></section>' +
     '<section class="card"><div class="card-head"><h2>What a transaction costs</h2><span class="muted" id="feNote">Fees right now</span></div><form class="form" id="feForm" autocomplete="off">' +
     field("feKind", "Transaction", '<select id="ID"><option value="141">Send, 1 input, 2 outputs (SegWit)</option><option value="154">Send, Taproot</option><option value="226">Send, legacy address</option><option value="400">Consolidate several coins</option><option value="custom">My own size</option></select>') +
     field("feSize", "Size in vB", '<input id="ID" type="text" inputmode="numeric" value="141">') +
@@ -288,7 +288,7 @@
     field("mnPower", "Power (watts)", '<input id="ID" type="text" inputmode="decimal" value="3500">') +
     field("mnPrice", "Electricity per kWh (<span id=\'mnCur\'>USD</span>)", '<input id="ID" type="text" inputmode="decimal" value="0.08">') +
     field("mnPool", "Pool fee (%)", '<input id="ID" type="text" inputmode="decimal" value="2">') +
-    '</form><div class="stat-row" id="mnOut"></div><p class="note" style="padding:0 18px 14px">Ignores hardware cost, difficulty changes and price swings.</p></section>' +
+    '</form><div class="stat-row" id="mnOut"></div><p class="note" data-s="padding:0 18px 14px">Ignores hardware cost, difficulty changes and price swings.</p></section>' +
     '<section class="card"><div class="card-head"><h2>Share card</h2><span class="muted">A picture of today, ready to post</span></div><div class="shr"><canvas id="shCanvas" width="1200" height="630" aria-label="Preview of the share card"></canvas><div class="shr-actions"><button class="btn primary" id="shSave" type="button">Download image</button><button class="btn" id="shShare" type="button" hidden>Share</button></div></div></section></div>';
 
   /* What if */
@@ -308,7 +308,7 @@
     pts.push([now, val]); inv_pts.push([now, inv]);
     $("wiOut").innerHTML = stat("Put in", F.usdRaw0(inv), lump ? "once" : F.int(Math.round(inv / amt)) + " purchases") + stat("Bitcoin stacked", F.fixed(btc, 6) + " BTC", F.int(Math.round(btc * 1e8)) + " sats") +
       stat("Worth today", F.usdRaw0(val), B.cur.code !== "USD" ? "about " + F.usd0(val) : "") + stat("Result", sgn(gain, F.usdRaw0), F.pct(gain / inv * 100, 0), cls(gain)) + stat("Average price", F.usdRaw0(inv / btc), "per bitcoin");
-    $("wiChart").innerHTML = lineChart([{ pts: pts, color: "var(--up)", area: true }, { pts: inv_pts, color: "var(--label-3)" }], 800, 160) + '<div class="tl-key"><span><i style="background:var(--up)"></i>Value</span><span><i style="background:var(--label-3)"></i>Put in</span></div>';
+    $("wiChart").innerHTML = lineChart([{ pts: pts, color: "var(--up)", area: true }, { pts: inv_pts, color: "var(--label-3)" }], 800, 160) + '<div class="tl-key"><span><i data-s="background:var(--up)"></i>Value</span><span><i data-s="background:var(--label-3)"></i>Put in</span></div>';
   }
   ["wiMode", "wiAmt", "wiEvery", "wiStart"].forEach(function (id) { $(id).addEventListener("input", whatIf); $(id).addEventListener("change", whatIf); });
 
@@ -330,9 +330,9 @@
     var avg = {}; keys.forEach(function (k) { avg[k] = by[k].reduce(function (a, b) { return a + b; }, 0) / by[k].length; });
     var max = Math.max.apply(null, keys.map(function (k) { return avg[k]; })) || 1, best = keys.sort(function (a, b) { return avg[a] - avg[b]; })[0];
     var h12 = new Intl.DateTimeFormat([], { hour: "numeric" }).resolvedOptions().hour12;
-    $("feHours").innerHTML = '<div class="fbars" style="margin:10px 18px 0">' + Array.from({ length: 24 }, function (_, h) {
-      var v = avg[h]; return '<div class="fb' + (String(h) === best ? " best" : "") + '" title="' + esc((h12 ? ((h % 12) || 12) + (h < 12 ? " AM" : " PM") : h + ":00") + (v != null ? ": " + F.rate(v) + " sat/vB median" : ": no data")) + '"><u style="height:' + (v != null ? Math.max(2, v / max * 100) : 0) + '%;background:' + (v != null ? B.feeColor(v) : "transparent") + '"></u></div>';
-    }).join("") + '</div><div class="hist-foot" style="margin:6px 18px 12px"><span>12 AM</span><span>Cheapest so far: around ' + esc(h12 ? ((best % 12) || 12) + (best < 12 ? " AM" : " PM") : best + ":00") + ' (' + F.rate(avg[best]) + ' sat/vB)</span><span>11 PM</span></div>';
+    $("feHours").innerHTML = '<div class="fbars" data-s="margin:10px 18px 0">' + Array.from({ length: 24 }, function (_, h) {
+      var v = avg[h]; return '<div class="fb' + (String(h) === best ? " best" : "") + '" title="' + esc((h12 ? ((h % 12) || 12) + (h < 12 ? " AM" : " PM") : h + ":00") + (v != null ? ": " + F.rate(v) + " sat/vB median" : ": no data")) + '"><u data-s="height:' + (v != null ? Math.max(2, v / max * 100) : 0) + '%;background:' + (v != null ? B.feeColor(v) : "transparent") + '"></u></div>';
+    }).join("") + '</div><div class="hist-foot" data-s="margin:6px 18px 12px"><span>12 AM</span><span>Cheapest so far: around ' + esc(h12 ? ((best % 12) || 12) + (best < 12 ? " AM" : " PM") : best + ":00") + ' (' + F.rate(avg[best]) + ' sat/vB)</span><span>11 PM</span></div>';
   }
   $("feKind").addEventListener("change", feeCalc); $("feSize").addEventListener("input", function () { $("feKind").value = "custom"; feeCalc(); });
 

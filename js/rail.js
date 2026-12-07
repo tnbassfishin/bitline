@@ -11,7 +11,7 @@
   rail.innerHTML =
     '<div class="rail-meta"><b id="railAge">Waiting for the first block</b><span id="railNote"></span></div>' +
     '<div class="rail-track" id="railTrack" aria-hidden="true"><i class="rail-fut"></i><i class="rail-sweep" id="railSweep"></i><i class="rail-exp" id="railExp"></i><i class="rail-now"></i></div>' +
-    '<div class="rail-scale" aria-hidden="true"><span style="left:0">50 min ago</span><span style="left:33.333%">30</span><span style="left:66.667%">10</span><span class="rail-n" style="left:83.333%">now</span><span style="left:100%">+10</span></div>';
+    '<div class="rail-scale" aria-hidden="true"><span data-s="left:0">50 min ago</span><span data-s="left:33.333%">30</span><span data-s="left:66.667%">10</span><span class="rail-n" data-s="left:83.333%">now</span><span data-s="left:100%">+10</span></div>';
   host.parentNode.insertBefore(rail, host.nextSibling);
   var track = $("railTrack"), ticks = {}, lastSeen = 0, pulse = null;
 

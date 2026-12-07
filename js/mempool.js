@@ -17,7 +17,7 @@
     w.className = "cube-wrap";
     var tag = btn ? "button" : "div";
     w.innerHTML = '<div class="c-top"></div><' + tag + (btn ? ' type="button"' : '') + ' class="cube"><span class="fill-lvl"></span>' +
-      '<b class="c-fee"></b><small class="c-range"></small><small class="c-fees" style="margin-top:6px"></small><small class="c-tx"></small>' +
+      '<b class="c-fee"></b><small class="c-range"></small><small class="c-fees" data-s="margin-top:6px"></small><small class="c-tx"></small>' +
       (btn ? '<span class="c-time"></span>' : '') + '</' + tag + '><div class="c-pool"></div>';
     var q = function (s) { return w.querySelector(s); };
     w._r = { top: q(".c-top"), cube: q(".cube"), fee: q(".c-fee"), range: q(".c-range"), fees: q(".c-fees"), tx: q(".c-tx"), time: q(".c-time"), pool: q(".c-pool") };
@@ -45,7 +45,7 @@
     var empty = side.querySelector(".loading");
     if (pend.length && empty) empty.remove();
     if (!pend.length && !pendNodes.length) {
-      if (!empty) side.innerHTML = '<div class="loading" style="padding:40px 20px"><span class="spinner"></span>Loading</div>';
+      if (!empty) side.innerHTML = '<div class="loading" data-s="padding:40px 20px"><span class="spinner"></span>Loading</div>';
       return;
     }
     while (pendNodes.length > pend.length) pendNodes.pop().remove();

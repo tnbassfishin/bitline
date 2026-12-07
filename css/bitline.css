@@ -1040,3 +1040,8 @@ kbd { font: 600 12px var(--font); padding: 2px 7px; border-radius: 5px; backgrou
 #ovRange { width: 100%; display: flex; }
 #ovRange button { flex: 1 1 0; min-width: 0; padding-left: 0; padding-right: 0; }
 .group-title + .sec { margin-top: 0; }
+
+/* Portfolio watchlist: keep the activity heading, list and note inside the card padding */
+.wl-h { margin: 18px 0 6px; padding: 0 18px; color: var(--label-2); }
+#wlAct { padding: 0; }
+#wlList + .wl-h + #wlAct + p { padding: 0 18px 16px; }

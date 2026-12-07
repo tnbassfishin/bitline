@@ -3,6 +3,7 @@ const now = Math.floor(Date.now() / 1000);
 const daily = n => Array.from({ length: n }, (_, i) => ({ x: now - (n - i) * 86400, y: 30000 + i * 20 + Math.sin(i / 9) * 900 }));
 const block = h => ({ id: h.toString(16).padStart(64, "0"), height: h, timestamp: now - (979100 - h) * 600, tx_count: 2500, size: 1.6e6, weight: 3.9e6, difficulty: 1.4e14, extras: { medianFee: 3, feeRange: [1, 2, 3, 5, 9, 20, 80], totalFees: 2e7, reward: 3.145e8, pool: { name: "Foundry USA" } } });
 const mocks = [
+  [/mempool\.space\/api\/v1\/statistics\//, () => Array.from({ length: 200 }, (_, i) => ({ added: now - (200 - i) * 60, count: 70000 + i * 10, vbytes_per_second: 3000 + (i % 20) * 50, mempool_byte_weight: 1.2e8 + i * 1e5, total_fee: 4e6, min_fee: 0.1, vsizes: Array.from({ length: 39 }, (_, k) => (k < 3 ? 1.2e7 : k < 12 ? 6e5 : 2e4) + i * 100) }))],
   [/community-api\.coinmetrics\.io/, () => ({ data: Array.from({ length: 800 }, (_, i) => ({ asset: "btc", time: new Date((now - (800 - i) * 86400) * 1000).toISOString(), CapMVRVCur: String(1.5 + (i % 50) / 100), PriceUSD: String(60000 + i * 10), SplyCur: "19500000", IssTotUSD: String(3e7 + (i % 30) * 1e5) })) })],
   [/kraken\.com\/0\/public\/OHLC/, () => ({ error: [], result: { XXBTZUSD: Array.from({ length: 300 }, (_, i) => [now - (300 - i) * 3600, "60000", "60100", "59900", String(60000 + i * 3), "60000", "5", 10]), last: 1 } })],
   [/kraken\.com\/0\/public\/Ticker/, () => ({ error: [], result: { XXBTZUSD: { c: ["60000", "1"] }, XXBTZEUR: { c: ["55000", "1"] } } })],
@@ -22,6 +23,7 @@ const mocks = [
   [/mempool\.space\/api\/v1\/fees\/recommended/, () => ({ fastestFee: 5, halfHourFee: 4, hourFee: 3, economyFee: 1, minimumFee: 1 })],
   [/mempool\.space\/api\/v1\/difficulty-adjustment/, () => ({ progressPercent: 40, difficultyChange: 1.5, estimatedRetargetDate: Date.now() + 8e8, remainingBlocks: 1200, timeAvg: 600000, previousRetarget: 2 })],
   [/mempool\.space\/api\/address\/.*\/txs/, () => []],
+  [/mempool\.space\/api\/address\/(?!bc1qar0srrr7)bc1q[0-9a-z]*/, u => ({ chain_stats: { funded_txo_sum: /bc1qcr8te4kr609gcawutmrza0j4xv80jy8z306fyu|bc1qnjg0jd8228aq7egyzacy8cys3knf9xvrerkf9g$/.test(u) ? 1e6 : 0, spent_txo_sum: 0, funded_txo_count: 1, spent_txo_count: 0, tx_count: /bc1qcr8te4kr609gcawutmrza0j4xv80jy8z306fyu|bc1qnjg0jd8228aq7egyzacy8cys3knf9xvrerkf9g$/.test(u) ? 1 : 0 }, mempool_stats: { funded_txo_sum: 0, spent_txo_sum: 0, funded_txo_count: 0, spent_txo_count: 0, tx_count: 0 } }), 1],
   [/mempool\.space\/api\/address\//, () => ({ chain_stats: { funded_txo_sum: 5e5, spent_txo_sum: 1e5, funded_txo_count: 2, spent_txo_count: 1, tx_count: 3 }, mempool_stats: { funded_txo_sum: 0, spent_txo_sum: 0, funded_txo_count: 0, spent_txo_count: 0, tx_count: 0 } })],
   [/coingecko\.com\/api\/v3\/global/, () => ({ data: { market_cap_percentage: { btc: 55 } } })],
   [/coingecko\.com\/api\/v3\/coins/, () => ({ market_data: { current_price: { usd: 60000 }, market_cap: { usd: 1.2e12 }, total_volume: { usd: 3e10 }, ath: { usd: 73000 }, ath_date: { usd: "2024-03-14T00:00:00Z" }, high_24h: { usd: 61000 }, low_24h: { usd: 59000 } } })],

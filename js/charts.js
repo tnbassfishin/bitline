@@ -247,8 +247,7 @@
   });
   setInterval(function () { if (B.view === "charts" && !document.hidden) run(false); }, 60e3); // reloads whatever is older than 5 minutes
   document.addEventListener("visibilitychange", function () { if (!document.hidden && B.view === "charts") run(false); });
-  var mq = window.matchMedia("(prefers-color-scheme: dark)");
-  if (mq.addEventListener) mq.addEventListener("change", function () { Object.keys(cards).forEach(function (k) { paint(cards[k]); }); });
+  B.on("theme", function () { Object.keys(cards).forEach(function (k) { paint(cards[k]); }); });
   // ── Expanded chart: bigger, log scale, and compare with a second series ──
   var big = null, bigId = null, cmpId = "";
   function ensureBig() {

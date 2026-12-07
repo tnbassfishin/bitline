@@ -47,7 +47,9 @@
 | **Block Clock** | The latest block number in giant type, full screen, with the time, price, fees, difficulty and a live countdown to the last block (about 2140). |
 | **Alerts** | Notifications for a price crossing a level, the fastest fee rising or falling past a rate, a block height being reached, or every new block. You can also watch a transaction until it confirms or an address for new activity. They work while Bitline is open in a tab. |
 | **Background alerts** | Optional. A small Cloudflare Worker in `worker/` checks your alerts every minute and sends a web push, so they reach you with the tab closed. Setup is in `worker/README.md`. |
-| **Watchlist** | Follow addresses in Portfolio and see their live balances, read only. |
+| **Watchlist** | Follow addresses in Portfolio and see their live balances, read only. Paste an xpub, ypub or zpub to follow a whole wallet: addresses are derived in your browser (BIP32, checked against the published BIP32/44/49/84 test vectors), scanned with a 20-address gap limit, and summed. Private keys (xprv…) are refused. Addresses are looked up on mempool.space, so it can see them. |
+| **Fee and mempool history** | On Mempool: fee for the next block or three, mempool size, transaction count and incoming rate over 2 hours, 24 hours or a week. |
+| **Theme** | Auto, Light or Dark from the sidebar footer or the command palette. |
 | **Currency** | Show amounts in USD, EUR, GBP, JPY, CAD, AUD or CHF. The Market page stays in dollars, since that is what Kraken trades. |
 | **Install** | Add it to your home screen or desktop as an app. It opens offline too, though live data needs a connection. |
 

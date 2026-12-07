@@ -145,6 +145,7 @@
 
   // Fee colours: the same levels and palette mempool.space uses, so colours mean the same thing on both.
   var FEE_LEVELS = [0, 1, 2, 3, 4, 5, 6, 8, 10, 12, 15, 20, 30, 40, 50, 60, 70, 80, 90, 100, 125, 150, 175, 200, 250, 300, 350, 400, 500, 600, 700, 800, 900, 1000, 1200, 1400, 1600, 1800, 2000];
+  B.feeLevels = FEE_LEVELS;
   var FEE_COLORS = ["007d3d", "557d00", "5d7d01", "637d02", "6d7d04", "757d05", "7d7d06", "867d08", "8c7d09", "957d0b", "9b7d0c", "a67d0e", "aa7d0f", "b27d10", "bb7d11", "bf7d12", "bf7815", "bf7319", "be6c1e", "be6820", "bd6125", "bd5c28", "bc552d", "bc4f30", "bc4a34", "bb4339", "bb3d3c", "bb373f", "ba3243", "b92b48", "b9254b", "b8214d", "b71d4f", "b61951", "b41453", "b30e55", "b10857", "b00259", "ae005b"];
   B.feeColor = function (r) {
     r = r == null || isNaN(r) ? 0 : r;
@@ -172,6 +173,29 @@
   B.save = function (patch) {
     try { var s = B.load(); Object.assign(s, patch); localStorage.setItem(KEY, JSON.stringify(s)); } catch (e) {}
   };
+
+  // Theme: "auto" follows the device, "light" and "dark" override it
+  var darkMq = window.matchMedia ? window.matchMedia("(prefers-color-scheme: dark)") : { matches: false };
+  B.themePref = B.load().theme === "light" || B.load().theme === "dark" ? B.load().theme : "auto";
+  B.isDark = function () { return B.themePref === "dark" || (B.themePref === "auto" && darkMq.matches); };
+  function paintTheme() {
+    var root = document.documentElement;
+    if (B.themePref === "auto") root.removeAttribute("data-theme"); else root.setAttribute("data-theme", B.themePref);
+    var m = document.querySelector('meta[name="color-scheme"]');
+    if (m) m.setAttribute("content", B.themePref === "auto" ? "light dark" : B.themePref);
+    var tc = document.querySelectorAll('meta[name="theme-color"]');
+    for (var i = 0; i < tc.length; i++) {
+      var dark = /dark/.test(tc[i].getAttribute("media") || "");
+      if (B.themePref === "auto") tc[i].setAttribute("media", dark ? "(prefers-color-scheme: dark)" : "(prefers-color-scheme: light)");
+      else tc[i].setAttribute("media", (dark === (B.themePref === "dark")) ? "all" : "not all");
+    }
+  }
+  paintTheme();
+  B.setTheme = function (t) {
+    B.themePref = t === "light" || t === "dark" ? t : "auto";
+    B.save({ theme: B.themePref }); paintTheme(); B.emit("theme", B.themePref);
+  };
+  if (darkMq.addEventListener) darkMq.addEventListener("change", function () { if (B.themePref === "auto") B.emit("theme", "auto"); });
 
   // Toast
   var toastT = null;

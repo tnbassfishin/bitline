@@ -35,7 +35,7 @@
     field("pfPrice", "Price per bitcoin (USD)", '<input id="ID" type="text" inputmode="decimal" placeholder="Filled in from history">') +
     '<button class="btn primary" type="submit">Add</button></form></section>' +
     '<section class="card"><div class="card-head"><h2>Transactions</h2><div class="pf-tools"><button class="btn" id="pfExport" type="button">Export</button><label class="btn" for="pfImport">Import</label><input id="pfImport" type="file" accept="application/json" hidden></div></div><div id="pfList"></div></section>' +
-    '<section class="card"><div class="card-head"><h2>Watchlist</h2><span class="muted">Addresses you follow, read only</span></div><form class="form" id="wlForm" autocomplete="off"><label class="fld"><span>Bitcoin address</span><input id="wlAddr" type="text" spellcheck="false" placeholder="bc1…"></label><label class="fld"><span>Label (optional)</span><input id="wlName" type="text" maxlength="30"></label><button class="btn primary" type="submit">Add</button></form><div id="wlList"></div></section></div>';
+    '<section class="card"><div class="card-head"><h2>Watchlist</h2><span class="muted">Addresses and wallets you follow, read only</span></div><form class="form" id="wlForm" autocomplete="off"><label class="fld"><span>Address or xpub / ypub / zpub</span><input id="wlAddr" type="text" spellcheck="false" placeholder="bc1… or zpub…"></label><label class="fld"><span>Label (optional)</span><input id="wlName" type="text" maxlength="30"></label><button class="btn primary" type="submit">Add</button></form><div id="wlList"></div><p class="muted" style="margin:10px 0 0;font-size:12px">A wallet key shows every address you have used, so only follow keys you are comfortable with mempool.space seeing. Never paste a private key (xprv, yprv, zprv).</p></section></div>';
 
   function holdings() {
     var btc = 0, spent = 0, bought = 0, boughtBtc = 0;
@@ -89,20 +89,67 @@
   // ── Watchlist: live balance of addresses you follow (no keys, public data) ──
   var wl = (B.load().watchlist || []), wlData = {};
   function wlSave() { B.save({ watchlist: wl }); }
+  // A wallet is followed by its extended public key: addresses are derived here, then looked up one by one
+  var wScan = {};
+  function wlWalletRow(w, i) {
+    var sc = wScan[w.x], p = B.spot(), bal = sc && sc.done ? sc.sats / 1e8 : null;
+    if (bal != null) wlTotal += bal;
+    var kind = { "p2wpkh": "native SegWit", "p2sh-p2wpkh": "wrapped SegWit", "p2pkh": "legacy" }[sc && sc.type] || "wallet";
+    var sub = sc ? (sc.err ? esc(sc.err) : sc.done ? sc.used + " used address" + (sc.used === 1 ? "" : "es") + " · " + kind : "Scanning… " + sc.checked + " checked") : "Waiting";
+    return '<tr><td><b>' + esc(w.n || "Wallet") + '</b><br><code class="muted" style="font-size:11px">' + esc(w.x.slice(0, 8)) + '…' + esc(w.x.slice(-6)) + '</code><br><span class="muted" style="font-size:11px">' + sub + '</span></td><td class="r">' + (bal != null ? F.fixed(bal, 8) + ' BTC' : "…") + '</td><td class="r hide-s">' + (bal != null && p ? money(bal * p) : "—") + '</td><td class="r hide-s">' + (sc && sc.done ? F.int(sc.tx) : "—") + '</td><td class="r"><button class="btn icon" data-wdel="' + i + '" type="button" aria-label="Stop following this wallet">×</button></td></tr>';
+  }
+  function wlScan(w) {
+    var X = window.BitlineXpub, sc = wScan[w.x] = { sats: 0, tx: 0, used: 0, checked: 0, done: false, type: "" };
+    return X.parse(w.x).then(function (node) {
+      sc.type = node.type;
+      function chain(change) {
+        var gap = 0, idx = 0, GAP = 20, MAX = 200;
+        function batch() {
+          if (gap >= GAP || idx >= MAX) return Promise.resolve();
+          return X.addresses(node, change, idx, 10).then(function (list) {
+            idx += list.length;
+            return Promise.all(list.map(function (a) { return C.address(a.address).then(function (d) { return { i: a.index, d: d }; }); }));
+          }).then(function (res) {
+            res.sort(function (a, b) { return a.i - b.i; }).forEach(function (r) {
+              var st = r.d.chain_stats, ms = r.d.mempool_stats, n = st.tx_count + ms.tx_count;
+              sc.checked++;
+              if (n) { gap = 0; sc.used++; sc.tx += n; sc.sats += st.funded_txo_sum - st.spent_txo_sum + ms.funded_txo_sum - ms.spent_txo_sum; } else gap++;
+            });
+            wlRender();
+            return batch();
+          });
+        }
+        return batch();
+      }
+      return chain(0).then(function () { return chain(1); });
+    }).then(function () { sc.done = true; }).catch(function (e) { sc.err = /Checksum|private|extended|supported|curve|compressed/.test(e.message) ? e.message : "Couldn't scan right now, will retry"; sc.failed = true; }).then(wlRender);
+  }
+  var wlTotal = 0;
   function wlRender() {
-    var p = B.spot(), total = 0;
+    var p = B.spot(), total = 0; wlTotal = 0;
     $("wlList").innerHTML = wl.length ? '<div class="tbl-x"><table class="table"><thead><tr><th>Address</th><th class="r">Balance</th><th class="r hide-s">Value</th><th class="r hide-s">Transactions</th><th></th></tr></thead><tbody>' + wl.map(function (w, i) {
+      if (w.x) return wlWalletRow(w, i);
       var d = wlData[w.a], bal = d ? (d.chain_stats.funded_txo_sum - d.chain_stats.spent_txo_sum + d.mempool_stats.funded_txo_sum - d.mempool_stats.spent_txo_sum) / 1e8 : null;
       if (bal != null) total += bal;
       return '<tr><td><b>' + esc(w.n || "Address") + '</b><br><code class="muted" style="font-size:11px">' + esc(w.a.slice(0, 10)) + '…' + esc(w.a.slice(-6)) + '</code></td><td class="r">' + (bal != null ? F.fixed(bal, 8) + ' BTC' : "…") + '</td><td class="r hide-s">' + (bal != null && p ? money(bal * p) : "—") + '</td><td class="r hide-s">' + (d ? F.int(d.chain_stats.tx_count + d.mempool_stats.tx_count) : "—") + '</td><td class="r"><button class="btn icon" data-wdel="' + i + '" type="button" aria-label="Stop following this address">×</button></td></tr>';
-    }).join("") + '</tbody></table></div>' + (wl.length > 1 ? '<p class="muted" style="margin:8px 0 0">Total ' + F.fixed(total, 8) + ' BTC' + (p ? ' · ' + money(total * p) : "") + '</p>' : "") : '<div class="empty">Add an address to follow its balance.</div>';
+    }).join("") + '</tbody></table></div>' + (wl.length > 1 ? '<p class="muted" style="margin:8px 0 0">Total ' + F.fixed(total + wlTotal, 8) + ' BTC' + (p ? ' · ' + money((total + wlTotal) * p) : "") + '</p>' : "") : '<div class="empty">Add an address or a wallet key to follow its balance.</div>';
   }
   function wlLoad() {
-    wl.forEach(function (w) { C.address(w.a).then(function (d) { wlData[w.a] = d; wlRender(); }).catch(function () {}); });
+    wl.forEach(function (w) { if (w.x) { if (!wScan[w.x] || wScan[w.x].failed) wlScan(w); return; } C.address(w.a).then(function (d) { wlData[w.a] = d; wlRender(); }).catch(function () {}); });
   }
   $("wlForm").addEventListener("submit", function (e) {
     e.preventDefault();
     var a = $("wlAddr").value.trim();
+    if (/^[xyztuv](pub|prv)/.test(a)) {
+      if (/prv/.test(a)) { B.toast("That's a private key. Never paste it here. Use the xpub instead."); $("wlAddr").value = ""; return; }
+      if (!window.BitlineXpub) { B.toast("Wallet support didn't load."); return; }
+      if (wl.some(function (w) { return w.x === a; })) { B.toast("Already following that wallet."); return; }
+      if (wl.length >= 25) { B.toast("You can follow up to 25 items."); return; }
+      window.BitlineXpub.parse(a).then(function () {
+        var w = { x: a, n: $("wlName").value.trim() }; wl.push(w); wlSave(); $("wlAddr").value = ""; $("wlName").value = ""; wlRender(); wlScan(w);
+      }).catch(function (err) { B.toast(err.message); });
+      return;
+    }
     if (!/^(bc1[0-9a-z]{11,87}|[13][a-km-zA-HJ-NP-Z1-9]{25,34})$/i.test(a)) { B.toast("That doesn't look like a Bitcoin address."); return; }
     if (wl.some(function (w) { return w.a === a; })) { B.toast("Already following that address."); return; }
     if (wl.length >= 25) { B.toast("You can follow up to 25 addresses."); return; }

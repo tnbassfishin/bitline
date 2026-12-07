@@ -662,11 +662,12 @@ button.cube:hover { transform: none; background: var(--card); border-color: var(
   .cube .c-fee { color: color-mix(in srgb, var(--c, var(--accent)) 82%, #000); }
 }
 
-/* Last 24 hours: slim gradient columns on a faint grid */
-.day-bars { background: linear-gradient(to bottom, var(--grid) 1px, transparent 1px) 0 0 / 100% 33.34%; }
-.day-bar {
-  width: 4px; margin-left: -2px; border-radius: 2px 2px 0 0; opacity: .95;
-  background: linear-gradient(180deg, var(--c), color-mix(in srgb, var(--c) 55%, transparent));
-  box-shadow: none;
+/* Last 24 hours: one column per hour, stacked block segments colored by fee */
+.day-bars { display: flex; gap: 4px; align-items: stretch; background: linear-gradient(to bottom, var(--grid) 1px, transparent 1px) 0 0 / 100% 33.34%; }
+.day-bars .hr { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column-reverse; justify-content: flex-start; border-radius: 4px 4px 0 0; background: var(--fill); overflow: hidden; }
+.day-bars .hr .day-bar {
+  position: static; display: block; flex: none; width: 100%; margin: 1px 0 0; padding: 0; border: 0; border-radius: 2px;
+  background: var(--c); transform: none; opacity: .92; box-shadow: none; transition: filter .12s ease, opacity .12s ease;
 }
-.day-bar:hover { transform: scaleX(1.8); filter: brightness(1.3); opacity: 1; }
+.day-bars .hr .day-bar:first-child { margin-top: 0; }
+.day-bars .hr .day-bar:hover { filter: brightness(1.3); opacity: 1; transform: none; }

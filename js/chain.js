@@ -123,6 +123,8 @@
       return list;
     });
   };
+  C.address = function (a) { return B.getJSON(API + "/address/" + encodeURIComponent(a)); };
+  C.addressTxs = function (a) { return B.getJSON(API + "/address/" + encodeURIComponent(a) + "/txs"); };
   C.tx = function (txid) { return B.getJSON(API + "/tx/" + txid); };
 
   connect();

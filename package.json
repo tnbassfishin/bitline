@@ -1,0 +1,10 @@
+{
+  "name": "bitline",
+  "private": true,
+  "description": "A live Bitcoin dashboard. Static site, no build step.",
+  "scripts": {
+    "check": "for f in js/*.js sw.js; do node --check $f || exit 1; done",
+    "test": "node tests/smoke.js"
+  },
+  "devDependencies": { "playwright": "^1.48.0" }
+}

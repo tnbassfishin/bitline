@@ -14,7 +14,20 @@
   var GENESIS = Date.UTC(2009, 0, 3) / 1000;
   var HKEY = "bitline-history";
 
-  function changed(part) { B.emit("stats", part); }
+  // Remember the last good copy of slow data, so a source that is down shows old numbers instead of blanks
+  var KEEP = { gecko: "gecko", dominance: "dominance", bc: "bc", ln: "ln", hr: "hr" }, SKEY = "bitline.last.";
+  function changed(part) {
+    if (KEEP[part] && S[part] != null) { try { localStorage.setItem(SKEY + part, JSON.stringify({ t: Date.now(), v: S[part] })); } catch (e) {} }
+    B.emit("stats", part);
+  }
+  function restore() {
+    Object.keys(KEEP).forEach(function (k) {
+      try {
+        var c = JSON.parse(localStorage.getItem(SKEY + k) || "null");
+        if (c && c.v != null && Date.now() - c.t < 24 * 3600e3 && S[k] == null) S[k] = c.v;
+      } catch (e) {}
+    });
+  }
 
   // ── Price history ──
   function fromCache() {
@@ -146,6 +159,23 @@
     }).catch(function () {});
   }
 
+  // Exchange rates: Kraken's bitcoin prices in each currency, relative to the dollar price
+  function loadFx() {
+    var cs = B.currencies.filter(function (c) { return c !== "USD"; });
+    B.getJSON("https://api.kraken.com/0/public/Ticker?pair=" + ["XBTUSD"].concat(cs.map(function (c) { return "XBT" + c; })).join(","))
+      .then(function (j) {
+        var r = j.result || {}, last = {};
+        Object.keys(r).forEach(function (k) {
+          ["USD"].concat(cs).forEach(function (c) { if (k.slice(-3) === c && /XBT/.test(k)) last[c] = +r[k].c[0]; });
+        });
+        if (!(last.USD > 0)) return;
+        cs.forEach(function (c) { if (last[c] > 0) B.fx[c] = last[c] / last.USD; });
+        B.applyCurrency();
+      }).catch(function () {});
+  }
+  restore();
+  B.curPref = B.load().cur || "USD";
+  loadFx(); setInterval(loadFx, 10 * 60e3);
   loadHistory(); loadGecko(); loadBc(); loadLn(); loadHr();
   setInterval(loadGecko, 5 * 60e3);
   setInterval(loadBc, 10 * 60e3);

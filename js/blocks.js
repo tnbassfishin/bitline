@@ -230,6 +230,37 @@
     B.openSheet("detail");
   }
 
+  function showAddress(a, st, txs) {
+    shown = null;
+    $("detailTitle").textContent = "Address";
+    $("dPrev").hidden = $("dNext").hidden = true;
+    var c = st.chain_stats, m = st.mempool_stats;
+    var bal = c.funded_txo_sum - c.spent_txo_sum, pend = m.funded_txo_sum - m.spent_txo_sum;
+    var lc = a.toLowerCase();
+    var rows = txs.slice(0, 10).map(function (t) {
+      var net = 0;
+      (t.vout || []).forEach(function (o) { if ((o.scriptpubkey_address || "") === a || (o.scriptpubkey_address || "").toLowerCase() === lc) net += o.value; });
+      (t.vin || []).forEach(function (i) { var o = i.prevout; if (o && ((o.scriptpubkey_address || "") === a || (o.scriptpubkey_address || "").toLowerCase() === lc)) net -= o.value; });
+      var when = t.status && t.status.confirmed ? F.ago(t.status.block_time) : "unconfirmed";
+      return '<button class="atx" type="button" data-tx="' + esc(t.txid) + '"><code>' + esc(t.txid.slice(0, 10)) + '…' + esc(t.txid.slice(-6)) + '</code><span class="muted">' + esc(when) + '</span><b class="' + (net >= 0 ? "pos" : "neg") + '">' + (net >= 0 ? "+" : "−") + F.btc(Math.abs(net), 6).replace(" BTC", "") + '</b></button>';
+    }).join("");
+    $("detailBody").innerHTML = '<div class="big-h">' + F.btc(bal, 8).replace(" BTC", "") + ' <span style="font-size:20px" class="muted">BTC</span></div>' +
+      '<div class="muted">' + (usdOf(bal) ? "About " + usdOf(bal) + " today" : "Balance") + (pend ? " · " + (pend > 0 ? "+" : "−") + F.btc(Math.abs(pend), 6) + " unconfirmed" : "") + '</div>' +
+      '<div class="fields">' +
+      field("Total received", F.btc(c.funded_txo_sum, 4)) + field("Total sent", F.btc(c.spent_txo_sum, 4)) +
+      field("Transactions", F.int(c.tx_count + m.tx_count)) + field("Unspent outputs", F.int(c.funded_txo_count - c.spent_txo_count)) + '</div>' +
+      '<div class="hash"><code class="selectable">' + esc(a) + '</code><button class="btn icon" type="button" data-copy="' + esc(a) + '" aria-label="Copy address"><svg><use href="#i-copy"/></svg></button></div>' +
+      (rows ? '<div class="sec-head" style="margin-top:14px"><h2 class="section-title">Latest transactions</h2></div><div class="atxs">' + rows + '</div>' : "") +
+      '<div class="sheet-actions"><span class="tb-space"></span><a class="btn" href="https://mempool.space/address/' + esc(a) + '" target="_blank" rel="noopener">View on mempool.space<svg><use href="#i-out"/></svg></a></div>';
+    B.openSheet("detail");
+  }
+  function openAddress(a) {
+    showLoading("Address");
+    Promise.all([C.address(a), C.addressTxs(a).catch(function () { return []; })])
+      .then(function (r) { showAddress(a, r[0], r[1]); })
+      .catch(function () { fail("Couldn't find that address."); });
+  }
+
   function fail(text) { B.closeSheet(); B.toast(text); }
 
   function openHeight(h) {
@@ -244,6 +275,8 @@
   $("detailBody").addEventListener("click", function (e) {
     var c = e.target.closest("[data-copy]");
     if (c) { B.copy(c.dataset.copy); return; }
+    var tx = e.target.closest("[data-tx]");
+    if (tx) { showLoading("Transaction"); C.tx(tx.dataset.tx).then(showTx).catch(function () { fail("Couldn't load that transaction."); }); return; }
     var g = e.target.closest("[data-goto]");
     if (g) openHeight(+g.dataset.goto);
   });
@@ -278,7 +311,8 @@
         .catch(function () { fail("Nothing found for that hash."); });
       return;
     }
-    B.toast("Enter a block height, a block hash or a transaction ID.");
+    if (/^(bc1|BC1)[0-9a-zA-Z]{11,87}$/.test(q) || /^[13][a-km-zA-HJ-NP-Z1-9]{25,34}$/.test(q)) { openAddress(q); return; }
+    B.toast("Enter a block height, a block hash, a transaction ID or an address.");
   }
   $("search").addEventListener("keydown", function (e) {
     if (e.key === "Enter") { search(e.target.value); }

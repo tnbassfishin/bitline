@@ -759,3 +759,47 @@ button.cube:hover, button.cube:hover { background: linear-gradient(to top, var(-
 #chStamp { font-size: 12px; margin-right: 6px; }
 @media (max-width: 900px) { .chart-grid { grid-template-columns: 1fr; } #chStamp { display: none; } }
 @media (max-width: 640px) { #ovRange, #chRange { overflow-x: auto; max-width: 100%; } }
+
+.cursel { align-items: center; }
+.cursel select { background: transparent; color: var(--label); border: 1px solid var(--sep); border-radius: 6px; font: 600 12px var(--rounded); padding: 2px 4px; }
+.atxs { display: grid; border: 1px solid var(--sep); border-radius: 8px; overflow: hidden; margin-top: 8px; }
+.atx { display: grid; grid-template-columns: 1fr auto auto; gap: 14px; align-items: center; padding: 9px 12px; background: var(--card); border: 0; border-top: 1px solid var(--sep); color: inherit; font: 13px var(--font); text-align: left; cursor: pointer; font-variant-numeric: tabular-nums; }
+.atx:first-child { border-top: 0; } .atx:hover { background: var(--fill); }
+.atx code { font-size: 12px; } .atx .pos { color: var(--up); } .atx .neg { color: var(--down); }
+.toggle { display: flex; align-items: center; gap: 10px; margin-top: 14px; font-size: 13px; cursor: pointer; }
+.toggle input { width: 16px; height: 16px; accent-color: var(--accent); }
+#naKind { flex: 1; min-width: 0; background: var(--fill); color: var(--label); border: 1px solid var(--sep); border-radius: 6px; padding: 0 8px; font: 13px var(--font); }
+
+/* Expanded chart */
+.sheet.wide { width: min(1000px, 94vw); max-width: none; }
+.cb-tools { display: flex; align-items: center; gap: 16px; margin-left: auto; margin-right: 8px; font-size: 12px; color: var(--label-2); }
+.cb-cmp { display: flex; align-items: center; gap: 8px; }
+.cb-cmp select { background: var(--fill); color: var(--label); border: 1px solid var(--sep); border-radius: 6px; padding: 3px 6px; font: 12px var(--font); }
+#cbPlot { height: min(520px, 62vh); }
+.cb-legend { display: flex; gap: 18px; font-size: 12px; color: var(--label-2); margin-bottom: 8px; }
+.cb-legend i { display: inline-block; width: 10px; height: 3px; border-radius: 2px; margin-right: 6px; vertical-align: middle; }
+.cc-exp { flex: none; align-self: flex-start; border: 0; background: transparent; color: var(--label-3); cursor: pointer; padding: 4px; border-radius: 6px; }
+.cc-exp:hover { color: var(--label); background: var(--fill); }
+
+/* Network cards */
+.net { min-height: 250px; }
+.net-body { padding: 8px 18px 16px; }
+.cc-note { font-size: 12px; color: var(--label-2); }
+.bars { display: grid; gap: 7px; }
+.bar-row { display: grid; grid-template-columns: 96px 1fr 52px 84px; align-items: center; gap: 10px; font-size: 12px; font-variant-numeric: tabular-nums; }
+.bar-row .bn { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bar-row .bt { height: 8px; border-radius: 4px; background: var(--fill); overflow: hidden; display: block; }
+.bar-row .bt u { display: block; height: 100%; background: var(--accent); border-radius: 4px; text-decoration: none; }
+.bar-row b { text-align: right; font-weight: 600; } .bar-row .bc { color: var(--label-3); text-align: right; }
+.hist { display: flex; gap: 4px; height: 150px; margin-top: 8px; }
+.hcol { flex: 1; display: flex; flex-direction: column; }
+.hpos, .hneg { flex: 1; display: flex; }
+.hpos { align-items: flex-end; } .hneg { align-items: flex-start; border-top: 1px solid var(--sep); }
+.hcol u { display: block; width: 100%; text-decoration: none; border-radius: 2px; }
+.hcol u.pos { background: var(--up); } .hcol u.neg { background: var(--down); }
+.hist-foot { display: flex; justify-content: space-between; font-size: 11px; color: var(--label-3); margin-top: 8px; }
+.hist-foot .pos { color: var(--up); } .hist-foot .neg { color: var(--down); }
+.fbars { display: flex; align-items: flex-end; gap: 3px; height: 160px; margin-top: 8px; border-bottom: 1px solid var(--sep); }
+.fb { flex: 1; height: 100%; display: flex; align-items: flex-end; }
+.fb u { display: block; width: 100%; border-radius: 3px 3px 0 0; text-decoration: none; }
+@media (max-width: 640px) { .bar-row { grid-template-columns: 80px 1fr 48px; } .bar-row .bc { display: none; } }

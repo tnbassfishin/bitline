@@ -721,7 +721,6 @@ button.cube:hover, button.cube:hover { background: linear-gradient(to top, var(-
 .mn-ring svg { width: 100%; height: 100%; display: block; overflow: visible; }
 .mn-ring .trk { fill: none; stroke: var(--fill-2, rgba(128, 128, 128, .18)); stroke-width: 6; }
 .mn-ring .bar { fill: none; stroke: var(--accent); stroke-width: 6; stroke-linecap: round; }
-.mn-ring #mnDot { transform-origin: 60px 60px; }
 .mn-ring .dot { fill: var(--accent); filter: drop-shadow(0 0 4px var(--accent)); }
 .mining.late .mn-ring .bar { animation: pulse 1.8s ease-in-out infinite; }
 @keyframes pulse { 50% { opacity: .45; } }

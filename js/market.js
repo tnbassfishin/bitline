@@ -63,6 +63,11 @@
   var stoHi = sO1.createPriceLine({ price: 80, color: "#8e8e93", lineWidth: 1, lineStyle: 2, axisLabelVisible: false, title: "", lineVisible: false });
   var stoLo = sO1.createPriceLine({ price: 20, color: "#8e8e93", lineWidth: 1, lineStyle: 2, axisLabelVisible: false, title: "", lineVisible: false });
 
+  var sIt = chart.addLineSeries(line("#0a84ff", { visible: false })), sIk = chart.addLineSeries(line("#ff453a", { visible: false }));
+  var sIa = chart.addLineSeries(line("#30d158", { visible: false, lineWidth: 1 })), sIb = chart.addLineSeries(line("#ff9f0a", { visible: false, lineWidth: 1 }));
+  var sIc = chart.addLineSeries(line("#bf5af2", { visible: false, lineWidth: 1, lineStyle: 2 }));
+  var sCmp = chart.addLineSeries({ priceScaleId: "left", color: "#64d2ff", lineWidth: 2, priceLineVisible: false, lastValueVisible: true, visible: false });
+
   var syncing = false;
   function link(a, b) {
     a.timeScale().subscribeVisibleLogicalRangeChange(function (r) {
@@ -106,7 +111,7 @@
   // TradingView timeframes are built here by merging those.
   var NATIVE = { 1: 1, 5: 1, 15: 1, 30: 1, 60: 1, 240: 1, 1440: 1, 10080: 1, 21600: 1 };
   var BASE = { 2: 1, 3: 1, 10: 5, 45: 15, 90: 30, 120: 60, 180: 60, 360: 60, 480: 60, 720: 60, 43200: 1440, 129600: 1440, 259200: 1440, 525600: 1440 };
-  var raw = [], pendingRange = null;
+  var raw = [], pendingRange = null, replay = false, replayN = 0, replayTimer = null;
   function baseOf(i) { return NATIVE[i] ? i : (BASE[i] || 60); }
   function bucket(t, i) {
     if (i >= 43200) { var d = new Date(t * 1000), n = i / 43200; return Date.UTC(d.getUTCFullYear(), Math.floor((d.getUTCFullYear() * 12 + d.getUTCMonth()) % 12 / n) * n, 1) / 1000; }
@@ -133,12 +138,12 @@
   function push(c) {
     var tail = data[data.length - 1];
     if (tail && c.time < tail.time) return; // a snapshot older than what we already have
-    candles.update(c);
+    if (!replay) candles.update(c);
     var last = data[data.length - 1];
     if (last && last.time === c.time) data[data.length - 1] = c;
     else if (!last || c.time > last.time) data.push(c);
     scheduleInd();
-    volume.update({ time: c.time, value: c.volume, color: volColor(c) });
+    if (!replay) volume.update({ time: c.time, value: c.volume, color: volColor(c) });
   }
   function showPrice(p) {
     var el = $("price");
@@ -162,7 +167,7 @@
   B.on("currency", function () { if (B.price) { $("kPrice").textContent = F.usd0(B.price); $("sbPrice").textContent = F.usd0(B.price); } });
 
   var data = [], indDirty = false;
-  var mode = { sma: false, ema: false, bb: false, vwap: false, ma200: false, osc: "rsi", type: "candle", scale: "normal" };
+  var mode = { sma: false, ema: false, bb: false, vwap: false, ma200: false, osc: "rsi", type: "candle", scale: "normal", ichi: false, cmp: "" };
   var OSC = { rsi: 1, macd: 1, stoch: 1, atr: 1, obv: 1 };
 
   function sma(v, n) {
@@ -240,6 +245,25 @@
     });
     return out;
   }
+  function mid(h, l, n) {
+    return h.map(function (x, i) {
+      if (i < n - 1) return null;
+      var hh = -Infinity, ll = Infinity;
+      for (var j = i - n + 1; j <= i; j++) { if (h[j] > hh) hh = h[j]; if (l[j] < ll) ll = l[j]; }
+      return (hh + ll) / 2;
+    });
+  }
+  function renko(rows) {
+    if (rows.length < 3) return [];
+    var a = atr(rows.map(function (r) { return r.high; }), rows.map(function (r) { return r.low; }), rows.map(function (r) { return r.close; }), 14);
+    var brick = lastOf(a) || rows[rows.length - 1].close * 0.01, base = rows[0].close, out = [], lastT = 0;
+    function add(t, o, c) { lastT = Math.max(t, lastT + 1); out.push({ time: lastT, open: o, high: Math.max(o, c), low: Math.min(o, c), close: c }); }
+    rows.forEach(function (r) {
+      while (r.close >= base + brick) { add(r.time, base, base + brick); base += brick; }
+      while (r.close <= base - brick) { add(r.time, base, base - brick); base -= brick; }
+    });
+    return out;
+  }
   function pts(t, v) {
     var o = [];
     for (var i = 0; i < t.length; i++) if (v[i] != null) o.push({ time: t[i], value: v[i] });
@@ -252,6 +276,12 @@
     requestAnimationFrame(renderInd);
   }
   function renderInd() {
+    indDirty = false;
+    if (!replay) return renderIndOn();
+    var d0 = data; data = d0.slice(0, replayN);
+    try { renderIndOn(); } finally { data = d0; }
+  }
+  function renderIndOn() {
     indDirty = false;
     if (!data.length) return;
     var t = data.map(function (c) { return c.time; });
@@ -269,6 +299,20 @@
         up.push(m[i] + 2 * sd); lo.push(m[i] - 2 * sd);
       }
       sBbU.setData(pts(t, up)); sBbM.setData(pts(t, m)); sBbL.setData(pts(t, lo));
+    }
+    if (mode.ichi && data.length > 60) {
+      var hh0 = data.map(function (c) { return c.high; }), ll0 = data.map(function (c) { return c.low; });
+      var step = t.length > 1 ? t[t.length - 1] - t[t.length - 2] : interval * 60, et = t.slice(), q;
+      for (q = 1; q <= 26; q++) et.push(t[t.length - 1] + q * step);
+      var tk = mid(hh0, ll0, 9), kj = mid(hh0, ll0, 26), sb = mid(hh0, ll0, 52), pa = [], pb = [], pc = [];
+      for (q = 0; q < et.length; q++) {
+        var src = q - 26;
+        pa.push(src >= 0 && tk[src] != null && kj[src] != null ? { time: et[q], value: (tk[src] + kj[src]) / 2 } : null);
+        pb.push(src >= 0 && sb[src] != null ? { time: et[q], value: sb[src] } : null);
+        if (q < t.length - 26) pc.push({ time: t[q], value: cl[q + 26] });
+      }
+      sIt.setData(pts(t, tk)); sIk.setData(pts(t, kj));
+      sIa.setData(pa.filter(Boolean)); sIb.setData(pb.filter(Boolean)); sIc.setData(pc);
     }
     if (mode.vwap) sVwap.setData(pts(t, vwap(data)));
     if (mode.ma200) sMa200.setData(pts(t, sma(cl, 200)));
@@ -321,10 +365,10 @@
         : mode.type === "line" ? chart.addLineSeries({ color: B.css("--accent") || "#f7931a", lineWidth: 2 })
         : mode.type === "area" ? chart.addAreaSeries({ lineColor: B.css("--accent") || "#f7931a", topColor: "rgba(247,147,26,.35)", bottomColor: "rgba(247,147,26,0)", lineWidth: 2 })
         : mode.type === "baseline" ? chart.addBaselineSeries({ topLineColor: UP, bottomLineColor: DOWN, topFillColor1: UPA + ".25)", topFillColor2: UPA + ".02)", bottomFillColor1: DOWNA + ".02)", bottomFillColor2: DOWNA + ".25)", baseValue: { type: "price", price: data.length ? data[0].close : 0 } })
-        : chart.addCandlestickSeries({ borderVisible: false, upColor: UP, downColor: DOWN, wickUpColor: UP, wickDownColor: DOWN });
+        : chart.addCandlestickSeries({ borderVisible: false, upColor: UP, downColor: DOWN, wickUpColor: UP, wickDownColor: DOWN }); // ha and renko
       alt.applyOptions(o); altType = mode.type;
     }
-    var rows = mode.type === "ha" ? heikin(data) : mode.type === "bars" ? data : data.map(function (c) { return { time: c.time, value: c.close }; });
+    var rows = mode.type === "ha" ? heikin(data) : mode.type === "renko" ? renko(data) : mode.type === "bars" ? data : data.map(function (c) { return { time: c.time, value: c.close }; });
     alt.setData(rows);
   }
   function applyType() {
@@ -332,7 +376,7 @@
     var showCandles = mode.type === "candle" || mode.type === "hollow";
     candles.applyOptions({ visible: showCandles, upColor: mode.type === "hollow" ? "rgba(0,0,0,0)" : UP, wickUpColor: UP, borderVisible: mode.type === "hollow", borderUpColor: UP, borderDownColor: DOWN });
     chart.priceScale("right").applyOptions({ mode: { normal: 0, log: 1, percent: 2 }[mode.scale] || 0 });
-    if ($("ctype")) { $("ctype").value = mode.type; $("cscale").value = mode.scale; }
+    if ($("ctype")) { $("ctype").value = mode.type; $("cscale").value = mode.scale; $("ccmp").value = mode.cmp || ""; }
     scheduleInd();
   }
   var leg = $("legend");
@@ -373,9 +417,15 @@
     tool = tool === t ? null : t; anchor = null;
     [].forEach.call(document.querySelectorAll("#dtools [data-tool]"), function (b) { b.setAttribute("aria-pressed", String(b.dataset.tool === tool)); });
     $("chart").style.cursor = tool ? "crosshair" : "";
-    $("dhint").textContent = tool === "h" ? "Click to place a line" : tool ? "Click two points" : "";
+    $("dhint").textContent = tool === "h" ? "Click to place a line" : tool === "replay" ? "Click a bar to start from" : tool ? "Click two points" : "";
   }
   chart.subscribeClick(function (p) {
+    if (tool === "replay" && p.point) {
+      var tm = p.time || chart.timeScale().coordinateToTime(p.point.x), ix = -1;
+      for (var q = data.length - 1; q >= 0; q--) if (data[q].time <= tm) { ix = q; break; }
+      if (ix >= 0) { replayStart(ix + 1); setTool(null); }
+      return;
+    }
     if (!tool || !p.point) return;
     var price = candles.coordinateToPrice(p.point.y), time = p.time || chart.timeScale().coordinateToTime(p.point.x);
     if (price == null) return;
@@ -394,12 +444,88 @@
   if ($("ctype")) { $("ctype").addEventListener("change", function () { mode.type = this.value; save(); applyType(); }); $("cscale").addEventListener("change", function () { mode.scale = this.value; save(); applyType(); }); }
   setTimeout(function () { draws.forEach(paintDraw); }, 0);
 
+  // ── Replay: step through history one bar at a time ──
+  function replayShow() {
+    var d = data.slice(0, replayN);
+    candles.setData(d);
+    volume.setData(d.map(function (c) { return { time: c.time, value: c.volume, color: volColor(c) }; }));
+    if (d.length) showPrice(d[d.length - 1].close);
+    scheduleInd();
+  }
+  function replayStop() { clearInterval(replayTimer); replayTimer = null; if ($("rPlay")) $("rPlay").textContent = "Play"; }
+  function replayExit() {
+    replayStop(); if (!replay) return; replay = false;
+    $("rctl").hidden = true;
+    candles.setData(data);
+    volume.setData(data.map(function (c) { return { time: c.time, value: c.volume, color: volColor(c) }; }));
+    scheduleInd();
+  }
+  function replayStart(i) {
+    replay = true; replayN = Math.max(20, Math.min(data.length - 1, i)); $("rctl").hidden = false;
+    replayShow();
+  }
+  function replayStep() { if (replayN >= data.length) { replayStop(); return; } replayN++; replayShow(); }
+  if ($("rctl")) $("rctl").addEventListener("click", function (e) {
+    var b = e.target.closest("button"); if (!b) return;
+    if (b.id === "rStep") { replayStop(); replayStep(); }
+    else if (b.id === "rPlay") {
+      if (replayTimer) { replayStop(); return; }
+      b.textContent = "Pause"; replayTimer = setInterval(replayStep, +$("rSpeed").value);
+    } else if (b.id === "rExit") replayExit();
+  });
+  if ($("rSpeed")) $("rSpeed").addEventListener("change", function () { if (replayTimer) { clearInterval(replayTimer); replayTimer = setInterval(replayStep, +this.value); } });
+
+  // ── Compare with another coin (own scale on the left) ──
+  var cmpGen = 0;
+  function loadCmp() {
+    var pair = mode.cmp, my = ++cmpGen;
+    if (!pair) { sCmp.applyOptions({ visible: false }); chart.priceScale("left").applyOptions({ visible: false }); sCmp.setData([]); return; }
+    B.getJSON("https://api.kraken.com/0/public/OHLC?pair=" + pair + "&interval=" + baseOf(interval)).then(function (j) {
+      if (my !== cmpGen || !j.result) return;
+      var key = Object.keys(j.result).filter(function (k) { return k !== "last"; })[0];
+      var rows = j.result[key].map(function (r) { return { time: r[0], open: +r[1], high: +r[2], low: +r[3], close: +r[4], volume: +r[6] }; });
+      if (!NATIVE[interval]) rows = fold(rows, interval);
+      sCmp.setData(rows.map(function (r) { return { time: r.time, value: r.close }; }));
+      sCmp.applyOptions({ visible: true, title: pair.replace("USD", "") });
+      chart.priceScale("left").applyOptions({ visible: true, borderVisible: false });
+    }).catch(function () {});
+  }
+  if ($("ccmp")) { $("ccmp").addEventListener("change", function () { mode.cmp = this.value; save(); loadCmp(); }); setInterval(function () { if (mode.cmp && B.view === "market" && !document.hidden) loadCmp(); }, 60000); }
+
+  // ── Share links: #/market/tf=60;type=ha;scale=log;ind=sma+rsi;cmp=ETHUSD ──
+  var INDS = ["sma", "ema", "bb", "vwap", "ma200", "ichi"];
+  function shareLink() {
+    var on = INDS.filter(function (k) { return mode[k]; }).concat(mode.osc ? [mode.osc] : []);
+    var q = ["tf=" + interval, "type=" + mode.type, "scale=" + mode.scale, "ind=" + on.join("+")];
+    if (mode.cmp) q.push("cmp=" + mode.cmp);
+    if (pendingRange) q.push("range=" + pendingRange);
+    return location.origin + location.pathname + "#/market/" + encodeURIComponent(q.join(";"));
+  }
+  B.routes["view:market"] = function (str) {
+    var o = {}; str.split(";").forEach(function (kv) { var i = kv.indexOf("="); if (i > 0) o[kv.slice(0, i)] = kv.slice(i + 1); });
+    var on = (o.ind || "").split("+");
+    INDS.forEach(function (k) { mode[k] = on.indexOf(k) >= 0; });
+    mode.osc = ["rsi", "macd", "stoch", "atr", "obv"].filter(function (k) { return on.indexOf(k) >= 0; })[0] || null;
+    if (/^(candle|hollow|ha|renko|bars|line|area|baseline)$/.test(o.type || "")) mode.type = o.type;
+    if (/^(normal|log|percent)$/.test(o.scale || "")) mode.scale = o.scale;
+    mode.cmp = /^[A-Z]{3,5}USD$/.test(o.cmp || "") ? o.cmp : "";
+    pendingRange = /^(ytd|all|\d+)$/.test(o.range || "") ? o.range : null; markRange();
+    var tf = +o.tf; applyMode(); save();
+    if (tf && $("tf").querySelector('[data-i="' + tf + '"]')) setTf(tf);
+    B.setHash("market");
+  };
+  if ($("dShare")) $("dShare").addEventListener("click", function () {
+    var url = shareLink();
+    (navigator.clipboard && navigator.clipboard.writeText ? navigator.clipboard.writeText(url) : Promise.reject()).then(function () { B.toast("Link copied"); }, function () { window.prompt("Copy this link", url); });
+  });
+
   function applyMode() {
     sSma.applyOptions({ visible: mode.sma });
     sEma.applyOptions({ visible: mode.ema });
     [sBbU, sBbM, sBbL].forEach(function (x) { x.applyOptions({ visible: mode.bb }); });
     sRsi.applyOptions({ visible: mode.osc === "rsi" });
     [sHist, sMacd, sSig].forEach(function (x) { x.applyOptions({ visible: mode.osc === "macd" }); });
+    [sIt, sIk, sIa, sIb, sIc].forEach(function (x) { x.applyOptions({ visible: !!mode.ichi }); });
     sVwap.applyOptions({ visible: !!mode.vwap });
     sMa200.applyOptions({ visible: !!mode.ma200 });
     sO1.applyOptions({ visible: mode.osc === "stoch" || mode.osc === "atr" || mode.osc === "obv", color: mode.osc === "obv" ? "#30d158" : mode.osc === "atr" ? "#ff9f0a" : "#64d2ff" });
@@ -562,7 +688,9 @@
     gen++;
     var myGen = gen;
     clearTimeout(retry);
+    replayStop(); replay = false; if ($("rctl")) $("rctl").hidden = true;
     bids.clear(); asks.clear(); tradeList = []; data = []; raw = [];
+    loadCmp();
     schedule();
     if (ws) { ws.onclose = null; try { ws.close(); } catch (x) {} }
     setState(false, "Connecting");

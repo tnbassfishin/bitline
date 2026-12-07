@@ -20,7 +20,10 @@
       return '<div class="al"><span>' + esc(label(a)) + '</span><button data-i="' + i + '" type="button" aria-label="Remove alert">×</button></div>';
     }).join("") : "";
     $("naBlocks").checked = blocksOn;
-    $("alertCount").textContent = (B.priceAlerts || 0) + list.length + (blocksOn ? 1 : 0) || "";
+    var total = (B.priceAlerts || 0) + list.length + (blocksOn ? 1 : 0);
+    $("alertCount").textContent = total || "";
+    if ($("mobAlertCount")) $("mobAlertCount").textContent = total || "";
+    if ($("tbAlertCount")) { $("tbAlertCount").textContent = total || ""; $("tbAlertCount").hidden = !total; }
   }
   function fire(text) { B.toast(text); B.notify("Bitline alert", text); }
 

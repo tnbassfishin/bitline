@@ -2,20 +2,21 @@
 (function () {
   "use strict";
   var B = window.Bitline, $ = B.$, esc = B.esc;
-  var COLORS = [["Orange", "#f7931a", "247, 147, 26", "#ffad47"], ["Blue", "#2563eb", "37, 99, 235", "#60a5fa"], ["Green", "#15803d", "21, 128, 61", "#4ade80"], ["Teal", "#0f766e", "15, 118, 110", "#2dd4bf"], ["Purple", "#7c3aed", "124, 58, 237", "#a78bfa"], ["Pink", "#db2777", "219, 39, 119", "#f472b6"], ["Red", "#dc2626", "220, 38, 38", "#f87171"]];
+  var COLORS = [["Orange", "#f7931a", "247, 147, 26", "#ffad47", "#121212"], ["Blue", "#2563eb", "37, 99, 235", "#60a5fa", "#ffffff"], ["Green", "#15803d", "21, 128, 61", "#4ade80", "#ffffff"], ["Teal", "#0f766e", "15, 118, 110", "#2dd4bf", "#ffffff"], ["Purple", "#7c3aed", "124, 58, 237", "#a78bfa", "#ffffff"], ["Pink", "#db2777", "219, 39, 119", "#f472b6", "#ffffff"], ["Red", "#dc2626", "220, 38, 38", "#f87171", "#ffffff"]];
   var st = B.load(), accent = st.accent || "Orange", hidden = st.hidden || [];
 
   function applyAccent() {
     var c = COLORS.filter(function (x) { return x[0] === accent; })[0] || COLORS[0], r = document.documentElement.style;
-    if (c[0] === "Orange") { ["--accent", "--accent-2", "--accent-rgb", "--accent-soft", "--accent-text", "--accent-btn"].forEach(function (k) { r.removeProperty(k); }); return; }
+    if (c[0] === "Orange") { ["--accent", "--accent-2", "--accent-rgb", "--accent-soft", "--accent-text", "--accent-btn", "--accent-ink"].forEach(function (k) { r.removeProperty(k); }); return; }
     r.setProperty("--accent", c[1]); r.setProperty("--accent-2", c[3]); r.setProperty("--accent-rgb", c[2]);
-    r.setProperty("--accent-soft", "rgba(" + c[2] + ", .14)"); r.setProperty("--accent-text", c[1]); r.setProperty("--accent-btn", c[1]);
+    r.setProperty("--accent-soft", "rgba(" + c[2] + ", .14)"); r.setProperty("--accent-text", c[1]); r.setProperty("--accent-btn", c[1]); r.setProperty("--accent-ink", c[4]);
   }
   function key(el) { return el.id ? el.id : "sec:" + el.querySelector(".section-title").textContent; }
   function applyHidden() {
     [].forEach.call(document.querySelectorAll("#v-overview .sec, #v-overview .tile"), function (el) {
       el.classList.toggle("cz-off", hidden.indexOf(key(el)) >= 0);
     });
+    B.emit("customize", { accent: accent, hidden: hidden });
   }
   function build() {
     $("czSw").innerHTML = COLORS.map(function (c) { return '<button type="button" data-s="background:' + c[1] + '" aria-label="' + c[0] + '" title="' + c[0] + '" aria-pressed="' + (c[0] === accent) + '" data-c="' + c[0] + '"></button>'; }).join("");

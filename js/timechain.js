@@ -234,7 +234,8 @@
     var tip = tipH();
     if (!tip) return;
     $("tcMarks").innerHTML = EVENTS.filter(function (e) { return e.h != null; }).map(function (e) {
-      return '<button type="button" class="mark" data-h="' + e.h + '" data-s="left:' + (e.h / tip * 100).toFixed(2) + '%" title="' + esc(e.t + " · block " + F.int(e.h)) + '"></button>';
+      var lbl = e.t + " · block " + F.int(e.h);
+      return '<button type="button" class="mark" data-h="' + e.h + '" data-s="left:' + (e.h / tip * 100).toFixed(2) + '%" title="' + esc(lbl) + '" aria-label="' + esc(lbl) + '"></button>';
     }).join("");
   }
 
@@ -259,9 +260,13 @@
     $("otd").innerHTML = html;
   }
   function item(e, when) {
-    return '<div class="otd-i"' + (e.h != null ? ' data-h="' + e.h + '"' : "") + '><div class="otd-w">' + esc(when) + '</div><b>' + esc(e.t) + '</b><p>' + esc(e.x) + '</p></div>';
+    return '<div class="otd-i"' + (e.h != null ? ' data-h="' + e.h + '" tabindex="0" role="button"' : "") + '><div class="otd-w">' + esc(when) + '</div><b>' + esc(e.t) + '</b><p>' + esc(e.x) + '</p></div>';
   }
   $("otd").addEventListener("click", function (e) { var it = e.target.closest("[data-h]"); if (it) select(+it.dataset.h); });
+  $("otd").addEventListener("keydown", function (e) {
+    if (e.key !== "Enter" && e.key !== " ") return;
+    var it = e.target.closest("[data-h]"); if (it) { e.preventDefault(); select(+it.dataset.h); }
+  });
 
   // ── Finder ──
   function findHeight() {
@@ -309,7 +314,7 @@
     for (var e = 0; e < 9; e++) {
       var h = e * 210000, past = h <= tip, t = e === 0 ? utc(2009, 1, 3) : HALVING_DATES[e] || estimateTime(h).t;
       var cur = tip >= h && tip < h + 210000;
-      rows += '<tr' + (cur ? ' class="cur"' : "") + ' data-h="' + Math.min(h, tip) + '"><td>' + (e + 1) + (cur ? ' <span class="pill">Now</span>' : "") + '</td><td class="r">' + F.int(h) + '</td><td>' + (past ? "" : "About ") +
+      rows += '<tr' + (cur ? ' class="cur"' : "") + ' data-h="' + Math.min(h, tip) + '" tabindex="0" role="button"><td>' + (e + 1) + (cur ? ' <span class="pill">Now</span>' : "") + '</td><td class="r">' + F.int(h) + '</td><td>' + (past ? "" : "About ") +
         esc(new Date(t * 1000).toLocaleDateString([], past ? { month: "long", day: "numeric", year: "numeric", timeZone: "UTC" } : { month: "long", year: "numeric" })) +
         '</td><td class="r">' + F.fixed(B.subsidy(h) / 1e8, e < 3 ? 1 : e < 5 ? 3 : 8).replace(/\.?0+$/, "") + ' BTC</td><td class="r">' + F.int(e ? B.supply(h - 1) / 1e8 : 0) + ' BTC</td></tr>';
     }
@@ -330,15 +335,23 @@
     return lo;
   }
   $("halvings").addEventListener("click", function (e) { var tr = e.target.closest("tr[data-h]"); if (tr) { select(+tr.dataset.h); root.scrollTo({ top: 0, behavior: "smooth" }); } });
+  $("halvings").addEventListener("keydown", function (e) {
+    if (e.key !== "Enter" && e.key !== " ") return;
+    var tr = e.target.closest("tr[data-h]"); if (tr) { e.preventDefault(); select(+tr.dataset.h); root.scrollTo({ top: 0, behavior: "smooth" }); }
+  });
 
   function renderHistory() {
     $("history").innerHTML = EVENTS.slice().reverse().map(function (e) {
       var t = utc(e.d[0], e.d[1], e.d[2]);
-      return '<div class="tl-i"' + (e.h != null ? ' data-h="' + e.h + '"' : "") + '><div class="tl-d">' + esc(new Date(t * 1000).toLocaleDateString([], { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" })) +
+      return '<div class="tl-i"' + (e.h != null ? ' data-h="' + e.h + '" tabindex="0" role="button"' : "") + '><div class="tl-d">' + esc(new Date(t * 1000).toLocaleDateString([], { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" })) +
         (e.h != null ? '<span>Block ' + F.int(e.h) + '</span>' : "") + '</div><div class="tl-b"><b>' + esc(e.t) + '</b><p>' + esc(e.x) + '</p></div></div>';
     }).join("");
   }
   $("history").addEventListener("click", function (e) { var it = e.target.closest("[data-h]"); if (it) { select(+it.dataset.h); root.scrollTo({ top: 0, behavior: "smooth" }); } });
+  $("history").addEventListener("keydown", function (e) {
+    if (e.key !== "Enter" && e.key !== " ") return;
+    var it = e.target.closest("[data-h]"); if (it) { e.preventDefault(); select(+it.dataset.h); root.scrollTo({ top: 0, behavior: "smooth" }); }
+  });
 
   // ── Live updates ──
   var built = false;

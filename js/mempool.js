@@ -4,6 +4,7 @@
   var B = window.Bitline, C = B.chain, $ = B.$, F = B.fmt, esc = B.esc;
   var TYPICAL_VB = 140;
   var lastTip = null, centered = false;
+  if ($("stripLegend") && B.feeLegendHTML) $("stripLegend").innerHTML = B.feeLegendHTML();
 
   function sat(rate) { return F.rate(rate) + "<small>sat/vB</small>"; }
   function usdFor(rate) { return B.spot() && rate != null ? "≈ " + F.usdSmall(rate * TYPICAL_VB / 1e8 * B.spot()) : "—"; }

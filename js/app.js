@@ -13,6 +13,8 @@
     calc: { title: "Calculators", sub: "What-if, fees, mining profit and a share card" }
   };
 
+  var MORE_VIEWS = { timechain: 1, charts: 1, portfolio: 1, calc: 1 };
+
   // ── Views ──
   function go(view, fromHash) {
     if (!VIEWS[view]) view = "overview";
@@ -22,6 +24,8 @@
     [].forEach.call(document.querySelectorAll("[data-view]"), function (b) {
       if (b.dataset.view === view) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current");
     });
+    var mb = $("moreBtn");
+    if (mb) { if (MORE_VIEWS[view]) mb.setAttribute("aria-current", "page"); else mb.removeAttribute("aria-current"); }
     [].forEach.call(document.querySelectorAll(".tb-tools"), function (t) { t.hidden = t.dataset.for !== view; });
     $("viewTitle").textContent = VIEWS[view].title;
     $("viewSub").textContent = VIEWS[view].sub;
@@ -30,11 +34,12 @@
   }
   B.go = go;
 
-  // ── Links: #/charts, #/block/900000, #/tx/<id>, #/address/<a>, #/chart/hash/1year ──
+  // ── Links: #/charts, #/clock, #/block/900000, #/tx/<id>, #/address/<a>, #/chart/hash/1year ──
   B.setHash = function (path) { try { history.replaceState(null, "", "#/" + path); } catch (e) {} };
   function route() {
     var parts = location.hash.replace(/^#\/?/, "").split("/").map(decodeURIComponent), head = parts[0];
     if (!head) return false;
+    if (head === "clock") { B.closeSheet(true); openClock(); return true; }
     if (VIEWS[head]) {
       closeClock(); B.closeSheet(true); go(head, true);
       if (parts[1] && B.routes["view:" + head]) B.routes["view:" + head](parts[1]);
@@ -45,7 +50,10 @@
   }
   window.addEventListener("popstate", route);
   [].forEach.call(document.querySelectorAll("[data-view]"), function (b) {
-    b.addEventListener("click", function () { go(b.dataset.view); });
+    b.addEventListener("click", function () {
+      if (b.closest(".scrim.on")) B.closeSheet(true);
+      go(b.dataset.view);
+    });
   });
 
   // ── Sheets ──
@@ -55,7 +63,7 @@
     if (!s.classList.contains("on")) lastFocus = document.activeElement;
     [].forEach.call(document.querySelectorAll(".scrim.on"), function (o) { if (o !== s) o.classList.remove("on"); });
     s.classList.add("on");
-    var f = s.querySelector("input, [data-close]");
+    var f = s.querySelector("input:not([type=checkbox]):not([type=file]), [data-close]");
     if (f) setTimeout(function () { f.focus(); }, 30);
   };
   B.closeSheet = function (keepHash) {
@@ -70,12 +78,34 @@
   });
   function openAlerts() { B.openSheet("alertPanel"); }
   $("alertBtn").addEventListener("click", openAlerts);
+  if ($("palBtn")) $("palBtn").addEventListener("click", function () { B.openPalette(); });
+  if ($("czNavBtn")) $("czNavBtn").addEventListener("click", function () { B.openCustomize(); });
+  if ($("moreBtn")) $("moreBtn").addEventListener("click", function () { B.openSheet("moreSheet"); });
+  if ($("tbSearch")) $("tbSearch").addEventListener("click", function () { B.openPalette(); });
+  if ($("tbAlert")) $("tbAlert").addEventListener("click", openAlerts);
+  if ($("mobClock")) $("mobClock").addEventListener("click", function () { B.closeSheet(true); openClock(); });
+  if ($("mobSearch")) $("mobSearch").addEventListener("click", function () { B.openPalette(); });
+  if ($("mobAlerts")) $("mobAlerts").addEventListener("click", openAlerts);
+  if ($("mobCustomize")) $("mobCustomize").addEventListener("click", function () { B.openCustomize(); });
 
   // ── Block clock ──
   var clockEl = $("clock"), timer = null, wake = null;
   var h12 = new Intl.DateTimeFormat([], { hour: "numeric" }).resolvedOptions().hour12;
   function pad(n) { return (n < 10 ? "0" : "") + n; }
   var LAST_BLOCK = 6929999, lastAt = 0; // the final block that still pays a subsidy, in about the year 2140
+  var oledOn = !!B.load().clockOled;
+  function applyOled() {
+    clockEl.classList.toggle("oled", oledOn);
+    var b = $("kOled");
+    if (b) b.setAttribute("aria-pressed", String(oledOn));
+  }
+  applyOled();
+  if ($("kOled")) $("kOled").addEventListener("click", function (e) {
+    e.stopPropagation();
+    oledOn = !oledOn;
+    B.save({ clockOled: oledOn });
+    applyOled();
+  });
   function lastCountdown() {
     if (!lastAt) return;
     var s = Math.max(0, Math.floor((lastAt - Date.now()) / 1000)), y = Math.floor(s / 31557600); s -= y * 31557600;
@@ -120,6 +150,7 @@
     clearInterval(timer);
     B.fullscreen(clockEl, false);
     if (wake) { wake.release().catch(function () {}); wake = null; }
+    if (location.hash === "#/clock" && B.view) B.setHash(B.view);
   }
   B.on("chain", function () { if (clockEl.classList.contains("on")) fillClock(); });
   $("clockBtn").addEventListener("click", openClock);
@@ -134,7 +165,13 @@
     var pool = b.extras && b.extras.pool && b.extras.pool.name;
     B.toast("New block " + F.int(b.height) + (pool ? " mined by " + pool : "") + ".");
   });
-  B.on("chain", function (part) { if (part === "blocks" && B.tip) $("sbBlock").textContent = F.int(B.tip.height); });
+  B.on("chain", function (part) {
+    if (part === "blocks" && B.tip) {
+      var htxt = F.int(B.tip.height);
+      $("sbBlock").textContent = htxt;
+      if ($("mobBlock")) $("mobBlock").textContent = htxt;
+    }
+  });
 
   // ── Keyboard ──
   function command(name) {
@@ -145,7 +182,20 @@
     if (VIEWS[name]) { closeClock(); go(name); }
   }
   B.command = command;
+  var FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
   document.addEventListener("keydown", function (e) {
+    if (e.key === "Tab") {
+      var open = document.querySelector(".scrim.on");
+      if (open) {
+        var list = [].filter.call(open.querySelectorAll(FOCUSABLE), function (el) { return el.offsetParent !== null && !el.hidden; });
+        if (list.length) {
+          var first = list[0], last = list[list.length - 1];
+          if (e.shiftKey && (document.activeElement === first || !open.contains(document.activeElement))) { e.preventDefault(); last.focus(); }
+          else if (!e.shiftKey && (document.activeElement === last || !open.contains(document.activeElement))) { e.preventDefault(); first.focus(); }
+        }
+        return;
+      }
+    }
     if (e.key === "Escape") {
       if (clockEl.classList.contains("on")) { closeClock(); return; }
       if (document.querySelector(".scrim.on")) { B.closeSheet(); return; }
@@ -176,17 +226,36 @@
   });
 
   // ── Currency ──
-  var cs = $("curSel");
-  cs.innerHTML = B.currencies.map(function (c) { return '<option value="' + c + '">' + c + '</option>'; }).join("");
+  var cs = $("curSel"), mcs = $("mobCurSel");
+  var curOpts = B.currencies.map(function (c) { return '<option value="' + c + '">' + c + '</option>'; }).join("");
+  cs.innerHTML = curOpts;
   cs.value = B.curPref || "USD";
-  cs.addEventListener("change", function () { B.setCurrency(cs.value); });
-  B.on("currency", function (c) { cs.value = B.curPref; });
+  function pickCur(v) { B.setCurrency(v); cs.value = B.curPref; if (mcs) mcs.value = B.curPref; }
+  cs.addEventListener("change", function () { pickCur(cs.value); });
+  if (mcs) {
+    mcs.innerHTML = curOpts;
+    mcs.value = B.curPref || "USD";
+    mcs.addEventListener("change", function () { pickCur(mcs.value); });
+  }
+  B.on("currency", function () { cs.value = B.curPref; if (mcs) mcs.value = B.curPref; });
 
   // ── Theme ──
-  var ts = $("themeSel");
+  var ts = $("themeSel"), mts = $("mobThemeSel");
   ts.value = B.themePref;
   ts.addEventListener("change", function () { B.setTheme(ts.value); });
-  B.on("theme", function () { ts.value = B.themePref; });
+  if (mts) {
+    mts.value = B.themePref;
+    mts.addEventListener("change", function () { B.setTheme(mts.value); });
+  }
+  B.on("theme", function () { ts.value = B.themePref; if (mts) mts.value = B.themePref; });
+
+  // ── Block rail toggle in mobile More sheet ──
+  var mr = $("mobRail");
+  if (mr) {
+    mr.checked = B.load().rail !== false;
+    mr.addEventListener("change", function () { if (B.setRail) B.setRail(mr.checked); });
+    B.on("rail", function (on) { mr.checked = !!on; });
+  }
 
   // ── Installable app ──
   if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) {
@@ -197,7 +266,8 @@
   var saved = B.load();
   go(saved.view || "overview", true);
   var first = location.hash.replace(/^#\/?/, "").split("/")[0];
-  if (VIEWS[first]) go(first, true);
+  if (first === "clock") { go(saved.view || "overview", true); openClock(); }
+  else if (VIEWS[first]) go(first, true);
   else if (first && B.routes[first]) { go(saved.view || "overview", true); route(); }
   else B.setHash(B.view);
   function thumbs() { B.thumb && (B.thumb($("tf")), B.thumb($("tabs"))); }
@@ -208,17 +278,21 @@
 
 // Offline notice: say so plainly and show how old the data on screen is
 (function () {
-  var B = window.Bitline, el = document.getElementById("offline");
+  var B = window.Bitline, el = document.getElementById("offline"), mel = document.getElementById("mobOffline");
   function age() {
     if (!B.lastOk) return "no data yet";
     var m = Math.round((Date.now() - B.lastOk) / 60000);
     return m < 1 ? "just now" : m + (m === 1 ? " minute ago" : " minutes ago");
   }
+  function setOff(show, text) {
+    el.hidden = !show; if (show) el.textContent = text;
+    if (mel) { mel.hidden = !show; if (show) mel.textContent = text; }
+  }
   function paint() {
     var stale = B.lastOk && Date.now() - B.lastOk > 3 * 60000;
-    if (navigator.onLine === false) { el.hidden = false; el.textContent = "Offline · showing data from " + age(); }
-    else if (stale) { el.hidden = false; el.textContent = "Can't reach data sources · last update " + age(); }
-    else el.hidden = true;
+    if (navigator.onLine === false) setOff(true, "Offline · showing data from " + age());
+    else if (stale) setOff(true, "Can't reach data sources · last update " + age());
+    else setOff(false, "");
   }
   window.addEventListener("online", paint); window.addEventListener("offline", paint);
   setInterval(paint, 30000);

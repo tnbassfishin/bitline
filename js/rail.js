@@ -48,6 +48,6 @@
   paint();
 
   function apply() { rail.hidden = B.load().rail === false; }
-  B.setRail = function (on) { B.save({ rail: !!on }); apply(); };
+  B.setRail = function (on) { B.save({ rail: !!on }); apply(); B.emit("rail", !!on); };
   apply();
 })();

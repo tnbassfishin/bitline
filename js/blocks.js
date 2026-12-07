@@ -23,11 +23,32 @@
       .then(function () { fetching = false; $("blocksLoading").hidden = true; });
   }
 
+  var fails = 0;
   function fillDay() {
     var cutoff = Date.now() / 1000 - DAY - 1800;
     var oldest = list[list.length - 1];
     if (!oldest || oldest.timestamp < cutoff) { $("blocksLoading").hidden = true; return; }
-    fetchMore().then(function () { if (list.length && list[list.length - 1].timestamp >= cutoff && !fetching) setTimeout(fillDay, 120); });
+    var before = list.length;
+    fetchMore().then(function () {
+      if (list.length === before) { if (++fails <= 4) setTimeout(fillDay, 5000 * fails); return; } // back off when nothing loads
+      fails = 0;
+      if (list[list.length - 1].timestamp >= cutoff) setTimeout(fillDay, 120);
+    });
+  }
+
+  // Fetch any heights missing between blocks (for example after the tab slept)
+  var gapBusy = false;
+  function fillGap() {
+    if (gapBusy) return;
+    for (var i = 1; i < list.length; i++) {
+      if (list[i - 1].height - list[i].height > 1) {
+        gapBusy = true;
+        C.blocksFrom(list[i - 1].height - 1)
+          .then(function (m) { gapBusy = false; merge(m); render(); fillGap(); })
+          .catch(function () { gapBusy = false; });
+        return;
+      }
+    }
   }
 
   function start() {
@@ -78,7 +99,7 @@
   function renderTable() {
     $("blockRows").innerHTML = list.map(function (b) {
       var x = b.extras || {}, fee = x.medianFee;
-      return '<tr data-h="' + b.height + '">' +
+      return '<tr data-h="' + (+b.height) + '" tabindex="0" role="button">' +
         '<td class="h">' + F.int(b.height) + '</td>' +
         '<td title="' + esc(F.date(b.timestamp)) + '">' + esc(F.ago(b.timestamp)) + '</td>' +
         '<td class="hide-s">' + esc(x.pool && x.pool.name || "—") + '</td>' +
@@ -129,6 +150,11 @@
   $("blockRows").addEventListener("click", function (e) {
     var tr = e.target.closest("tr[data-h]");
     if (tr) openHeight(+tr.dataset.h);
+  });
+  $("blockRows").addEventListener("keydown", function (e) {
+    if (e.key !== "Enter" && e.key !== " ") return;
+    var tr = e.target.closest("tr[data-h]");
+    if (tr) { e.preventDefault(); openHeight(+tr.dataset.h); }
   });
   $("moreBlocks").addEventListener("click", fetchMore);
 
@@ -259,6 +285,7 @@
     if (!started) { start(); return; }
     merge(C.blocks.slice(0, 15));
     render();
+    fillGap();
   });
   B.on("view", function (v) { if (v === "blocks") render(); });
   setInterval(function () { if (B.view === "blocks" && !document.hidden) render(); }, 60000);

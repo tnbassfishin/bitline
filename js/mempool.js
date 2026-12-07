@@ -64,7 +64,7 @@
     $("mpClear").textContent = "about " + F.int(blocks) + (blocks === 1 ? " block" : " blocks");
     $("mpMeter").style.width = m.usage && m.max ? Math.min(100, m.usage / m.max * 100) + "%" : Math.min(100, blocks / 50 * 100) + "%";
     $("mpMeter").parentNode.title = m.usage && m.max ? "Memory used: " + F.bytes(m.usage) + " of " + F.bytes(m.max) : "Blocks needed to clear, out of 50";
-    if (C.vbps != null) $("mpRate").textContent = F.int(C.vbps) + " vB/s";
+    $("mpRate").textContent = C.vbps != null ? F.int(C.vbps) + " vB/s" : "—";
   }
 
   function renderDa() {

@@ -185,8 +185,8 @@
     drawDay();
 
     clearTimeout(fetchT);
+    var seq = ++showSeq;
     if (!est.exact) {
-      var seq = ++showSeq;
       fetchT = setTimeout(function () {
         exactTime(h).then(function (t) { if (seq === showSeq) paintTime(h, t, true); }).catch(function () {});
       }, 250);
@@ -268,7 +268,9 @@
     var h = +v, tip = tipH();
     if (h <= tip) {
       out.textContent = "Mined " + fmtDate(estimateTime(h).t) + " (looking up the exact time)";
-      exactTime(h).then(function (t) { if ($("fH").value.replace(/[,\s]/g, "") === v) out.innerHTML = "Mined <b>" + esc(fmtDate(t, true)) + "</b> · " + esc(F.ago(t)); }).catch(function () {});
+      exactTime(h).then(function (t) { if ($("fH").value.replace(/[,\s]/g, "") === v) out.innerHTML = "Mined <b>" + esc(fmtDate(t, true)) + "</b> · " + esc(F.ago(t)); }).catch(function () {
+        if ($("fH").value.replace(/[,\s]/g, "") === v) out.textContent = "Mined about " + fmtDate(estimateTime(h).t) + " (estimated)";
+      });
     } else {
       var t = estimateTime(h).t;
       out.innerHTML = "Expected around <b>" + esc(fmtDate(t)) + "</b> · in about " + esc(F.dur(t - Date.now() / 1000));

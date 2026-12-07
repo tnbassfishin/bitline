@@ -58,8 +58,13 @@
     if (!h || !h.length) return;
     var closes = h.map(function (p) { return p[1]; });
     var m = {};
-    m.ma200d = closes.length >= 200 ? mean(closes.slice(-200)) : null;
-    m.ma200w = closes.length >= 1400 ? mean(closes.slice(-1400)) : null;
+    var nowT = h[h.length - 1][0];
+    function maSince(days) { // average close over the last N days, by time (history can mix daily and weekly points)
+      if (h[0][0] > nowT - days * 86400) return null;
+      return mean(h.filter(function (p) { return p[0] >= nowT - days * 86400; }).map(function (p) { return p[1]; }));
+    }
+    m.ma200d = maSince(200);
+    m.ma200w = maSince(1400);
     m.ma50d = mean(closes.slice(-50));
 
     // Power law: log10(price) = a + b * log10(days since Genesis), least squares over the whole history
@@ -104,8 +109,9 @@
   S.priceAt = function (t) {
     var h = S.history;
     if (!h || !h.length || t < h[0][0] - 86400) return null;
-    var lo = 0, hi = h.length - 1;
-    while (lo < hi) { var mid = (lo + hi) >> 1; if (h[mid][0] < t) lo = mid + 1; else hi = mid; }
+    if (t <= h[0][0]) return h[0][1];
+    var lo = 0, hi = h.length - 1; // last point at or before t
+    while (lo < hi) { var mid = (lo + hi + 1) >> 1; if (h[mid][0] <= t) lo = mid; else hi = mid - 1; }
     return h[lo][1];
   };
   // Change from n days ago to now

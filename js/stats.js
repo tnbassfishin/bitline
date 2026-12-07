@@ -149,8 +149,30 @@
   function loadBc() {
     B.getJSON("https://api.blockchain.info/stats?cors=true").then(function (j) { S.bc = j; changed("bc"); }).catch(function () {});
   }
+  var lnTries = 0;
   function loadLn() {
-    B.getJSON("https://mempool.space/api/v1/lightning/statistics/latest").then(function (j) { S.ln = j.latest; changed("ln"); }).catch(function () {});
+    B.getJSON("https://mempool.space/api/v1/lightning/statistics/latest").then(function (j) {
+      if (!j || !j.latest || !(j.latest.total_capacity > 0)) throw 0;
+      lnTries = 0; S.ln = j.latest; changed("ln");
+    }).catch(function () {
+      return B.getJSON("https://mempool.space/api/v1/lightning/statistics/1y").then(function (arr) {
+        var r = Array.isArray(arr) && arr.length ? arr.reduce(function (a, b) { return +b.added > +a.added ? b : a; }, arr[0]) : null;
+        if (!r || !(r.total_capacity > 0)) throw 0;
+        var nodes = r.node_count != null ? +r.node_count : (+r.tor_nodes || 0) + (+r.clearnet_nodes || 0) + (+r.unannounced_nodes || 0) + (+r.clearnet_tor_nodes || 0);
+        lnTries = 0;
+        S.ln = {
+          total_capacity: +r.total_capacity,
+          channel_count: +r.channel_count,
+          avg_capacity: r.channel_count ? +r.total_capacity / +r.channel_count : 0,
+          node_count: nodes,
+          tor_nodes: +r.tor_nodes || 0,
+          clearnet_nodes: +r.clearnet_nodes || 0
+        };
+        changed("ln");
+      });
+    }).catch(function () {
+      if (!S.ln && ++lnTries <= 4) setTimeout(loadLn, 8000 * lnTries);
+    });
   }
   function loadHr() {
     B.getJSON("https://mempool.space/api/v1/mining/hashrate/3m").then(function (j) {

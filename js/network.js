@@ -73,11 +73,13 @@
     }).catch(function () { failed(nodes); });
   }
 
-  var last = { slow: 0, fee: 0 };
+  var last = { pools: 0, diff: 0, fee: 0, nodes: 0 };
   function run() {
     var now = Date.now();
-    if (now - last.fee > 55e3) { last.fee = now; loadFee(); }
-    if (now - last.slow > 5 * 60e3) { last.slow = now; loadPools(); loadDiff(); loadNodes(); }
+    if (!fee.has || now - last.fee > 55e3) { last.fee = now; loadFee(); }
+    if (!pools.has || now - last.pools > 5 * 60e3) { last.pools = now; loadPools(); }
+    if (!diff.has || now - last.diff > 5 * 60e3) { last.diff = now; loadDiff(); }
+    if (!nodes.has || now - last.nodes > 5 * 60e3) { last.nodes = now; loadNodes(); }
     $("netStamp").textContent = "Updated " + new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
   }
   B.on("view", function (v) { if (v === "charts") run(); });

@@ -73,21 +73,37 @@
       return rows;
     });
   }
+  var lnMemo = {};
+  function fetchLn(iv) {
+    var hit = lnMemo[iv];
+    if (hit && Date.now() - hit.t < 5 * 60e3) return hit.p;
+    var p = B.getJSON("https://mempool.space/api/v1/lightning/statistics/" + iv).then(function (j) {
+      if (!Array.isArray(j) || j.length < 2) throw new Error("empty");
+      return j;
+    });
+    lnMemo[iv] = { t: Date.now(), p: p };
+    p.catch(function () { delete lnMemo[iv]; });
+    return p;
+  }
   function fetchSeries(c) {
     var r = RANGES.filter(function (x) { return x[0] === range; })[0];
-    if (c.s.src === "ln") { // short windows sometimes come back empty, so fall back to a longer one and trim
-      var DAYS = { "7days": 7, "30days": 30, "90days": 90, "180days": 180, "1year": 365, "2years": 730 }[range];
-      var lv = { "7days": "3m", "30days": "3m", "90days": "3m", "180days": "6m", "1year": "1y", "2years": "2y" }[range] || "3y";
-      var get = function (iv) { return B.getJSON("https://mempool.space/api/v1/lightning/statistics/" + iv); };
-      var order = [lv, "1y", "2y", "3y"].filter(function (x, i, arr) { return arr.indexOf(x) === i; });
-      var from = DAYS ? Date.now() / 1000 - DAYS * 86400 : 0;
+    if (c.s.src === "ln") { // share one fetch across capacity & nodes, and anchor window to the newest available snapshot
+      var DAYS = { "7days": 7, "30days": 30, "90days": 90, "180days": 180, "1year": 365, "2years": 730, "5years": 1825, "10years": 3650 }[range];
+      var order = DAYS && DAYS <= 365 ? ["1y", "2y", "3y", "all"] : DAYS && DAYS <= 730 ? ["2y", "3y", "all"] : ["all", "3y", "2y"];
       return order.reduce(function (p, iv) {
         return p.then(function (got) {
           if (got && got.length > 1) return got;
-          return get(iv).then(function (j) { return (Array.isArray(j) ? j : []).filter(function (q) { return +q.added >= from; }); }).catch(function () { return got; });
+          return fetchLn(iv).catch(function () { return got; });
         });
       }, Promise.resolve(null)).then(function (j) {
-        return (j || []).map(function (p) {
+        var rows = (j || []).filter(function (p) { return p && +p.added > 0; }).sort(function (a, b) { return +a.added - +b.added; });
+        if (rows.length < 2) return [];
+        if (DAYS) {
+          var anchor = Math.min(Date.now() / 1000, +rows[rows.length - 1].added);
+          var trimmed = rows.filter(function (q) { return +q.added >= anchor - DAYS * 86400; });
+          rows = trimmed.length >= 2 ? trimmed : rows.slice(-Math.min(rows.length, 7));
+        }
+        return rows.map(function (p) {
           var v = c.s.key === "nodes" ? (p.node_count != null ? +p.node_count : (+p.tor_nodes || 0) + (+p.clearnet_nodes || 0) + (+p.unannounced_nodes || 0) + (+p.clearnet_tor_nodes || 0)) : +p[c.s.key];
           return [+p.added, v * c.s.mul];
         });
@@ -205,15 +221,21 @@
     });
   }
 
-  // Load a few at a time so we are polite to the data providers
+  // Load per provider so slow/down providers never starve Lightning or CoinMetrics charts
+  var runGen = 0;
   function run(force) {
-    var list = CHARTS.slice(), active = 0;
-    (function next() {
-      while (active < 4 && list.length) {
-        active++;
-        load(list.shift(), force).then(function () { active--; next(); });
-      }
-    })();
+    var g = ++runGen;
+    var lanes = { bc: [], cm: [], ln: [] };
+    CHARTS.forEach(function (c) { (lanes[c.s.src] || lanes.bc).push(c); });
+    [["ln", 2], ["cm", 2], ["bc", 3]].forEach(function (cfg) {
+      var list = lanes[cfg[0]], cap = cfg[1], active = 0;
+      (function next() {
+        while (active < cap && list.length && g === runGen) {
+          active++;
+          load(list.shift(), force).then(function () { active--; next(); });
+        }
+      })();
+    });
   }
   function stamp() { var e = $("chStamp"); if (e) e.textContent = lastOk ? "Updated " + new Date(lastOk).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : ""; }
 

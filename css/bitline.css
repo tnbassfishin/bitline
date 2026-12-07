@@ -355,20 +355,20 @@ button.cube:hover { transform: translateY(-3px); }
 /* ── Block clock (full screen) ─────────────────────────────── */
 #clock {
   position: fixed; inset: 0; z-index: 100; display: none; flex-direction: column; align-items: center; justify-content: center;
-  text-align: center; padding: 24px; background: radial-gradient(900px 520px at 50% 36%, rgba(247, 147, 26, .12), transparent 70%), #0b0b0c; color: #f5f5f7; cursor: default;
+  text-align: center; padding: 24px; background: radial-gradient(900px 520px at 50% 36%, rgba(247, 147, 26, .14), transparent 70%), var(--bg); color: var(--label); cursor: default;
 }
 #clock.on { display: flex; animation: fade .4s ease both; }
-.k-label { font-size: clamp(14px, 2vw, 24px); color: rgba(235, 235, 245, .55); margin-bottom: 1vh; font-weight: 500; }
+.k-label { font-size: clamp(14px, 2vw, 24px); color: var(--label-2); margin-bottom: 1vh; font-weight: 500; }
 .k-block { background: linear-gradient(180deg, #ffc46b 0%, #f7931a 55%, #d9730a 100%); -webkit-background-clip: text; background-clip: text; color: transparent; font: 700 clamp(64px, min(19vw, 30vh), 340px)/1 var(--rounded); letter-spacing: -0.04em; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.k-age { font-size: clamp(14px, 2vw, 24px); color: rgba(235, 235, 245, .55); margin-top: 2vh; }
+.k-age { font-size: clamp(14px, 2vw, 24px); color: var(--label-2); margin-top: 2vh; }
 .k-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 3vh 6vw; margin-top: 8vh; align-items: flex-end; }
-.k-item > span { display: block; font-size: clamp(12px, 1.4vw, 17px); color: rgba(235, 235, 245, .5); margin-bottom: 6px; }
+.k-item > span { display: block; font-size: clamp(12px, 1.4vw, 17px); color: var(--label-2); margin-bottom: 6px; }
 .k-item b { font: 600 clamp(22px, 3.4vw, 50px) var(--rounded); letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
 .k-item b.k-clock { font-size: clamp(24px, 3.4vw, 52px); white-space: nowrap; }
-.k-sec { font-size: .45em; color: rgba(235, 235, 245, .5); margin-left: .2em; font-weight: 500; }
+.k-sec { font-size: .45em; color: var(--label-2); margin-left: .2em; font-weight: 500; }
 .k-row2 { margin-top: 3vh; }
 .k-row2 .k-item b { font-size: clamp(16px, 2.1vw, 28px); }
-.k-hint { position: absolute; bottom: calc(20px + env(safe-area-inset-bottom, 0px)); font-size: 12px; color: rgba(235, 235, 245, .35); }
+.k-hint { position: absolute; bottom: calc(20px + env(safe-area-inset-bottom, 0px)); font-size: 12px; color: var(--label-3); }
 
 /* ── Overview ──────────────────────────────────────────────── */
 .sec { display: grid; gap: 12px; margin-top: 10px; }

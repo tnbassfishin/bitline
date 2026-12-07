@@ -1,7 +1,23 @@
 // Pure rule checks for background alerts. Shared by the Worker and the tests.
 // state: { price, fee, height, tx: { [id]: true when confirmed }, addr: { [address]: tx count } }
+const FEE_LEVELS = [0, 1, 2, 3, 4, 5, 6, 8, 10, 12, 15, 20, 30, 40, 50, 60, 70, 80, 90, 100, 125, 150, 175, 200, 250, 300, 350, 400, 500, 600, 700, 800, 900, 1000, 1200, 1400, 1600, 1800, 2000];
+// Fee that gets into the first `blocks` blocks: walk down from the most expensive bucket until enough vsize is covered.
+export function feeFor(vsizes, blocks) {
+  const need = blocks * 1e6; let sum = 0;
+  for (let i = vsizes.length - 1; i >= 0; i--) { sum += vsizes[i]; if (sum >= need) return Math.max(FEE_LEVELS[i], 1); }
+  return 1;
+}
+// How cheap is the latest next-block fee compared with the rest of the window? pct = share of samples that cost more.
+export function cheapness(rows) {
+  const vals = (rows || []).filter(r => r && Array.isArray(r.vsizes) && r.vsizes.length === FEE_LEVELS.length && r.added).sort((a, b) => a.added - b.added).map(r => feeFor(r.vsizes, 1));
+  if (vals.length < 8) return null;
+  const fee = vals[vals.length - 1];
+  return { fee, pct: Math.round(vals.filter(v => v > fee).length / vals.length * 100), n: vals.length };
+}
+
 export function neededState(rules) {
   return {
+    cheap: rules.some(r => r.t === "feeCheap"),
     tx: [...new Set(rules.filter(r => r.t === "tx").map(r => r.v))],
     addr: [...new Set(rules.filter(r => r.t === "addr").map(r => r.v))]
   };
@@ -14,6 +30,8 @@ export function evaluate(rules, state) {
       fired.push({ title: "Bitline price alert", body: "Bitcoin " + (r.dir === "above" ? "rose above $" : "fell below $") + Math.round(r.v).toLocaleString("en-US") + ". Now $" + Math.round(state.price).toLocaleString("en-US") + "." });
     } else if ((r.t === "feeBelow" || r.t === "feeAbove") && state.fee != null && (r.t === "feeBelow" ? state.fee <= r.v : state.fee >= r.v)) {
       fired.push({ title: "Bitline fee alert", body: "The fastest fee " + (r.t === "feeBelow" ? "fell below " : "rose above ") + r.v + " sat/vB. Now " + state.fee + " sat/vB." });
+    } else if (r.t === "feeCheap" && state.cheap && state.cheap.pct >= r.v) {
+      fired.push({ title: "Bitline fee alert", body: "Fees are cheap: " + state.cheap.fee + " sat/vB for the next block, lower than " + state.cheap.pct + "% of the last 24 hours." });
     } else if (r.t === "height" && state.height != null && state.height >= r.v) {
       fired.push({ title: "Bitline block alert", body: "Block " + r.v.toLocaleString("en-US") + " has been mined." });
     } else if (r.t === "tx" && state.tx && state.tx[r.v]) {
@@ -38,6 +56,7 @@ export function cleanRules(input) {
     const v = Number(r.v);
     if (r.t === "price" && (r.dir === "above" || r.dir === "below") && v > 0 && v < 1e9) out.push({ t: "price", dir: r.dir, v });
     else if ((r.t === "feeBelow" || r.t === "feeAbove") && v >= 0 && v < 1e6) out.push({ t: r.t, v });
+    else if (r.t === "feeCheap" && v >= 50 && v <= 95) out.push({ t: "feeCheap", v: Math.round(v) });
     else if (r.t === "height" && Number.isInteger(v) && v > 0 && v < 1e8) out.push({ t: "height", v });
     else if (r.t === "tx" && /^[0-9a-f]{64}$/i.test(String(r.v))) out.push({ t: "tx", v: String(r.v).toLowerCase() });
     else if (r.t === "addr" && /^(bc1[0-9a-z]{11,87}|[13][a-km-zA-HJ-NP-Z1-9]{25,34})$/i.test(String(r.v))) out.push({ t: "addr", v: String(r.v), n: Math.max(0, Math.floor(Number(r.n) || 0)) });

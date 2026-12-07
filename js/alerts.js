@@ -11,6 +11,7 @@
   function label(a) {
     if (a.kind === "tx") return "Transaction " + short(a.v) + " confirms";
     if (a.kind === "addr") return "New activity on " + short(a.v);
+    if (a.kind === "feeCheap") return "Fees are cheaper than " + a.v + "% of the last 24 hours";
     if (a.kind === "height") return "Block " + F.int(a.v) + " is mined";
     return "Fastest fee " + (a.kind === "feeBelow" ? "falls below " : "rises above ") + F.rate(a.v) + " sat/vB";
   }
@@ -26,7 +27,7 @@
   function check() {
     var fee = C.fees && C.fees.fastestFee, h = B.tip && B.tip.height, hit = false;
     list = list.filter(function (a) {
-      if (a.kind === "tx" || a.kind === "addr") return true; // these are checked by polling
+      if (a.kind === "tx" || a.kind === "addr" || a.kind === "feeCheap") return true; // these are checked by polling
       var ok = a.kind === "feeBelow" ? fee != null && fee <= a.v : a.kind === "feeAbove" ? fee != null && fee >= a.v : h != null && h >= a.v;
       if (ok) { fire(label(a) + (a.kind === "height" ? "." : ". Now " + F.rate(fee) + " sat/vB.")); hit = true; }
       return !ok;
@@ -53,12 +54,38 @@
       }
     });
   }
+  // "Fees are cheap": needs the last day of mempool history, so look every few minutes while the page is open
+  function pollCheap() {
+    var want = list.filter(function (a) { return a.kind === "feeCheap"; });
+    if (!want.length || document.hidden) return;
+    B.getJSON("https://mempool.space/api/v1/statistics/24h").then(function (rows) {
+      var c = B.cheapness(rows); if (!c) return;
+      want.forEach(function (a) {
+        if (c.pct < a.v) return;
+        fire("Fees are cheap: " + c.fee + " sat/vB for the next block, lower than " + c.pct + "% of the last 24 hours.");
+        list = list.filter(function (x) { return x !== a; }); save(); render();
+      });
+    }).catch(function () {});
+  }
+  setInterval(pollCheap, 5 * 60e3);
+  B.pollCheap = pollCheap;
   setInterval(pollWatches, 60e3);
   B.watch = {
     tx: function (id) {
       if (list.some(function (a) { return a.kind === "tx" && a.v === id; })) { B.toast("Already watching that transaction."); return; }
       list.push({ kind: "tx", v: id }); B.askNotify(); save(); render(); B.toast("You'll be notified when it confirms, while Bitline is open.");
     },
+    // Several addresses at once (a wallet's used addresses and the next few receive addresses). Resolves with how many were added.
+    addrs: function (addrs) {
+      var todo = addrs.filter(function (a) { return !list.some(function (x) { return x.kind === "addr" && x.v === a; }); });
+      return Promise.all(todo.map(function (a) { return C.address(a).then(function (st) { return { kind: "addr", v: a, n: st.chain_stats.tx_count + st.mempool_stats.tx_count }; }); })).then(function (items) {
+        list = list.concat(items); B.askNotify(); save(); render(); return items.length;
+      });
+    },
+    removeAddrs: function (addrs) {
+      list = list.filter(function (x) { return !(x.kind === "addr" && addrs.indexOf(x.v) >= 0); }); save(); render();
+    },
+    has: function (addr) { return list.some(function (x) { return x.kind === "addr" && x.v === addr; }); },
     addr: function (addr) {
       if (list.some(function (a) { return a.kind === "addr" && a.v === addr; })) { B.toast("Already watching that address."); return; }
       C.address(addr).then(function (st) {
@@ -68,14 +95,15 @@
     }
   };
 
-  $("naKind").addEventListener("change", function () { $("naIn").placeholder = this.value === "height" ? "Block height" : "sat/vB"; });
+  $("naKind").addEventListener("change", function () { $("naIn").placeholder = this.value === "height" ? "Block height" : this.value === "feeCheap" ? "% (50–95)" : "sat/vB"; });
   function add() {
     var v = parseFloat($("naIn").value), kind = $("naKind").value;
     if (!(v > 0)) { B.toast("Enter a value for the alert."); return; }
+    if (kind === "feeCheap" && !(v >= 50 && v <= 95)) { B.toast("Pick a percentage from 50 to 95."); return; }
     if (kind === "height" && B.tip && v <= B.tip.height) { B.toast("That block has already been mined."); return; }
     list.push({ kind: kind, v: v });
     $("naIn").value = "";
-    B.askNotify(); save(); render(); check();
+    B.askNotify(); save(); render(); check(); if (kind === "feeCheap") pollCheap();
   }
   $("naAdd").addEventListener("click", add);
   $("naIn").addEventListener("keydown", function (e) { if (e.key === "Enter") add(); });

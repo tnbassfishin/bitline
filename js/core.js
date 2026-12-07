@@ -146,6 +146,20 @@
   // Fee colours: the same levels and palette mempool.space uses, so colours mean the same thing on both.
   var FEE_LEVELS = [0, 1, 2, 3, 4, 5, 6, 8, 10, 12, 15, 20, 30, 40, 50, 60, 70, 80, 90, 100, 125, 150, 175, 200, 250, 300, 350, 400, 500, 600, 700, 800, 900, 1000, 1200, 1400, 1600, 1800, 2000];
   B.feeLevels = FEE_LEVELS;
+  // Fee that gets into the first n blocks, from a statistics row's vsizes (one entry per fee level)
+  B.feeFor = function (vsizes, blocks) {
+    var need = blocks * 1e6, sum = 0;
+    for (var i = vsizes.length - 1; i >= 0; i--) { sum += vsizes[i]; if (sum >= need) return Math.max(FEE_LEVELS[i], 1); }
+    return 1;
+  };
+  // Latest next-block fee against the rest of the rows: pct is the share of the window that cost more
+  B.cheapness = function (rows) {
+    var vals = (rows || []).filter(function (r) { return r && r.vsizes && r.vsizes.length === FEE_LEVELS.length && r.added; })
+      .sort(function (a, b) { return a.added - b.added; }).map(function (r) { return B.feeFor(r.vsizes, 1); });
+    if (vals.length < 8) return null;
+    var fee = vals[vals.length - 1];
+    return { fee: fee, pct: Math.round(vals.filter(function (v) { return v > fee; }).length / vals.length * 100), n: vals.length };
+  };
   var FEE_COLORS = ["007d3d", "557d00", "5d7d01", "637d02", "6d7d04", "757d05", "7d7d06", "867d08", "8c7d09", "957d0b", "9b7d0c", "a67d0e", "aa7d0f", "b27d10", "bb7d11", "bf7d12", "bf7815", "bf7319", "be6c1e", "be6820", "bd6125", "bd5c28", "bc552d", "bc4f30", "bc4a34", "bb4339", "bb3d3c", "bb373f", "ba3243", "b92b48", "b9254b", "b8214d", "b71d4f", "b61951", "b41453", "b30e55", "b10857", "b00259", "ae005b"];
   B.feeColor = function (r) {
     r = r == null || isNaN(r) ? 0 : r;
@@ -214,6 +228,21 @@
   };
   B.notify = function (title, body) {
     try { if (window.Notification && Notification.permission === "granted") new Notification(title, { body: body }); } catch (e) {}
+  };
+
+  B.download = function (name, text, type) {
+    var a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([text], { type: type || "text/plain" })); a.download = name;
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 2000);
+  };
+  // One CSV cell: quote when needed, and defuse a leading = + - @ so spreadsheets don't run it as a formula
+  B.csv = function (rows) {
+    return rows.map(function (r) {
+      return r.map(function (c) {
+        c = c == null ? "" : String(c);
+        if (/^[=+\-@\t\r]/.test(c) && isNaN(Number(c))) c = "'" + c;
+        return /[",\n\r]/.test(c) ? '"' + c.replace(/"/g, '""') + '"' : c;
+      }).join(",");
+    }).join("\r\n") + "\r\n";
   };
 
   B.copy = function (text) {

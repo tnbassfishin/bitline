@@ -45,9 +45,12 @@
 | **Customize** | Pick an accent color and hide any Overview section or tile (button at the bottom of Overview, or ⌘K). You can copy a link that carries your look. |
 | **Command palette** | Press ⌘K to jump to any page or chart, search a block, transaction or address, or change currency and sound. |
 | **Block Clock** | The latest block number in giant type, full screen, with the time, price, fees, difficulty and a live countdown to the last block (about 2140). |
-| **Alerts** | Notifications for a price crossing a level, the fastest fee rising or falling past a rate, a block height being reached, or every new block. You can also watch a transaction until it confirms or an address for new activity. They work while Bitline is open in a tab. |
+| **Alerts** | Notifications for a price crossing a level, the fastest fee rising or falling past a rate, fees turning cheap (lower than a chosen share of the last 24 hours), a block height being reached, or every new block. You can also watch a transaction until it confirms or an address for new activity. They work while Bitline is open in a tab. |
 | **Background alerts** | Optional. A small Cloudflare Worker in `worker/` checks your alerts every minute and sends a web push, so they reach you with the tab closed. Setup is in `worker/README.md`. |
 | **Watchlist** | Follow addresses in Portfolio and see their live balances, read only. Paste an xpub, ypub or zpub to follow a whole wallet: addresses are derived in your browser (BIP32, checked against the published BIP32/44/49/84 test vectors), scanned with a 20-address gap limit, and summed. Private keys (xprv…) are refused. Taproot (pick the type for a plain xpub) and multisig descriptors (`wsh(sortedmulti(…))`, `sh(wsh(…))`, `sh(…)`) work too, and a Recent activity list shows what each address or wallet received or sent. Addresses are looked up on mempool.space, so it can see them. |
+| **Tax export** | Portfolio can download realized gains (one row per lot sold, first in first out) and your transactions as CSV, for your own records. |
+| **Wallet alerts** | A bell on each followed address or wallet turns on new-activity alerts. For a wallet that covers its used addresses and the next three receive addresses. |
+| **Offline** | The service worker saves the whole app when it installs, so it opens with no connection. |
 | **Backup** | Customize → save your watchlist, portfolio, alerts, layouts and look to a file, and restore it on another device. |
 | **Fee and mempool history** | On Mempool: fee for the next block or three, mempool size, transaction count and incoming rate over 2 hours, 24 hours or a week. |
 | **Theme** | Auto, Light or Dark from the sidebar footer or the command palette. |

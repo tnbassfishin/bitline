@@ -40,13 +40,7 @@
   B.on("theme", theme);
 
   var cache = {}, rows = [];
-  var LV = B.feeLevels;
-  // Fee that gets you into the first n blocks: walk down from the most expensive bucket until n blocks of vsize are covered.
-  function feeFor(vs, blocks) {
-    var need = blocks * 1e6, sum = 0;
-    for (var i = vs.length - 1; i >= 0; i--) { sum += vs[i]; if (sum >= need) return Math.max(LV[i], 1); }
-    return 1;
-  }
+  var feeFor = B.feeFor;
   function value(r, m) {
     if (m === "fee1") return feeFor(r.vsizes, 1);
     if (m === "fee3") return feeFor(r.vsizes, 3);

@@ -362,7 +362,7 @@
     g.fillStyle = "#f7931a"; g.font = "700 38px system-ui, sans-serif"; g.fillText("₿  Bitline", 70, 100);
     g.fillStyle = "#8f98a8"; g.font = "400 26px system-ui, sans-serif"; g.fillText(new Date().toLocaleDateString([], { weekday: "long", month: "long", day: "numeric", year: "numeric" }), 70, 140);
     g.fillStyle = "#f1f3f6"; g.font = "700 120px ui-rounded, system-ui, sans-serif"; g.fillText(p ? F.usd0(p) : "—", 70, 300);
-    if (B.change != null) { g.fillStyle = B.change >= 0 ? "#30d158" : "#ff453a"; g.font = "600 40px system-ui, sans-serif"; g.fillText(F.pct(B.change, 2) + "  past 24 hours", 74, 360); }
+    if (B.change != null) { g.fillStyle = B.change >= 0 ? "#55b87b" : "#d9675f"; g.font = "600 40px system-ui, sans-serif"; g.fillText(F.pct(B.change, 2) + "  past 24 hours", 74, 360); }
     var items = [["Block", tip ? F.int(tip.height) : "—"], ["Fastest fee", f ? F.rate(f.fastestFee) + " sat/vB" : "—"], ["Hashrate", C.hr ? F.hash(C.hr.hashrate) : "—"], ["Sats per dollar", p ? F.int(1e8 / (p * B.cur.rate)) : "—"]];
     items.forEach(function (it, i) {
       var x = 70 + i * 285; g.fillStyle = "#8f98a8"; g.font = "400 24px system-ui, sans-serif"; g.fillText(it[0], x, 470);

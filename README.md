@@ -15,6 +15,21 @@
 
 ---
 
+## Screenshots
+
+<p align="center">
+  <img src="docs/screenshots/timechain.png" alt="Timechain: a clock dial with rings for supply, halving era and difficulty period" width="860">
+</p>
+<p align="center">
+  <img src="docs/screenshots/blocks.png" alt="Blocks: every block of the last 24 hours and a list of recent blocks" width="860">
+</p>
+<p align="center">
+  <img src="docs/screenshots/mempool.png" alt="Mempool: blocks waiting to be mined, fees and the difficulty adjustment" width="860">
+</p>
+<p align="center">
+  <img src="docs/screenshots/block-clock.png" alt="Block Clock: the latest block number in giant type" width="860">
+</p>
+
 ## Sections
 
 | Section | What you get |

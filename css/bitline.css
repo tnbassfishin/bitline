@@ -744,3 +744,18 @@ button.cube:hover, button.cube:hover { background: linear-gradient(to top, var(-
 .mn-bar u { display: block; height: 100%; width: 0; background: var(--accent); text-decoration: none; transition: width .8s cubic-bezier(.2, .8, .2, 1); }
 @media (max-width: 900px) { .mn-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 640px) { .mn-body { flex-direction: column; align-items: center; gap: 16px; } .mn-side { width: 100%; } .mining .card-head .muted { display: none; } }
+
+/* ── Charts view ───────────────────────────────────────────── */
+.chart-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
+.cc { overflow: hidden; }
+.cc-head { display: flex; justify-content: space-between; gap: 12px; padding: 14px 18px 4px; }
+.cc-head h3 { font: 600 13px var(--font); margin: 0; }
+.cc-sub { font-size: 11px; color: var(--label-3); }
+.cc-val { text-align: right; flex: none; font-variant-numeric: tabular-nums; }
+.cc-val b { display: block; font: 600 18px var(--rounded); }
+.cc-val span { font-size: 12px; color: var(--label-2); } .cc-val .pos { color: var(--up); } .cc-val .neg { color: var(--down); }
+.cc-plot { height: 210px; margin: 6px 6px 8px; }
+.cc-msg { display: flex; align-items: center; justify-content: center; gap: 8px; height: 210px; margin-top: -218px; position: relative; color: var(--label-2); font-size: 12px; pointer-events: none; }
+#chStamp { font-size: 12px; margin-right: 6px; }
+@media (max-width: 900px) { .chart-grid { grid-template-columns: 1fr; } #chStamp { display: none; } }
+@media (max-width: 640px) { #ovRange, #chRange { overflow-x: auto; max-width: 100%; } }

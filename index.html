@@ -22,12 +22,13 @@
 <title>Bitline – Bitcoin live</title>
 <link rel="icon" href="logo.svg?v=2" type="image/svg+xml">
 <link rel="icon" href="apple-touch-icon.png?v=2" type="image/png" sizes="180x180">
-<link rel="stylesheet" href="css/bitline.css?v=mine1">
-<script src="js/core.js?v=mine1"></script>
+<link rel="stylesheet" href="css/bitline.css?v=charts1">
+<script src="js/core.js?v=charts1"></script>
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
   <symbol id="i-market" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3v14M10 2v13M15 5v12"/><rect x="3.5" y="6" width="3" height="6" rx="1" fill="currentColor"/><rect x="8.5" y="4.5" width="3" height="7" rx="1" fill="currentColor"/><rect x="13.5" y="8" width="3" height="5" rx="1" fill="currentColor"/></symbol>
+  <symbol id="i-chart" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v14h14"/><path d="m6 12 3-3.5 3 2L16.5 5.5"/></symbol>
   <symbol id="i-blocks" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M10 2.2 16.8 6v8L10 17.8 3.2 14V6z"/><path d="M3.4 6.1 10 9.8l6.6-3.7M10 9.8v7.8"/></symbol>
   <symbol id="i-mempool" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M10 2.5 17.5 6 10 9.5 2.5 6z"/><path d="M2.5 10 10 13.5 17.5 10"/><path d="M2.5 14 10 17.5 17.5 14"/></symbol>
   <symbol id="i-clock" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="10" cy="10" r="7.5"/><path d="M10 5.5V10l3 2"/></symbol>
@@ -62,6 +63,7 @@
       <button class="sb-item" data-view="market" type="button"><svg><use href="#i-market"/></svg>Market<kbd>⌘3</kbd></button>
       <button class="sb-item" data-view="blocks" type="button"><svg><use href="#i-blocks"/></svg>Blocks<kbd>⌘4</kbd></button>
       <button class="sb-item" data-view="mempool" type="button"><svg><use href="#i-mempool"/></svg>Mempool<kbd>⌘5</kbd></button>
+      <button class="sb-item" data-view="charts" type="button"><svg><use href="#i-chart"/></svg>Charts<kbd>⌘7</kbd></button>
       <div class="sb-head">Tools</div>
       <button class="sb-item" id="clockBtn" type="button"><svg><use href="#i-clock"/></svg>Block Clock<kbd>⌘6</kbd></button>
       <button class="sb-item" id="alertBtn" type="button"><svg><use href="#i-bell"/></svg>Price Alerts<kbd id="alertCount"></kbd></button>
@@ -81,14 +83,18 @@
       <div class="tb-tools" data-for="blocks">
         <label class="search"><svg><use href="#i-search"/></svg><input id="search" type="search" placeholder="Block height, block hash or transaction" aria-label="Search blocks and transactions" spellcheck="false" autocomplete="off"></label>
       </div>
+      <div class="tb-tools" data-for="charts"><span class="muted" id="chStamp"></span><div class="seg" id="chRange" role="group" aria-label="Time range"></div></div>
       <div class="tb-tools" data-for="market">
         <div class="seg" id="tf" role="group" aria-label="Timeframe">
           <button data-i="1" type="button">1m</button>
           <button data-i="5" type="button">5m</button>
           <button data-i="15" type="button">15m</button>
+          <button data-i="30" type="button">30m</button>
           <button data-i="60" type="button" aria-pressed="true">1h</button>
           <button data-i="240" type="button">4h</button>
           <button data-i="1440" type="button">1d</button>
+          <button data-i="10080" type="button">1w</button>
+          <button data-i="21600" type="button">15d</button>
         </div>
       </div>
     </header>
@@ -181,6 +187,9 @@
       </section>
 
       <!-- Mempool -->
+      <!-- Charts (filled by js/charts.js) -->
+      <section class="view" id="v-charts" aria-label="Charts" hidden><div class="chart-grid" id="chartGrid"></div></section>
+
       <section class="view" id="v-mempool" aria-label="Mempool" hidden>
         <div class="stack">
           <section class="card mining" id="mining" aria-label="Block being mined">
@@ -297,6 +306,7 @@
   <button data-view="market" type="button"><svg><use href="#i-market"/></svg>Market</button>
   <button data-view="blocks" type="button"><svg><use href="#i-blocks"/></svg>Blocks</button>
   <button data-view="mempool" type="button"><svg><use href="#i-mempool"/></svg>Mempool</button>
+  <button data-view="charts" type="button"><svg><use href="#i-chart"/></svg>Charts</button>
 </nav>
 
 <!-- Block and transaction details -->
@@ -348,13 +358,14 @@
 </div>
 
 <script src="js/vendor/lightweight-charts.standalone.production.js"></script>
-<script src="js/market.js?v=mine1"></script>
-<script src="js/chain.js?v=mine1"></script>
-<script src="js/blocks.js?v=mine1"></script>
-<script src="js/mempool.js?v=mine1"></script>
-<script src="js/stats.js?v=mine1"></script>
-<script src="js/overview.js?v=mine1"></script>
-<script src="js/timechain.js?v=mine1"></script>
-<script src="js/app.js?v=mine1"></script>
+<script src="js/market.js?v=charts1"></script>
+<script src="js/chain.js?v=charts1"></script>
+<script src="js/blocks.js?v=charts1"></script>
+<script src="js/mempool.js?v=charts1"></script>
+<script src="js/stats.js?v=charts1"></script>
+<script src="js/charts.js?v=charts1"></script>
+<script src="js/overview.js?v=charts1"></script>
+<script src="js/timechain.js?v=charts1"></script>
+<script src="js/app.js?v=charts1"></script>
 </body>
 </html>

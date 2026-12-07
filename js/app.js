@@ -335,3 +335,23 @@
   setInterval(paint, 30000);
   B.paintOffline = paint;
 })();
+
+// Live summary in the toolbar on wide screens: price, 24-hour change, next-block fee and mempool
+(function () {
+  var B = window.Bitline, C = B.chain, F = B.fmt, el = document.getElementById("tbTicker"), t = 0;
+  if (!el) return;
+  function paint() {
+    t = 0;
+    if (!B.price) return;
+    var ch = B.change, f = C.fees, m = C.mempool, h = [];
+    h.push('<span class="tk-p">' + F.usd0(B.price) + '</span>');
+    if (ch != null) h.push('<span class="tk-c ' + (ch >= 0 ? "pos" : "neg") + '">' + F.pct(ch) + '</span>');
+    if (f && f.fastestFee != null) h.push('<span class="tk-i"><i>Fee</i>' + F.rate(f.fastestFee) + ' sat/vB</span>');
+    if (m && m.count != null) h.push('<span class="tk-i"><i>Mempool</i>' + F.int(m.count) + ' tx</span>');
+    el.innerHTML = h.join("");
+    el.hidden = false;
+  }
+  function queue() { if (!t) t = setTimeout(paint, 400); }
+  B.on("price", queue); B.on("ticker", queue); B.on("chain", queue); B.on("currency", queue);
+  queue(); setInterval(paint, 5000); // covers values that arrived before this ran
+})();

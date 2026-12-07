@@ -94,6 +94,9 @@ const { mocks, now } = require("./mocks");
   await page.keyboard.press("Control+6"); await page.waitForTimeout(600);
   checks.push(["block clock counts down to the last block", /^\d+y \d+d \d\d:\d\d:\d\d$/.test((await page.textContent("#kLast")).trim())]);
   await page.keyboard.press("Escape");
+  await page.goto(`http://localhost:${port}/index.html#/mempool`); await page.waitForTimeout(1200);
+  const dists = await page.evaluate(() => [0, 120, 250].map(a => { document.getElementById("mnDot").setAttribute("transform", "rotate(" + a + " 60 60)"); const r = document.querySelector("#mnDot .dot").getBoundingClientRect(), g = document.querySelector(".mn-ring svg").getBoundingClientRect(); return Math.hypot(r.x + r.width / 2 - g.x - g.width / 2, r.y + r.height / 2 - g.y - g.height / 2); }));
+  checks.push(["mining dot stays on its ring", Math.max(...dists) - Math.min(...dists) < 2]);
   // with blockchain.info down, the charts that have a mempool.space fallback still load
   const down = await browser.newPage({ viewport: { width: 1400, height: 1000 } });
   await down.addInitScript(() => { window.WebSocket = function () { this.close = () => {}; this.send = () => {}; }; });

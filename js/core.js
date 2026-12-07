@@ -114,6 +114,12 @@
     while (i < FEE_LEVELS.length - 1 && r >= FEE_LEVELS[i + 1]) i++;
     return "#" + FEE_COLORS[i];
   };
+  // Colors across a block's fee range, lowest fee first, as a comma list for a CSS gradient
+  B.feeStops = function (range, fallback) {
+    var cols = (range && range.length ? range : [fallback]).map(B.feeColor);
+    if (cols.length === 1) cols.push(cols[0]);
+    return cols.join(", ");
+  };
   // Left-to-right gradient across a block's fee range, like the blocks on mempool.space
   B.feeGradient = function (range, fallback) {
     var cols = (range && range.length ? range : [fallback]).map(B.feeColor);

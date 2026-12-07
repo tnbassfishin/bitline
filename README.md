@@ -108,7 +108,7 @@ Bitline has no accounts, no tracking and no server of its own. Your settings, pr
 
 ## Inspired by
 
-[Bitbo](https://bitbo.io), [Timechain Stats](https://timechainstats.com) and [Timechain Calendar](https://timechaincalendar.com). Bitline isn't affiliated with any of them.
+[mempool.space](https://mempool.space) (the block strip and fee colors), [Bitbo](https://bitbo.io), [Timechain Stats](https://timechainstats.com) and [Timechain Calendar](https://timechaincalendar.com). Bitline isn't affiliated with any of them.
 
 ## Security
 

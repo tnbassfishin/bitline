@@ -56,14 +56,14 @@
           '<text x="200" y="236" class="dial-d" id="dialD">—</text>' +
           '<text x="200" y="258" class="dial-e" id="dialE"></text>' +
         '</svg>' +
-        '<div class="legend"><span><i style="background:#f7931a"></i>Supply issued <b id="lgSup">—</b></span><span><i style="background:#af52de"></i>Halving era <b id="lgEra">—</b></span><span><i style="background:#0a84ff"></i>Difficulty period <b id="lgDif">—</b></span><span id="lgDayWrap"><i style="background:var(--label-3)"></i>Blocks today, on a 24-hour clock</span></div></div>' +
+        '<div class="legend"><span><i data-s="background:#f7931a"></i>Supply issued <b id="lgSup">—</b></span><span><i data-s="background:#af52de"></i>Halving era <b id="lgEra">—</b></span><span><i data-s="background:#0a84ff"></i>Difficulty period <b id="lgDif">—</b></span><span id="lgDayWrap"><i data-s="background:var(--label-3)"></i>Blocks today, on a 24-hour clock</span></div></div>' +
         '<div class="scrub">' +
           '<div class="scrub-row"><button class="btn icon" id="tcPrev" type="button" aria-label="One block back"><svg><use href="#i-left"/></svg></button>' +
           '<input type="range" id="tcSlider" min="0" max="1" value="1" step="1" aria-label="Rewind through blocks">' +
           '<button class="btn icon" id="tcNext" type="button" aria-label="One block forward"><svg><use href="#i-right"/></svg></button></div>' +
           '<div class="marks" id="tcMarks"></div>' +
-          '<div class="chips jumps" id="tcJumps">' + JUMPS.map(function (j) { return '<button class="chip" type="button" style="--c:var(--accent)" data-h="' + j[1] + '">' + esc(j[0]) + '</button>'; }).join("") +
-            '<button class="chip" type="button" style="--c:var(--up)" data-h="now">Now</button></div>' +
+          '<div class="chips jumps" id="tcJumps">' + JUMPS.map(function (j) { return '<button class="chip" type="button" data-s="--c:var(--accent)" data-h="' + j[1] + '">' + esc(j[0]) + '</button>'; }).join("") +
+            '<button class="chip" type="button" data-s="--c:var(--up)" data-h="now">Now</button></div>' +
         '</div>' +
       '</section>' +
       '<div class="tc-side">' +
@@ -232,7 +232,7 @@
     var tip = tipH();
     if (!tip) return;
     $("tcMarks").innerHTML = EVENTS.filter(function (e) { return e.h != null; }).map(function (e) {
-      return '<button type="button" class="mark" data-h="' + e.h + '" style="left:' + (e.h / tip * 100).toFixed(2) + '%" title="' + esc(e.t + " · block " + F.int(e.h)) + '"></button>';
+      return '<button type="button" class="mark" data-h="' + e.h + '" data-s="left:' + (e.h / tip * 100).toFixed(2) + '%" title="' + esc(e.t + " · block " + F.int(e.h)) + '"></button>';
     }).join("");
   }
 

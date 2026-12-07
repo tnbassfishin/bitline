@@ -386,7 +386,7 @@
     if (!c) c = data[data.length - 1];
     if (!c) { leg.textContent = ""; return; }
     var ch = (c.close - c.open) / c.open * 100, col = c.close >= c.open ? UP : DOWN;
-    leg.innerHTML = "O <b>" + fmt2.format(c.open) + "</b> H <b>" + fmt2.format(c.high) + "</b> L <b>" + fmt2.format(c.low) + "</b> C <b style=\"color:" + col + "\">" + fmt2.format(c.close) + "</b> <span style=\"color:" + col + "\">" + (ch >= 0 ? "+" : "") + ch.toFixed(2) + "%</span>";
+    leg.innerHTML = "O <b>" + fmt2.format(c.open) + "</b> H <b>" + fmt2.format(c.high) + "</b> L <b>" + fmt2.format(c.low) + "</b> C <b data-s=\"color:" + col + "\">" + fmt2.format(c.close) + "</b> <span data-s=\"color:" + col + "\">" + (ch >= 0 ? "+" : "") + ch.toFixed(2) + "%</span>";
   });
 
   var tool = null, anchor = null, drawn = [], draws = (B.load().drawings || []);
@@ -641,7 +641,7 @@
   function bookRow(r, cls, max) {
     var w = Math.min(100, r[2] / max * 100).toFixed(1);
     var base = cls === "up" ? UPA : DOWNA;
-    return '<div class="row" style="background:linear-gradient(to left,' + base + '.13) ' + w + '%,transparent ' + w + '%)">' +
+    return '<div class="row" data-s="background:linear-gradient(to left,' + base + '.13) ' + w + '%,transparent ' + w + '%)">' +
       '<span class="' + cls + '">' + fmt2.format(r[0]) + '</span>' +
       '<span class="r">' + fmt4.format(r[1]) + '</span>' +
       '<span class="r">' + fmt4.format(r[2]) + '</span></div>';

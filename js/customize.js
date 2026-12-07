@@ -18,7 +18,7 @@
     });
   }
   function build() {
-    $("czSw").innerHTML = COLORS.map(function (c) { return '<button type="button" style="background:' + c[1] + '" aria-label="' + c[0] + '" title="' + c[0] + '" aria-pressed="' + (c[0] === accent) + '" data-c="' + c[0] + '"></button>'; }).join("");
+    $("czSw").innerHTML = COLORS.map(function (c) { return '<button type="button" data-s="background:' + c[1] + '" aria-label="' + c[0] + '" title="' + c[0] + '" aria-pressed="' + (c[0] === accent) + '" data-c="' + c[0] + '"></button>'; }).join("");
     var h = "";
     [].forEach.call(document.querySelectorAll("#v-overview .sec"), function (sec) {
       var t = sec.querySelector(".section-title").textContent;

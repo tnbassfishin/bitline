@@ -3,7 +3,7 @@
   "use strict";
   var B = window.Bitline, $ = B.$, F = B.fmt, esc = B.esc;
   var root = $("chartGrid");
-  if (!root || !window.LightweightCharts) { if (root) root.innerHTML = '<div class="loading" style="padding:20px">The charts couldn\'t load. Reload to try again.</div>'; return; }
+  if (!root || !window.LightweightCharts) { if (root) root.innerHTML = '<div class="loading" data-s="padding:20px">The charts couldn\'t load. Reload to try again.</div>'; return; }
 
   var RANGES = [["7days", "1W", "1w"], ["30days", "1M", "1m"], ["90days", "3M", "3m"], ["180days", "6M", "6m"], ["1year", "1Y", "1y"], ["2years", "2Y", "2y"], ["5years", "5Y", "3y"], ["10years", "10Y", "3y"], ["all", "All", "3y"]];
   var range = B.load().chRange || "1year";
@@ -272,7 +272,7 @@
   }
   function legend() {
     var a = cards[bigId].c, c = cmpId && CHARTS.filter(function (x) { return x.id === cmpId; })[0];
-    $("cbLegend").innerHTML = '<span><i style="background:var(--up)"></i>' + esc(a.t) + ' (right axis)</span>' + (c ? '<span><i style="background:#f7931a"></i>' + esc(c.t) + ' (left axis)</span>' : "");
+    $("cbLegend").innerHTML = '<span><i data-s="background:var(--up)"></i>' + esc(a.t) + ' (right axis)</span>' + (c ? '<span><i data-s="background:#f7931a"></i>' + esc(c.t) + ' (left axis)</span>' : "");
   }
   function showCmp() {
     var b = ensureBig();

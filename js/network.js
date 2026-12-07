@@ -9,7 +9,7 @@
   function card(id, title, sub) {
     var el = document.createElement("section");
     el.className = "card cc net"; el.id = id;
-    el.innerHTML = '<div class="cc-head"><div><h3>' + esc(title) + '</h3><span class="cc-sub">' + esc(sub) + '</span></div><span class="cc-val"><span class="cc-note"></span></span></div><div class="net-body"><div class="loading" style="padding:20px"><span class="spinner"></span>Loading</div></div>';
+    el.innerHTML = '<div class="cc-head"><div><h3>' + esc(title) + '</h3><span class="cc-sub">' + esc(sub) + '</span></div><span class="cc-val"><span class="cc-note"></span></span></div><div class="net-body"><div class="loading" data-s="padding:20px"><span class="spinner"></span>Loading</div></div>';
     root.appendChild(el);
     return { body: el.querySelector(".net-body"), note: el.querySelector(".cc-note") };
   }
@@ -18,7 +18,7 @@
   var fee = card("netFee", "Mempool by fee rate", "Transaction weight waiting at each fee level");
   var nodes = card("netNodes", "Top Lightning nodes", "By number of channels");
 
-  function failed(c) { if (!c.has) c.body.innerHTML = '<div class="loading" style="padding:20px">Couldn\'t load this right now. It will retry.</div>'; }
+  function failed(c) { if (!c.has) c.body.innerHTML = '<div class="loading" data-s="padding:20px">Couldn\'t load this right now. It will retry.</div>'; }
 
   function loadPools() {
     B.getJSON(API + "/v1/mining/pools/1w").then(function (j) {
@@ -27,7 +27,7 @@
       var max = top[0].blockCount / total;
       pools.body.innerHTML = '<div class="bars">' + top.map(function (p) {
         var sh = p.blockCount / total;
-        return '<div class="bar-row"><span class="bn">' + esc(p.name) + '</span><i class="bt"><u style="width:' + (sh / max * 100).toFixed(1) + '%"></u></i><b>' + (sh * 100).toFixed(1) + '%</b><span class="bc">' + F.int(p.blockCount) + ' blocks</span></div>';
+        return '<div class="bar-row"><span class="bn">' + esc(p.name) + '</span><i class="bt"><u data-s="width:' + (sh / max * 100).toFixed(1) + '%"></u></i><b>' + (sh * 100).toFixed(1) + '%</b><span class="bc">' + F.int(p.blockCount) + ' blocks</span></div>';
       }).join("") + '</div>';
       pools.has = true; pools.note.textContent = F.int(total) + " blocks";
     }).catch(function () { failed(pools); });
@@ -40,7 +40,7 @@
       var vals = rows.map(function (r) { return (r[3] - 1) * 100; }), m = Math.max.apply(null, vals.map(Math.abs)) || 1; // the API gives a ratio; convert to percent
       diff.body.innerHTML = '<div class="hist">' + rows.map(function (r) {
         var v = (r[3] - 1) * 100, h = Math.max(2, Math.abs(v) / m * 50);
-        return '<div class="hcol" title="' + esc(new Date(r[0] * 1000).toLocaleDateString([], { month: "short", day: "numeric", year: "numeric" }) + ": " + F.pct(v)) + '"><span class="hpos">' + (v >= 0 ? '<u class="pos" style="height:' + h + '%"></u>' : "") + '</span><span class="hneg">' + (v < 0 ? '<u class="neg" style="height:' + h + '%"></u>' : "") + '</span></div>';
+        return '<div class="hcol" title="' + esc(new Date(r[0] * 1000).toLocaleDateString([], { month: "short", day: "numeric", year: "numeric" }) + ": " + F.pct(v)) + '"><span class="hpos">' + (v >= 0 ? '<u class="pos" data-s="height:' + h + '%"></u>' : "") + '</span><span class="hneg">' + (v < 0 ? '<u class="neg" data-s="height:' + h + '%"></u>' : "") + '</span></div>';
       }).join("") + '</div><div class="hist-foot"><span>' + esc(new Date(rows[0][0] * 1000).toLocaleDateString([], { month: "short", year: "numeric" })) + '</span><span>Last: <b class="' + (vals[vals.length - 1] >= 0 ? "pos" : "neg") + '">' + F.pct(vals[vals.length - 1]) + '</b></span><span>' + esc(new Date(rows[rows.length - 1][0] * 1000).toLocaleDateString([], { month: "short", year: "numeric" })) + '</span></div>';
       diff.has = true;
     }).catch(function () { failed(diff); });
@@ -56,7 +56,7 @@
       var max = Math.max.apply(null, buckets.map(function (b) { return b.v; })) || 1;
       fee.body.innerHTML = '<div class="fbars">' + buckets.map(function (b) {
         var tip = (b.lo === 0 ? "under 1" : F.rate(b.lo) + (b.hi === Infinity ? "+" : "–" + F.rate(b.hi))) + " sat/vB: " + F.vb(b.v);
-        return '<div class="fb" title="' + esc(tip) + '"><u style="height:' + Math.max(1, b.v / max * 100).toFixed(1) + '%;background:' + B.feeColor(b.lo) + '"></u></div>';
+        return '<div class="fb" title="' + esc(tip) + '"><u data-s="height:' + Math.max(1, b.v / max * 100).toFixed(1) + '%;background:' + B.feeColor(b.lo) + '"></u></div>';
       }).join("") + '</div><div class="hist-foot"><span>under 1 sat/vB</span><span>fee rate →</span><span>1000+</span></div>';
       fee.has = true; fee.note.textContent = F.vb(j.vsize) + " · " + F.int(j.count) + " tx";
     }).catch(function () { failed(fee); });

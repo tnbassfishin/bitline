@@ -74,7 +74,7 @@
       return '<div class="hr">' + c.map(function (b) {
         var h = Math.max(2.5, (b.tx_count || 0) / maxHour * 100);
         var fee = b.extras && b.extras.medianFee;
-        return '<button class="day-bar" type="button" data-h="' + (+b.height) + '" aria-label="Block ' + (+b.height) + '" style="height:' + h.toFixed(1) + '%;--c:' + B.feeColor(fee == null ? 2 : fee) + '"></button>';
+        return '<button class="day-bar" type="button" data-h="' + (+b.height) + '" aria-label="Block ' + (+b.height) + '" data-s="height:' + h.toFixed(1) + '%;--c:' + B.feeColor(fee == null ? 2 : fee) + '"></button>';
       }).join("") + '</div>';
     }).join("");
     // hour labels every 3 hours
@@ -83,7 +83,7 @@
     while (d.getHours() % 3) d.setHours(d.getHours() + 1);
     for (; d.getTime() / 1000 < now - 1800; d.setHours(d.getHours() + 3)) {
       var x = (d.getTime() / 1000 - from) / DAY * 100;
-      axis += '<span style="left:' + x.toFixed(2) + '%">' + d.toLocaleTimeString([], { hour: "numeric" }) + '</span>';
+      axis += '<span data-s="left:' + x.toFixed(2) + '%">' + d.toLocaleTimeString([], { hour: "numeric" }) + '</span>';
     }
     $("dayAxis").innerHTML = axis;
     [].forEach.call($("day").querySelectorAll(".day-grid"), function (g) { g.remove(); });
@@ -112,7 +112,7 @@
         '<td class="hide-s">' + esc(x.pool && x.pool.name || "—") + '</td>' +
         '<td class="r">' + F.int(b.tx_count) + '</td>' +
         '<td class="r hide-s">' + F.bytes(b.size) + '</td>' +
-        '<td class="r">' + (fee != null ? '<span class="feepill" style="--c:' + B.feeColor(fee) + '"><i></i>' + F.rate(fee) + ' sat/vB</span>' : "—") + '</td>' +
+        '<td class="r">' + (fee != null ? '<span class="feepill" data-s="--c:' + B.feeColor(fee) + '"><i></i>' + F.rate(fee) + ' sat/vB</span>' : "—") + '</td>' +
         '<td class="r hide-s">' + (x.totalFees != null ? F.btc(x.totalFees, 3) : "—") + '</td></tr>';
     }).join("");
   }
@@ -172,7 +172,7 @@
 
   function showLoading(title) {
     $("detailTitle").textContent = title;
-    $("detailBody").innerHTML = '<div class="loading" style="padding:30px 0"><span class="spinner"></span>Loading</div>';
+    $("detailBody").innerHTML = '<div class="loading" data-s="padding:30px 0"><span class="spinner"></span>Loading</div>';
     B.openSheet("detail");
   }
 
@@ -212,7 +212,7 @@
     var out = (t.vout || []).reduce(function (s, o) { return s + (o.value || 0); }, 0);
     var st = t.status || {};
     var conf = st.confirmed && B.tip ? B.tip.height - st.block_height + 1 : 0;
-    var html = '<div class="big-h">' + F.btc(out, 8).replace(" BTC", "") + ' <span style="font-size:20px" class="muted">BTC</span></div>' +
+    var html = '<div class="big-h">' + F.btc(out, 8).replace(" BTC", "") + ' <span data-s="font-size:20px" class="muted">BTC</span></div>' +
       '<div class="muted">' + (st.confirmed ? "Confirmed " + esc(F.ago(st.block_time)) + " in block " + F.int(st.block_height) : "Waiting in the mempool to be mined") +
       (usdOf(out) ? " · about " + usdOf(out) + " today" : "") + '</div>' +
       '<div class="fields">' +
@@ -244,13 +244,13 @@
       var when = t.status && t.status.confirmed ? F.ago(t.status.block_time) : "unconfirmed";
       return '<button class="atx" type="button" data-tx="' + esc(t.txid) + '"><code>' + esc(t.txid.slice(0, 10)) + '…' + esc(t.txid.slice(-6)) + '</code><span class="muted">' + esc(when) + '</span><b class="' + (net >= 0 ? "pos" : "neg") + '">' + (net >= 0 ? "+" : "−") + F.btc(Math.abs(net), 6).replace(" BTC", "") + '</b></button>';
     }).join("");
-    $("detailBody").innerHTML = '<div class="big-h">' + F.btc(bal, 8).replace(" BTC", "") + ' <span style="font-size:20px" class="muted">BTC</span></div>' +
+    $("detailBody").innerHTML = '<div class="big-h">' + F.btc(bal, 8).replace(" BTC", "") + ' <span data-s="font-size:20px" class="muted">BTC</span></div>' +
       '<div class="muted">' + (usdOf(bal) ? "About " + usdOf(bal) + " today" : "Balance") + (pend ? " · " + (pend > 0 ? "+" : "−") + F.btc(Math.abs(pend), 6) + " unconfirmed" : "") + '</div>' +
       '<div class="fields">' +
       field("Total received", F.btc(c.funded_txo_sum, 4)) + field("Total sent", F.btc(c.spent_txo_sum, 4)) +
       field("Transactions", F.int(c.tx_count + m.tx_count)) + field("Unspent outputs", F.int(c.funded_txo_count - c.spent_txo_count)) + '</div>' +
       '<div class="hash"><code class="selectable">' + esc(a) + '</code><button class="btn icon" type="button" data-copy="' + esc(a) + '" aria-label="Copy address"><svg><use href="#i-copy"/></svg></button></div>' +
-      (rows ? '<div class="sec-head" style="margin-top:14px"><h2 class="section-title">Latest transactions</h2></div><div class="atxs">' + rows + '</div>' : "") +
+      (rows ? '<div class="sec-head" data-s="margin-top:14px"><h2 class="section-title">Latest transactions</h2></div><div class="atxs">' + rows + '</div>' : "") +
       '<div class="sheet-actions"><button class="btn" type="button" data-watch-addr="' + esc(a) + '">Notify on new activity</button><span class="tb-space"></span><a class="btn" href="https://mempool.space/address/' + esc(a) + '" target="_blank" rel="noopener">View on mempool.space<svg><use href="#i-out"/></svg></a></div>';
     B.openSheet("detail");
   }

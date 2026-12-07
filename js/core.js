@@ -9,6 +9,16 @@
   B.routes = {}; // link handlers, e.g. B.routes.block(height), registered by each module
   B.$ = function (id) { return document.getElementById(id); };
 
+  // Inline styles without 'unsafe-inline': markup carries data-s="..." and this applies it through the
+  // CSSOM, which the CSP allows. Runs as a microtask, before the next paint.
+  function applyS(el) { var v = el.getAttribute && el.getAttribute("data-s"); if (v != null) el.style.cssText = v; }
+  function applyTree(n) { if (n.nodeType !== 1) return; applyS(n); [].forEach.call(n.querySelectorAll("[data-s]"), applyS); }
+  B.applyStyles = function (root) { applyTree(root || document.documentElement); };
+  B.applyStyles(); document.addEventListener("DOMContentLoaded", function () { B.applyStyles(); });
+  new MutationObserver(function (list) {
+    list.forEach(function (m) { if (m.type === "attributes") applyS(m.target); else [].forEach.call(m.addedNodes, applyTree); });
+  }).observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ["data-s"] });
+
   // Tiny event bus
   var subs = {};
   B.on = function (name, fn) { (subs[name] = subs[name] || []).push(fn); };

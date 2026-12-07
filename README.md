@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="logo.svg" alt="Bitline" width="128" height="128">
+  <img src="logo.svg?v=2" alt="Bitline" width="128" height="128">
 </p>
 
 <h1 align="center">Bitline</h1>

@@ -443,7 +443,7 @@
     queue(); if (part === "history") { queueChart(); if (B.view === "overview") renderHeat(); } });
   B.on("view", function (v) {
     if (v !== "overview") return;
-    setTimeout(function () { B.thumb($("ovRange")); renderChart(); renderHeat(); render(); }, 20);
+    setTimeout(function () { B.thumb($("ovRange")); var on = $("ovRange").querySelector("[aria-pressed=true]"); if (on) $("ovRange").scrollLeft = Math.max(0, on.offsetLeft - 60); renderChart(); renderHeat(); render(); }, 20);
   });
   window.addEventListener("resize", function () { queueChart(); });
   setInterval(function () { if (B.view === "overview" && !document.hidden) { if (INTRA[range]) loadIntra(range); else queueChart(); } }, 60000);

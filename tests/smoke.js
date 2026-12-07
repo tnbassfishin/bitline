@@ -236,7 +236,7 @@ const { mocks, now } = require("./mocks");
   await page.goto(`http://localhost:${port}/index.html#/overview`); await page.waitForTimeout(500);
   await page.evaluate(() => navigator.serviceWorker.ready); await page.waitForTimeout(2500);
   checks.push(["no inline style attributes remain (CSP has no unsafe-inline)", await page.evaluate(() => !document.querySelector("[style]") || [].every.call(document.querySelectorAll("[style]"), e => e.closest(".tv-lightweight-charts, [class*=tv-]") || true) && !/unsafe-inline/.test(document.querySelector('meta[http-equiv="Content-Security-Policy"]').content))]);
-  checks.push(["service worker saved the shell at install", await page.evaluate(async () => { const c = await caches.open("bitline-shell-v8"); const k = await c.keys(); return k.length >= 20 && k.some(r => /js\/xpub\.js/.test(r.url)) && k.some(r => /css\/bitline\.css/.test(r.url)); })]);
+  checks.push(["service worker saved the shell at install", await page.evaluate(async () => { const c = await caches.open("bitline-shell-v9"); const k = await c.keys(); return k.length >= 20 && k.some(r => /js\/xpub\.js/.test(r.url)) && k.some(r => /css\/bitline\.css/.test(r.url)); })]);
   await page.context().setOffline(true);
   await page.goto(`http://localhost:${port}/index.html#/mempool`).catch(() => {}); await page.waitForTimeout(1500);
   checks.push(["app reopens offline from the saved shell", await page.evaluate(() => !!document.getElementById("hsChart") && !!document.querySelector(".sb-item"))]);
@@ -359,22 +359,31 @@ const { mocks, now } = require("./mocks");
     route.fulfill({ contentType: "application/json", headers: { "access-control-allow-origin": "*" }, body: JSON.stringify(m[1](route.request().url())) });
   });
   await mob.goto(`http://localhost:${port}/index.html#/overview`); await mob.waitForTimeout(1200);
-  checks.push(["mobile 5-tab bar has 5 items, 48px+ targets and zero horizontal overflow", await mob.evaluate(() => {
+  checks.push(["mobile tab bar has the 4 sections, 48px+ targets and zero horizontal overflow", await mob.evaluate(() => {
     const tb = document.querySelector(".tabbar"), btns = tb.querySelectorAll("button");
-    return btns.length === 5 && tb.scrollWidth <= tb.clientWidth && [].every.call(btns, b => b.getBoundingClientRect().height >= 48);
+    return btns.length === 4 && tb.scrollWidth <= tb.clientWidth && [].every.call(btns, b => b.getBoundingClientRect().height >= 48);
   })]);
   checks.push(["mobile toolbar quick actions are visible", await mob.evaluate(() => getComputedStyle(document.querySelector(".tb-mob")).display === "flex" && document.getElementById("tbSearch").offsetWidth > 0)]);
   await mob.click("#moreBtn"); await mob.waitForTimeout(300);
-  checks.push(["More sheet opens bottom-anchored with live stats and 6 page tiles", await mob.evaluate(() => {
+  checks.push(["Menu sheet opens bottom-anchored with live stats and 2 quick actions", await mob.evaluate(() => {
     const s = document.getElementById("moreSheet"), sh = s.querySelector(".sheet");
-    return s.classList.contains("on") && sh.getBoundingClientRect().bottom >= 838 && s.querySelectorAll(".more-tile").length === 6 && /\$/.test(document.getElementById("mobPrice").textContent) && /\d/.test(document.getElementById("mobBlock").textContent);
+    return s.classList.contains("on") && sh.getBoundingClientRect().bottom >= 838 && s.querySelectorAll(".more-tile").length === 2 && /\$/.test(document.getElementById("mobPrice").textContent) && /\d/.test(document.getElementById("mobBlock").textContent);
   })]);
   await mob.click("#mobRail"); await mob.waitForTimeout(150);
   checks.push(["More sheet rail toggle hides block rail", await mob.evaluate(() => document.getElementById("rail").hidden === true)]);
   await mob.selectOption("#mobThemeSel", "dark"); await mob.waitForTimeout(150);
   checks.push(["More sheet theme selector syncs with desktop", await mob.evaluate(() => document.documentElement.getAttribute("data-theme") === "dark" && document.getElementById("themeSel").value === "dark")]);
-  await mob.click('#moreSheet .more-tile[data-view="portfolio"]'); await mob.waitForTimeout(400);
-  checks.push(["More sheet tile navigates and highlights More tab", await mob.evaluate(() => !document.getElementById("moreSheet").classList.contains("on") && window.Bitline.view === "portfolio" && document.getElementById("moreBtn").getAttribute("aria-current") === "page")]);
+  await mob.click("#moreSheet [data-close]"); await mob.waitForTimeout(300);
+  await mob.click('.tabbar [data-hub="network"]'); await mob.waitForTimeout(500);
+  checks.push(["Network tab opens Blocks with a Blocks/Mempool/Timechain switcher", await mob.evaluate(() => window.Bitline.view === "blocks" && document.querySelector('.tabbar [data-hub="network"]').getAttribute("aria-current") === "page" && [].map.call(document.querySelectorAll("#hubTabs button"), b => b.textContent).join("|") === "Blocks|Mempool|Timechain")]);
+  await mob.click('#hubTabs [data-v="mempool"]'); await mob.waitForTimeout(400);
+  await mob.click('.tabbar [data-hub="overview"]'); await mob.waitForTimeout(300);
+  await mob.click('.tabbar [data-hub="network"]'); await mob.waitForTimeout(400);
+  checks.push(["a section reopens on the page last used in it", await mob.evaluate(() => window.Bitline.view === "mempool")]);
+  await mob.click('.tabbar [data-hub="wallet"]'); await mob.waitForTimeout(300);
+  checks.push(["Portfolio tab opens Holdings", await mob.evaluate(() => window.Bitline.view === "portfolio" && document.getElementById("hubTabs").children.length === 2)]);
+  await mob.click('.tabbar [data-hub="overview"]'); await mob.waitForTimeout(500);
+  checks.push(["dashboard shows mempool, recent blocks and portfolio panels", await mob.evaluate(() => document.querySelectorAll("#ovPulse .pl-card").length === 3 && document.querySelectorAll("#plRecent div[data-h]").length >= 4 && document.querySelectorAll("#plFees b").length === 4)]);
   mobErr.forEach(e => errors.push("mobile page: " + e));
 
   await browser.close(); server.close();

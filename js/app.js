@@ -13,23 +13,50 @@
     calc: { title: "Calculators", sub: "What-if, fees, mining profit and a share card" }
   };
 
-  var MORE_VIEWS = { timechain: 1, charts: 1, portfolio: 1, calc: 1 };
+  // Four destinations. Every page keeps its own route (#/blocks, #/charts…), so links, search and shortcuts still land where they did.
+  var HUBS = {
+    overview: { title: "Dashboard", views: ["overview"] },
+    markets: { title: "Markets", views: ["market", "charts"], labels: { market: "Market", charts: "Charts" } },
+    network: { title: "Network", views: ["blocks", "mempool", "timechain"], labels: { blocks: "Blocks", mempool: "Mempool", timechain: "Timechain" } },
+    wallet: { title: "Portfolio", views: ["portfolio", "calc"], labels: { portfolio: "Holdings", calc: "Calculators" } }
+  };
+  function hubOf(view) {
+    for (var h in HUBS) if (HUBS[h].views.indexOf(view) >= 0) return h;
+    return "overview";
+  }
+  var hubTabs = $("hubTabs"), tabsFor = "";
+  function paintHubTabs(hub, view) {
+    var H = HUBS[hub], multi = H.views.length > 1;
+    hubTabs.hidden = !multi;
+    if (!multi) { tabsFor = ""; return; }
+    if (tabsFor !== hub) {
+      tabsFor = hub;
+      hubTabs.innerHTML = H.views.map(function (v) { return '<button type="button" data-v="' + v + '">' + H.labels[v] + '</button>'; }).join("");
+    }
+    [].forEach.call(hubTabs.children, function (b) { b.setAttribute("aria-pressed", String(b.dataset.v === view)); });
+    B.thumb && B.thumb(hubTabs);
+  }
+  hubTabs.addEventListener("click", function (e) {
+    var b = e.target.closest("button[data-v]");
+    if (b) go(b.dataset.v);
+  });
 
   // ── Views ──
   function go(view, fromHash) {
     if (!VIEWS[view]) view = "overview";
-    B.view = view;
+    var hub = hubOf(view), memo = B.load().hubView || {};
+    memo[hub] = view;
+    B.view = view; B.hub = hub;
     if (!fromHash && location.hash !== "#/" + view) { try { history.pushState(null, "", "#/" + view); } catch (e) {} }
     Object.keys(VIEWS).forEach(function (v) { $("v-" + v).hidden = v !== view; });
-    [].forEach.call(document.querySelectorAll("[data-view]"), function (b) {
-      if (b.dataset.view === view) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current");
+    [].forEach.call(document.querySelectorAll("[data-hub]"), function (b) {
+      if (b.dataset.hub === hub) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current");
     });
-    var mb = $("moreBtn");
-    if (mb) { if (MORE_VIEWS[view]) mb.setAttribute("aria-current", "page"); else mb.removeAttribute("aria-current"); }
     [].forEach.call(document.querySelectorAll(".tb-tools"), function (t) { t.hidden = t.dataset.for !== view; });
-    $("viewTitle").textContent = VIEWS[view].title;
+    $("viewTitle").textContent = HUBS[hub].title;
     $("viewSub").textContent = VIEWS[view].sub;
-    B.save({ view: view });
+    paintHubTabs(hub, view);
+    B.save({ view: view, hubView: memo });
     B.emit("view", view);
   }
   B.go = go;
@@ -55,6 +82,16 @@
       go(b.dataset.view);
     });
   });
+  // Sidebar and tab bar open a section on the page last used in it
+  [].forEach.call(document.querySelectorAll("[data-hub]"), function (b) {
+    b.addEventListener("click", function () {
+      var hub = b.dataset.hub, memo = B.load().hubView || {}, v = memo[hub];
+      if (!v || HUBS[hub].views.indexOf(v) < 0) v = HUBS[hub].views[0];
+      if (B.hub === hub && HUBS[hub].views.length > 1) v = HUBS[hub].views[0]; // tapping the open section returns to its first page
+      go(v);
+    });
+  });
+  window.addEventListener("resize", function () { if (B.hub) { paintHubTabs(B.hub, B.view); } });
 
   // ── Sheets ──
   var lastFocus = null;

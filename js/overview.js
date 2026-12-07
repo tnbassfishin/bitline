@@ -84,6 +84,14 @@
         '<div class="t-sub ctr" id="ovHalvWhen">&nbsp;</div>' +
       '</section>' +
     '</div>' +
+    '<div class="pulse" id="ovPulse">' +
+      '<section class="card pl-card clickable" tabindex="0" role="button" data-link="view:mempool" aria-label="Open the mempool"><div class="pl-head"><h2 class="t-label"><svg><use href="#i-mempool"/></svg>Mempool</h2><span class="pl-go">Open</span></div>' +
+        '<div class="pl-fees" id="plFees"></div><div class="pl-blocks" id="plBlocks" aria-label="Next blocks to be mined"></div><div class="t-sub" id="plMemSub">&nbsp;</div></section>' +
+      '<section class="card pl-card" id="plRecentCard"><div class="pl-head"><h2 class="t-label"><svg><use href="#i-blocks"/></svg>Recent blocks</h2><button class="pl-go" type="button" data-link="view:blocks">All blocks</button></div>' +
+        '<div class="pl-list" id="plRecent"></div></section>' +
+      '<section class="card pl-card clickable" tabindex="0" role="button" data-link="view:portfolio" aria-label="Open your portfolio"><div class="pl-head"><h2 class="t-label"><svg><use href="#i-wallet"/></svg>Portfolio</h2><span class="pl-go">Open</span></div>' +
+        '<div id="plPort"></div></section>' +
+    '</div>' +
     '<nav class="ov-jumps" id="ovJumps" aria-label="Jump to section">' + JUMPS.map(function (j) { return '<button type="button" data-jump="' + esc(j[0]) + '">' + esc(j[1]) + '</button>'; }).join("") + '</nav>' +
     ORDER.map(function (t) { return SECTIONS.filter(function (s) { return s.title === t; })[0]; }).map(function (s) {
       var g = GROUP[s.title], head = g !== lastGroup ? '<h2 class="group-title">' + esc(g) + '</h2>' : "";
@@ -281,6 +289,43 @@
     if (p[0] === "chart" && B.routes.chart) B.routes.chart(p[1]);
     else if (p[0] === "view" && B.go) B.go(p[1]);
   }
+
+  // ── Live panels: mempool, recent blocks and portfolio, each one tap from its full page ──
+  var FEE_TIERS = [["fastestFee", "High"], ["halfHourFee", "Medium"], ["hourFee", "Low"], ["economyFee", "Economy"]];
+  function renderPulse() {
+    var f = C.fees, mb = (C.mblocks || []).slice(0, 4), m = C.mempool;
+    $("plFees").innerHTML = FEE_TIERS.map(function (t) {
+      return '<div><span>' + t[1] + '</span><b>' + (f && f[t[0]] != null ? F.rate(f[t[0]]) : "—") + '</b><em>sat/vB</em></div>';
+    }).join("");
+    $("plBlocks").innerHTML = mb.map(function (b, i) {
+      var fill = Math.max(6, Math.min(100, (b.blockVSize || 0) / 1e6 * 100)), col = B.feeColor ? B.feeColor(b.medianFee) : "currentColor";
+      return '<div title="' + (i === 0 ? "Next block" : "In about " + (i + 1) * 10 + " minutes") + '"><i><u data-s="height:' + fill.toFixed(0) + '%;background:' + col + '"></u></i><b>' + F.rate(b.medianFee) + '</b><span>' + (i === 0 ? "Next" : (i + 1) * 10 + "m") + '</span></div>';
+    }).join("");
+    $("plMemSub").textContent = m && m.count != null ? F.int(m.count) + " transactions waiting · " + (m.vsize / 1e6).toFixed(1) + " vMB" : "\u00a0";
+    $("plRecent").innerHTML = C.blocks.slice(0, 6).map(function (b) {
+      var x = b.extras || {};
+      return '<div data-h="' + (+b.height) + '" role="button" tabindex="0"><b>' + F.int(b.height) + '</b><span>' + esc(x.pool && x.pool.name || "—") + '</span><em>' + F.int(b.tx_count) + ' tx · ' + esc(F.agoShort(b.timestamp)) + '</em></div>';
+    }).join("");
+    var pf = Array.isArray(B.load().portfolio) ? B.load().portfolio : [], p = B.spot();
+    if (!pf.length) { $("plPort").innerHTML = '<div class="pl-empty">Track what you own and see its value and profit here.<span class="pl-go">Add a purchase</span></div>'; return; }
+    var btc = 0, net = 0; pf.forEach(function (e) { btc += e.btc; net += e.btc * e.price; });
+    var val = p ? btc * p : null, pl = val != null ? val - net : null;
+    $("plPort").innerHTML = '<div class="t-big">' + (val != null ? F.usd0(val) : "—") + '</div><div class="t-sub">' + +btc.toFixed(8) + ' BTC</div>' +
+      '<div class="t-rows"><div class="kv"><span>Net invested</span><b>' + F.usd0(net) + '</b></div><div class="kv"><span>Profit or loss</span><b class="' + (pl == null ? "" : pl >= 0 ? "pos" : "neg") + '">' + (pl == null ? "—" : (pl >= 0 ? "+" : "−") + F.usd0(Math.abs(pl)) + (net > 0 ? " · " + F.pct(pl / net * 100, 1) : "")) + '</b></div></div>';
+  }
+  $("ovPulse").addEventListener("click", function (e) {
+    var el = e.target.closest("#plRecent div[data-h]");
+    if (el) { openBlockEl(el); return; }
+    var lk = e.target.closest("[data-link]");
+    if (lk) followTile(lk);
+  });
+  $("ovPulse").addEventListener("keydown", function (e) {
+    if (e.key !== "Enter" && e.key !== " ") return;
+    var el = e.target.closest("#plRecent div[data-h]");
+    if (el) { e.preventDefault(); openBlockEl(el); return; }
+    var lk = e.target.closest(".pl-card.clickable[data-link]");
+    if (lk && e.target === lk) { e.preventDefault(); followTile(lk); }
+  });
   root.addEventListener("click", function (e) {
     var tl = e.target.closest(".tile.clickable[data-link]");
     if (tl) followTile(tl);
@@ -406,6 +451,8 @@
       $("ovRingN").textContent = F.int(left);
       $("ovHalvWhen").textContent = "Around " + new Date(Date.now() + left * avg * 1000).toLocaleDateString([], { month: "long", day: "numeric", year: "numeric" });
     }
+
+    renderPulse();
 
     // Market
     var supply = h ? B.supply(h) / 1e8 : (g && g.circulating_supply);

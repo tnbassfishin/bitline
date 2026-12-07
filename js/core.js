@@ -263,6 +263,12 @@
     drawings: function (x) { return Array.isArray(x) ? x.filter(drawing).slice(0, 500).map(cleanDraw) : undefined; },
     layouts: chartLayouts,
     mode: chartMode,
+    hubView: function (x) {
+      if (!isObj(x)) return undefined;
+      var ok = { overview: 1, market: 1, charts: 1, blocks: 1, mempool: 1, timechain: 1, portfolio: 1, calc: 1 }, out = {};
+      ["overview", "markets", "network", "wallet"].forEach(function (h) { if (typeof x[h] === "string" && ok[x[h]] === 1) out[h] = x[h]; });
+      return out;
+    },
     push: function (x) { return x === null || (isObj(x) && /^[0-9a-f]{32}$/.test(x.id)) ? x : undefined; }
   };
   B.sanitize = function (o) {

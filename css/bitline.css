@@ -8,25 +8,25 @@
   --up: #28a745; --down: #e5372c; --blue: #007aff; --purple: #af52de; --teal: #30b0c7;
   --up-rgb: 40, 167, 69; --down-rgb: 229, 55, 44;
 
-  --window: #ececee;
-  --sidebar: rgba(232, 232, 236, .82);
-  --bg: #f5f5f7;
+  --window: #e9ebef;
+  --sidebar: rgba(236, 238, 242, .9);
+  --bg: #f3f4f7;
   --card: #ffffff;
-  --card-2: #f5f5f7;
+  --card-2: #f6f7f9;
   --label: rgba(0, 0, 0, .87);
   --label-2: rgba(60, 60, 67, .64);
   --label-3: rgba(60, 60, 67, .34);
-  --sep: rgba(0, 0, 0, .08);
+  --sep: rgba(16, 24, 40, .1);
   --fill: rgba(118, 118, 128, .12);
   --fill-2: rgba(118, 118, 128, .2);
   --sel: rgba(0, 0, 0, .07);
   --seg-on: #ffffff;
   --seg-shadow: 0 1px 2px rgba(0, 0, 0, .14), 0 0 0 .5px rgba(0, 0, 0, .05);
-  --shadow: 0 0 0 .5px rgba(0, 0, 0, .05), 0 1px 2px rgba(0, 0, 0, .04), 0 6px 20px -6px rgba(0, 0, 0, .08);
+  --shadow: 0 0 0 1px rgba(16, 24, 40, .08), 0 1px 2px rgba(16, 24, 40, .04);
   --sheet-shadow: 0 0 0 .5px rgba(0, 0, 0, .12), 0 24px 70px rgba(0, 0, 0, .28);
   --grid: rgba(0, 0, 0, .05);
   --toolbar: rgba(245, 245, 247, .78);
-  --radius: 14px;
+  --radius: 10px;
 
   --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
   --rounded: ui-rounded, "SF Pro Rounded", -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
@@ -37,24 +37,24 @@
   :root {
     --up: #30d158; --down: #ff453a; --blue: #0a84ff; --purple: #bf5af2; --teal: #40c8e0;
     --up-rgb: 48, 209, 88; --down-rgb: 255, 69, 58;
-    --window: #1e1e1f;
-    --sidebar: rgba(38, 38, 41, .86);
-    --bg: #1c1c1e;
-    --card: #2a2a2c;
-    --card-2: #232325;
+    --window: #14171c;
+    --sidebar: rgba(24, 28, 34, .92);
+    --bg: #171a20;
+    --card: #1e232b;
+    --card-2: #1a1e25;
     --label: rgba(255, 255, 255, .92);
-    --label-2: rgba(235, 235, 245, .6);
-    --label-3: rgba(235, 235, 245, .3);
-    --sep: rgba(255, 255, 255, .08);
+    --label-2: rgba(200, 210, 225, .64);
+    --label-3: rgba(200, 210, 225, .36);
+    --sep: rgba(160, 180, 210, .14);
     --fill: rgba(118, 118, 128, .24);
     --fill-2: rgba(118, 118, 128, .34);
     --sel: rgba(255, 255, 255, .09);
     --seg-on: #636366;
     --seg-shadow: 0 1px 2px rgba(0, 0, 0, .3), inset 0 .5px 0 rgba(255, 255, 255, .12);
-    --shadow: 0 0 0 .5px rgba(255, 255, 255, .06);
+    --shadow: 0 0 0 1px rgba(160, 180, 210, .12);
     --sheet-shadow: 0 0 0 .5px rgba(255, 255, 255, .12), 0 30px 80px rgba(0, 0, 0, .6);
     --grid: rgba(255, 255, 255, .05);
-    --toolbar: rgba(28, 28, 30, .8);
+    --toolbar: rgba(23, 26, 32, .88);
   }
 }
 
@@ -560,3 +560,59 @@ button.cube:hover { transform: translateY(-3px); }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+
+/* ── Instrument look: flat panels, hairlines, monospaced data ─ */
+.card { border-radius: var(--radius); }
+.card-head { padding: 14px 18px 12px; border-bottom: 1px solid var(--sep); align-items: center; }
+.card-head h2 { font-size: 13px; font-weight: 600; letter-spacing: 0; }
+.t-label, .fee .f-name, .day-stats span, .kv span { letter-spacing: 0; }
+.t-big, .fee .f-rate, .day-stats b, .mini b, .hb-h, .pc-changes b, .cube b, .cube .c-fee, .table td.h, .cube-wrap .c-top { font-family: var(--mono); letter-spacing: -0.02em; font-feature-settings: "zero" 1; }
+.t-big { font-weight: 600; }
+.sb-item { border-radius: 6px; position: relative; }
+.sb-item[aria-current="page"] { background: var(--sel); }
+.sb-item[aria-current="page"]::before { content: ""; position: absolute; left: -10px; top: 7px; bottom: 7px; width: 3px; border-radius: 0 3px 3px 0; background: var(--accent); }
+.btn, .seg, .seg button { border-radius: 6px; }
+.meter, .rangebar { height: 4px; border-radius: 2px; }
+.meter i { border-radius: 2px; }
+
+/* Block tiles: flat card, fee-colored edge, fullness meter */
+.strip { padding: 30px 20px 20px; }
+.strip-side { gap: 12px; }
+.cube-wrap { width: 136px; }
+.cube-wrap .c-top { font-size: 12px; font-weight: 600; color: var(--label); text-align: left; padding: 0 2px; height: 18px; }
+.cube-wrap.pend .c-top { color: var(--label-2); font-family: var(--font); font-weight: 500; }
+.cube {
+  width: 136px; height: 136px; border-radius: 8px; padding: 14px 12px 12px; color: var(--label); text-shadow: none;
+  align-items: flex-start; justify-content: flex-start; text-align: left; gap: 3px;
+  background: var(--card-2); border: 1px solid var(--sep); border-top: 3px solid var(--c, var(--accent)); box-shadow: none;
+}
+.cube::after { display: none; }
+.cube .fill-lvl { left: 0; right: 0; bottom: 0; height: 3px !important; background: var(--fill); }
+.cube .fill-lvl::before { content: ""; position: absolute; inset: 0 auto 0 0; width: var(--fl, 0%); background: var(--c, var(--accent)); }
+.cube .c-fee { font-size: 17px; font-weight: 700; color: var(--c, var(--accent)); }
+.cube small { font-size: 11px; opacity: 1; color: var(--label-2); }
+.cube small:first-of-type { font-family: var(--mono); }
+.cube .c-time { margin-top: auto; background: var(--fill); color: var(--label-2); border-radius: 4px; padding: 1px 7px; font-weight: 500; }
+button.cube { transition: border-color .15s ease, background .15s ease; }
+button.cube:hover { transform: none; background: var(--card); border-color: var(--c, var(--accent)); }
+.cube-wrap .c-pool { text-align: left; padding: 0 2px; }
+.strip-now { background: repeating-linear-gradient(to bottom, var(--accent) 0 4px, transparent 4px 9px); width: 1.5px; opacity: .8; }
+.strip-now span { color: var(--accent); letter-spacing: .06em; }
+
+/* Fees, timeline, table */
+.fees { gap: 0; background: none; }
+.fee { border-top: 1px solid var(--sep); position: relative; }
+.fee + .fee { border-left: 1px solid var(--sep); }
+.fee::before { content: ""; position: absolute; left: 0; right: 0; top: -1px; height: 2px; background: var(--c); }
+.fee .f-rate { font-size: 24px; }
+.day-bar { width: 4px; margin-left: -2px; border-radius: 1px; opacity: .95; }
+.day-bar:hover, .day-bar.hl { transform: scaleX(2); }
+.day-stats b { font-size: 17px; }
+.table { font-size: 12.5px; }
+.table th { font-size: 11px; font-weight: 600; padding: 9px 12px; border-bottom: 1px solid var(--sep); background: var(--card-2); color: var(--label-2); }
+.table td { padding: 9px 12px; border-bottom: 1px solid var(--sep); font-family: var(--mono); font-size: 12px; }
+.table td:nth-child(2), .table td:nth-child(3) { font-family: var(--font); font-size: 12.5px; }
+.table tbody tr:nth-child(even) td { background: none; }
+.table tbody tr:hover td { background: var(--sel); }
+.table tbody tr:hover td:first-child { box-shadow: inset 3px 0 0 var(--accent); }
+.feepill i { width: 7px; height: 7px; border-radius: 50%; }

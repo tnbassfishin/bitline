@@ -1,5 +1,7 @@
 // Bitline background alerts: a Cloudflare Worker that checks your alert rules every minute and sends a web push.
 // The push carries no text (so no encryption is needed); the service worker then asks /pending what to show.
+// Storage: "sub:<id>" holds a device's push address and rules. Each message waiting to be shown is its own
+// "pend:<id>:<time>-<random>" key, so reading messages never rewrites the rules the cron is updating.
 import { evaluate, neededState, cleanRules, cheapness, pushEndpointOk } from "./rules.mjs";
 import { importPrivate, vapidHeader } from "./vapid.mjs";
 
@@ -11,6 +13,26 @@ const subId = async (endpoint, env) => {
   return hex(await crypto.subtle.sign("HMAC", k, new TextEncoder().encode(endpoint))).slice(0, 32);
 };
 const extraHosts = (env) => String(env.PUSH_HOSTS || "").split(",").map(x => x.trim().toLowerCase()).filter(Boolean);
+
+// KV list() returns at most 1000 keys per call, and asking for more is an error.
+const KV_LIST_MAX = 1000;
+const PEND_TTL = 86400; // a message nobody fetched within a day is stale
+const SUB_TTL = 60 * 86400;
+
+// Sends one empty, VAPID-signed push. Returns the push service's HTTP status, or 0 when it could not be reached.
+async function sendPush(endpoint, env, key) {
+  const res = await fetch(endpoint, { method: "POST", headers: { TTL: "3600", Urgency: "high", Authorization: await vapidHeader(endpoint, env.VAPID_SUBJECT || "mailto:admin@example.com", key, env.VAPID_PUBLIC_KEY) } }).catch(() => null);
+  return res ? res.status : 0;
+}
+async function addPending(env, id, items) {
+  for (const it of items) await env.SUBS.put("pend:" + id + ":" + Date.now().toString(36) + "-" + crypto.getRandomValues(new Uint32Array(1))[0].toString(36), JSON.stringify(it), { expirationTtl: PEND_TTL });
+}
+async function takePending(env, id) {
+  const page = await env.SUBS.list({ prefix: "pend:" + id + ":", limit: 20 });
+  const keys = page.keys.map(k => k.name).sort(), items = [];
+  for (const k of keys) { const v = await env.SUBS.get(k, "json"); if (v) items.push(v); await env.SUBS.delete(k); }
+  return items.slice(-10);
+}
 
 function cors(env) { return { "access-control-allow-origin": env.ALLOWED_ORIGIN || "*", "access-control-allow-headers": "content-type", "access-control-allow-methods": "GET,POST,OPTIONS" }; }
 
@@ -28,8 +50,8 @@ export default {
         const b = JSON.parse(raw), sub = b.subscription;
         if (!sub || typeof sub.endpoint !== "string" || !pushEndpointOk(sub.endpoint, extraHosts(env))) return json({ error: "bad subscription" }, 400, h);
         const id = await subId(sub.endpoint, env), old = await env.SUBS.get("sub:" + id, "json");
-        if (!old) { // a cap on how many devices one Worker will hold
-          const max = Math.max(1, Number(env.MAX_SUBS) || 1000), have = await env.SUBS.list({ prefix: "sub:", limit: max + 1 });
+        if (!old) { // a cap on how many devices one Worker will hold (at most 1000, what one KV list call can count)
+          const max = Math.min(KV_LIST_MAX, Math.max(1, Math.floor(Number(env.MAX_SUBS)) || KV_LIST_MAX)), have = await env.SUBS.list({ prefix: "sub:", limit: max });
           if (have.keys.length >= max) return json({ error: "full" }, 503, h);
         }
         const rules = cleanRules(b.rules);
@@ -40,22 +62,29 @@ export default {
           if (r.t === "addr") { const o = old.rules.find(x => x.t === "addr" && x.v === r.v); return o ? { ...r, n: Math.max(r.n, o.n) } : r; }
           return r;
         });
-        await env.SUBS.put("sub:" + id, JSON.stringify({ subscription: { endpoint: sub.endpoint }, rules: merged, pending: old ? old.pending : [] }), { expirationTtl: 60 * 86400 });
+        await env.SUBS.put("sub:" + id, JSON.stringify({ subscription: { endpoint: sub.endpoint }, rules: merged }), { expirationTtl: SUB_TTL });
+        if (!old) {
+          // A new device must prove its push address is real: the push service has to accept a push to it.
+          // A made-up address on an allowed host is refused there, so it can't take one of the MAX_SUBS places.
+          await addPending(env, id, [{ title: "Bitline", body: "Background alerts are on." }]);
+          const status = await sendPush(sub.endpoint, env, await importPrivate(JSON.parse(env.VAPID_PRIVATE_JWK)));
+          if (status < 200 || status >= 300) {
+            await env.SUBS.delete("sub:" + id); await takePending(env, id);
+            return json({ error: "push service refused this subscription" }, 400, h);
+          }
+        }
         return json({ id }, 200, h);
       }
       if (url.pathname === "/unsubscribe" && req.method === "POST") {
         const { id } = await req.json();
-        if (/^[0-9a-f]{32}$/.test(id)) await env.SUBS.delete("sub:" + id);
+        if (typeof id === "string" && /^[0-9a-f]{32}$/.test(id)) { await env.SUBS.delete("sub:" + id); await takePending(env, id); }
         return json({ ok: true }, 200, h);
       }
       if (url.pathname === "/pending" && req.method === "GET") {
         const id = url.searchParams.get("id") || "";
         if (!/^[0-9a-f]{32}$/.test(id)) return json({ items: [] }, 200, h);
-        const rec = await env.SUBS.get("sub:" + id, "json");
-        if (!rec) return json({ items: [] }, 200, h);
-        const items = rec.pending || []; rec.pending = [];
-        await env.SUBS.put("sub:" + id, JSON.stringify(rec), { expirationTtl: 60 * 86400 });
-        return json({ items }, 200, h);
+        // Only the message keys are read and deleted; the device's rules are never written here.
+        return json({ items: await takePending(env, id) }, 200, h);
       }
       return json({ ok: true, name: "bitline-alerts" }, 200, h);
     } catch (e) { return json({ error: "bad request" }, 400, h); }
@@ -93,13 +122,12 @@ export async function run(env) {
         ...need.addr.map(a => once("https://mempool.space/api/address/" + a, s => s.chain_stats.tx_count + s.mempool_stats.tx_count).then(v => { if (v !== undefined) state.addr[a] = v; }))
       ]);
       const { fired, keep } = evaluate(rec.rules, state);
-      const changed = fired.length || JSON.stringify(keep) !== JSON.stringify(rec.rules);
-      if (!changed) continue;
-      rec.rules = keep; rec.pending = [...(rec.pending || []), ...fired].slice(-10);
-      await env.SUBS.put(k.name, JSON.stringify(rec), { expirationTtl: 60 * 86400 });
+      if (JSON.stringify(keep) !== JSON.stringify(rec.rules)) { rec.rules = keep; delete rec.pending; await env.SUBS.put(k.name, JSON.stringify(rec), { expirationTtl: SUB_TTL }); }
       if (fired.length) {
-        const res = await fetch(rec.subscription.endpoint, { method: "POST", headers: { TTL: "3600", Urgency: "high", Authorization: await vapidHeader(rec.subscription.endpoint, env.VAPID_SUBJECT || "mailto:admin@example.com", key, env.VAPID_PUBLIC_KEY) } }).catch(() => null);
-        if (res && (res.status === 404 || res.status === 410)) await env.SUBS.delete(k.name);
+        const id = k.name.slice(4);
+        await addPending(env, id, fired.slice(-10));
+        const status = await sendPush(rec.subscription.endpoint, env, key);
+        if (status === 404 || status === 410) { await env.SUBS.delete(k.name); await takePending(env, id); }
       }
     }
   } while (cursor);

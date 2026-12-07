@@ -64,6 +64,25 @@ const enc = s => new TextEncoder().encode(s);
   }
   let lg = ""; const t0 = Date.now(); try { await X.parse("x".repeat(300000)); } catch (e) { lg = e.message; }
   checks.push(["an oversized key is refused at once, not decoded (" + lg + ")", /too long/i.test(lg) && Date.now() - t0 < 500]);
+  // Security review regressions
+  const crypto = require("crypto");
+  const withVersion = (hex) => { const body = Buffer.alloc(78); Buffer.from(hex, "hex").copy(body); const c = crypto.createHash("sha256").update(crypto.createHash("sha256").update(body).digest()).digest(); return X.b58encode(Uint8Array.from([...body, ...c.subarray(0, 4)])); };
+  for (const [name, ver] of [["Zprv", "02aa7a99"], ["Yprv", "0295b005"], ["Vprv", "02575048"], ["Uprv", "024285b5"], ["tprv", "04358394"]]) {
+    const k = withVersion(ver); let m = "", priv = false;
+    try { await X.parse(`wsh(sortedmulti(1,${k},${dx}))`); } catch (e) { m = e.message; priv = !!e.privateKey; }
+    checks.push([name + " inside a descriptor gets the private-key warning (" + k.slice(0, 4) + ")", priv && /private key/i.test(m)]);
+  }
+  let threw = false, ret;
+  try { ret = X.parse(`wsh(sortedmulti(1,${dz}/1/*,${dx}))`); } catch (e) { threw = true; }
+  let why = ""; if (ret) await ret.catch(e => { why = e.message; });
+  checks.push(["an unsupported key comes back as a rejected promise, not a thrown error", !threw && /Unsupported key/.test(why)]);
+  for (const d of [`sh(wsh(sortedmulti(1,${dz},${dx}))`, `wsh(sortedmulti(1,${dz},${dx})))`, `sh(sortedmulti(1,${dz},${dx})))`]) {
+    let m = ""; try { await X.parse(d); } catch (e) { m = e.message; }
+    checks.push(["unbalanced brackets are refused (" + d.slice(0, 6) + "… " + (d.match(/\)/g) || []).length + " closing)", /Unsupported descriptor/.test(m)]);
+  }
+  const orig = `wsh(sortedmulti(1,[d34db33f/48h/0h/0h/2h]${dz}/<0;1>/*,[a0b1c2d3/48'/0'/0'/2']${dx}/0/*))`;
+  const withOrigin = await X.parse(orig + "#" + X.descriptorChecksum(orig));
+  checks.push(["key origins are read past and give the same addresses", (await X.addresses(withOrigin, 0, 0, 1))[0].address === (await X.addresses(d1, 0, 0, 1))[0].address]);
   let bad = 0;
   checks.forEach(([n, ok]) => { console.log((ok ? "ok   " : "FAIL ") + n); if (!ok) bad++; });
   process.exit(bad ? 1 : 0);

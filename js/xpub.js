@@ -148,14 +148,19 @@
 
   // ── Extended keys ──
   var VERSIONS = { "0488b21e": "p2pkh", "049d7cb2": "p2sh-p2wpkh", "04b24746": "p2wpkh" }; // xpub, ypub, zpub
-  var PRIVATE = /^[xyz]prv|^[tuv]prv/;
+  var PRIVATE = /^[xyzXYZ]prv|^[tuvTUV]prv/;
+  // Version bytes of every extended PRIVATE key in use (BIP32, BIP49/84 and SLIP-132, mainnet and testnet, single and multisig).
+  // Checked after decoding too, so a private key is refused with a clear warning whatever its text looks like.
+  var PRIVATE_VERSIONS = { "0488ade4": 1, "049d7878": 1, "04b2430c": 1, "0295b005": 1, "02aa7a99": 1, "04358394": 1, "044a4e28": 1, "045f18bc": 1, "024285b5": 1, "02575048": 1 };
+  function privateKeyError() { var e = new Error("That is a private key. Never paste it anywhere. Use the matching xpub, ypub or zpub instead."); e.privateKey = true; return e; }
   var TYPES = { p2pkh: 1, "p2sh-p2wpkh": 1, p2wpkh: 1, p2tr: 1 };
   // One extended public key. `as` picks the address type for a plain xpub (taproot has no version of its own).
   function parseKey(str, as) {
     str = String(str || "").trim();
-    if (PRIVATE.test(str)) return Promise.reject(new Error("That is a private key. Never paste it anywhere. Use the matching xpub, ypub or zpub instead."));
+    if (PRIVATE.test(str)) return Promise.reject(privateKeyError());
     return Promise.resolve().then(function () { return b58check(str); }).then(function (b) {
       if (b.length !== 78) throw new Error("Not a valid extended key");
+      if (PRIVATE_VERSIONS[hex(b.subarray(0, 4))]) throw privateKeyError();
       var type = VERSIONS[hex(b.subarray(0, 4))];
       if (!type) throw new Error("Only xpub, ypub and zpub keys are supported");
       if (as && TYPES[as]) type = as;
@@ -197,22 +202,27 @@
     var out = ""; for (i = 0; i < 8; i++) out += CK_CHARS[Number((c >> BigInt(5 * (7 - i))) & 31n)];
     return out;
   }
+  // Always returns a promise: every problem, including an unsupported key, comes back as a rejection with a message.
   function parseDescriptor(str) {
-    var d = String(str || "").replace(/\s+/g, ""), hashAt = d.indexOf("#");
-    if (hashAt >= 0) {
-      var want = d.slice(hashAt + 1); d = d.slice(0, hashAt);
-      if (descriptorChecksum(d) !== want) return Promise.reject(new Error("The descriptor checksum doesn't match. Check it for typos."));
-    }
-    var m = /^(sh\(wsh|wsh|sh)\((sorted)?multi\((\d+),([^()]+)\)\)+$/.exec(d);
-    if (!m) return Promise.reject(new Error("Unsupported descriptor. Use wsh(sortedmulti(...)), sh(wsh(sortedmulti(...))) or sh(sortedmulti(...))."));
-    var need = +m[3], keys = m[4].split(",").map(function (k) {
-      var km = /^([1-9A-HJ-NP-Za-km-z]+)(?:\/(?:0|<0;1>)\/\*)?$/.exec(k);
-      if (!km) throw new Error("Unsupported key in descriptor");
-      return km[1];
-    });
-    if (need < 1 || keys.length < need || keys.length > 15) return Promise.reject(new Error("Invalid multisig threshold"));
-    return Promise.all(keys.map(parseMultiKey)).then(function (nodes) {
-      return { multi: true, wrap: m[1], sorted: !!m[2], need: need, nodes: nodes };
+    return Promise.resolve().then(function () {
+      var d = String(str || "").replace(/\s+/g, ""), hashAt = d.indexOf("#");
+      if (hashAt >= 0) {
+        var want = d.slice(hashAt + 1); d = d.slice(0, hashAt);
+        if (descriptorChecksum(d) !== want) throw new Error("The descriptor checksum doesn't match. Check it for typos.");
+      }
+      var m = /^(sh\(wsh|wsh|sh)\((sorted)?multi\((\d+),([^()]+)\)(\)+)$/.exec(d);
+      // exactly one closing bracket per opening one: sh(wsh(...)) needs two after multi(...), wsh(...) and sh(...) need one
+      if (!m || m[5].length !== (m[1] === "sh(wsh" ? 2 : 1)) throw new Error("Unsupported descriptor. Use wsh(sortedmulti(...)), sh(wsh(sortedmulti(...))) or sh(sortedmulti(...)).");
+      var need = +m[3], keys = m[4].split(",").map(function (k) {
+        // An optional key origin ([fingerprint/48h/0h/0h/2h], as Bitcoin Core and Sparrow export) is read past; the key must be the account key.
+        var km = /^(?:\[[0-9a-fA-F]{8}(?:\/\d+['hH]?)*\])?([1-9A-HJ-NP-Za-km-z]+)(?:\/(?:0|<0;1>)\/\*)?$/.exec(k);
+        if (!km) throw new Error("Unsupported key in descriptor. Each key must be an account xpub, optionally with [origin] and /0/* or /<0;1>/*.");
+        return km[1];
+      });
+      if (need < 1 || keys.length < need || keys.length > 15) throw new Error("Invalid multisig threshold");
+      return Promise.all(keys.map(parseMultiKey)).then(function (nodes) {
+        return { multi: true, wrap: m[1], sorted: !!m[2], need: need, nodes: nodes };
+      });
     });
   }
   // Base58 decoding is quadratic in the length of the text, so refuse anything longer than a real key or descriptor.
@@ -220,7 +230,7 @@
   function parse(str, as) {
     var t = String(str || "").trim(), isDesc = /^(sh|wsh)\(/.test(t.replace(/\s+/g, ""));
     if (t.length > (isDesc ? MAX_DESC : MAX_KEY)) return Promise.reject(new Error("That is too long to be a wallet key"));
-    return isDesc ? parseDescriptor(str) : parseKey(str, as);
+    return Promise.resolve().then(function () { return isDesc ? parseDescriptor(str) : parseKey(str, as); });
   }
   // BIP32 public child derivation (non-hardened)
   function child(node, index) {

@@ -109,15 +109,15 @@
   // ── Lookups for the explorer ──
   C.blockByHash = function (hash) {
     if (blockCache[hash] && blockCache[hash].extras && blockCache[hash].extras.reward != null) return Promise.resolve(blockCache[hash]);
-    return B.getJSON(API + "/v1/block/" + hash).then(function (b) { b = normBlock(b); blockCache[hash] = b; return b; });
+    return B.getJSON(API + "/v1/block/" + encodeURIComponent(hash)).then(function (b) { b = normBlock(b); blockCache[hash] = b; return b; });
   };
   C.blockByHeight = function (h) {
     var hit = C.blocks.filter(function (b) { return b.height === h; })[0];
     if (hit) return C.blockByHash(hit.id);
-    return B.getText(API + "/block-height/" + h).then(function (hash) { return C.blockByHash(hash.trim()); });
+    return B.getText(API + "/block-height/" + encodeURIComponent(h)).then(function (hash) { return C.blockByHash(hash.trim()); });
   };
   C.blocksFrom = function (h) { // 15 blocks, newest first, starting at height h
-    return B.getJSON(API + "/v1/blocks/" + h).then(function (list) {
+    return B.getJSON(API + "/v1/blocks/" + encodeURIComponent(h)).then(function (list) {
       list = list.map(normBlock);
       list.forEach(function (b) { blockCache[b.id] = blockCache[b.id] || b; });
       return list;
@@ -125,7 +125,7 @@
   };
   C.address = function (a) { return B.getJSON(API + "/address/" + encodeURIComponent(a)); };
   C.addressTxs = function (a) { return B.getJSON(API + "/address/" + encodeURIComponent(a) + "/txs"); };
-  C.tx = function (txid) { return B.getJSON(API + "/tx/" + txid); };
+  C.tx = function (txid) { return B.getJSON(API + "/tx/" + encodeURIComponent(txid)); };
 
   connect();
   pollFast(); pollSlow();

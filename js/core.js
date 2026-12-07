@@ -202,9 +202,39 @@
   var num = function (x) { return typeof x === "number" && isFinite(x); };
   var listOf = function (ok, max) { return function (x) { return Array.isArray(x) ? x.filter(ok).slice(0, max) : undefined; }; };
   var DATE = /^\d{4}-\d{2}-\d{2}$/, TYPES = ["", "p2pkh", "p2wpkh", "p2sh-p2wpkh", "p2tr"];
+  // Market chart settings, checked field by field: a backup or old storage can't hand the chart values it doesn't know.
+  var TIMEFRAMES = [1, 2, 3, 5, 10, 15, 30, 45, 60, 90, 120, 180, 240, 360, 480, 720, 1440, 10080, 21600, 43200, 129600, 259200, 525600];
+  var tf = function (x) { return TIMEFRAMES.indexOf(x) >= 0; };
+  var bool = function (x) { return typeof x === "boolean"; };
+  var point = function (p) { return Array.isArray(p) && p.length === 2 && num(p[0]) && num(p[1]); };
+  var drawing = function (d) { return isObj(d) && (d.k === "h" ? num(d.p) : (d.k === "tl" || d.k === "fib") && point(d.a) && point(d.b)); };
+  var cleanDraw = function (d) { return d.k === "h" ? { k: "h", p: d.p } : { k: d.k, a: d.a.slice(), b: d.b.slice() }; };
+  var chartMode = function (m) {
+    if (!isObj(m)) return undefined;
+    var out = {};
+    ["sma", "ema", "bb", "vwap", "ma200", "ichi"].forEach(function (k) { if (bool(m[k])) out[k] = m[k]; });
+    if (m.osc === null || ["rsi", "macd", "stoch", "atr", "obv"].indexOf(m.osc) >= 0) out.osc = m.osc;
+    if (["candle", "hollow", "ha", "renko", "bars", "line", "area", "baseline"].indexOf(m.type) >= 0) out.type = m.type;
+    if (["normal", "log", "percent"].indexOf(m.scale) >= 0) out.scale = m.scale;
+    if (m.cmp === "" || (typeof m.cmp === "string" && /^[A-Z]{3,5}USD$/.test(m.cmp))) out.cmp = m.cmp;
+    return out;
+  };
+  var chartLayouts = function (x) {
+    if (!isObj(x)) return undefined;
+    var out = {};
+    Object.keys(x).slice(0, 50).forEach(function (n) {
+      var L = x[n];
+      if (n === "__proto__" || n === "constructor" || n === "prototype" || !str(30)(n) || !isObj(L)) return;
+      var c = { mode: chartMode(L.mode) || {}, draws: Array.isArray(L.draws) ? L.draws.filter(drawing).slice(0, 500).map(cleanDraw) : [] };
+      if (tf(L.interval)) c.interval = L.interval;
+      if (typeof L.range === "string" && /^(ytd|all|\d{1,6})$/.test(L.range)) c.range = L.range;
+      out[n] = c;
+    });
+    return out;
+  };
   var SCHEMA = {
     accent: str(20), chRange: str(20), cur: str(5), hsMetric: str(10), hsRange: str(5), ovRange: str(10), theme: str(5), view: str(20),
-    interval: num, rail: function (x) { return typeof x === "boolean"; }, blockNotify: function (x) { return typeof x === "boolean"; },
+    interval: tf, rail: function (x) { return typeof x === "boolean"; }, blockNotify: function (x) { return typeof x === "boolean"; },
     hidden: listOf(str(60), 200),
     alerts: listOf(function (a) { return isObj(a) && num(a.price) && a.price > 0 && (a.dir === "above" || a.dir === "below"); }, 100),
     netAlerts: listOf(function (a) { return isObj(a) && /^(feeBelow|feeAbove|feeCheap|height|tx|addr)$/.test(a.kind) && (num(a.v) || str(120)(a.v)) && (a.n == null || num(a.n)); }, 200),
@@ -213,9 +243,9 @@
       return isObj(w) && (w.n == null || str(30)(w.n)) && (w.al == null || (Array.isArray(w.al) && w.al.every(str(120)))) && (w.t == null || TYPES.indexOf(w.t) >= 0) &&
         (str(120)(w.a) || (str(2000)(w.x) && w.x.length > 20));
     }, 25),
-    drawings: listOf(isObj, 500),
-    layouts: function (x) { return isObj(x) ? x : undefined; },
-    mode: function (x) { return isObj(x) ? x : undefined; },
+    drawings: function (x) { return Array.isArray(x) ? x.filter(drawing).slice(0, 500).map(cleanDraw) : undefined; },
+    layouts: chartLayouts,
+    mode: chartMode,
     push: function (x) { return x === null || (isObj(x) && /^[0-9a-f]{32}$/.test(x.id)) ? x : undefined; }
   };
   B.sanitize = function (o) {

@@ -39,6 +39,7 @@
 | **Market** | Live candlesticks, volume, order book and trades from Kraken across six timeframes (1m to 1d), with RSI, MACD, a 20-period moving average, a 50-period exponential moving average and Bollinger Bands. |
 | **Blocks** | Every block of the last 24 hours on one timeline colored by fee level, and a list of recent blocks with miner, size and fees. Search by block height, block hash or transaction ID, and step block by block in the details. |
 | **Mempool** | Blocks waiting to be mined next to the newest mined ones, fees for four speeds in sat/vB and dollars, mempool size, the next difficulty adjustment, hashrate and the halving countdown. |
+| **Charts** | 17 Bitcoin charts (price, market cap, hashrate, difficulty, miner revenue, fees, transactions, block size, mempool, addresses, UTXOs, supply, Lightning) with one shared range from 1M to All, refreshed every few minutes while open. |
 | **Block Clock** | The latest block number in giant type, full screen, with the time, price, fees and difficulty. |
 | **Price alerts** | Pick a price and get a notification when Bitcoin crosses it, while the page is open. |
 
@@ -53,6 +54,7 @@ Bitline follows your device's light or dark mode and works on phones, with a tab
 | ⌘3 | Market |
 | ⌘4 | Blocks |
 | ⌘5 | Mempool |
+| ⌘7 | Charts |
 | ⌘6 | Block Clock |
 | ⌘F or ⌘K | Search blocks and transactions |
 | ← → | Previous or next block, in block details |

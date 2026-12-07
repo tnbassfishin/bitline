@@ -1,0 +1,176 @@
+/* Bitline charts: every Bitcoin chart in one place, with a shared time range, kept fresh while open. */
+(function () {
+  "use strict";
+  var B = window.Bitline, $ = B.$, F = B.fmt, esc = B.esc;
+  var root = $("chartGrid");
+  if (!root || !window.LightweightCharts) { if (root) root.innerHTML = '<div class="loading" style="padding:20px">The charts couldn\'t load. Reload to try again.</div>'; return; }
+
+  var RANGES = [["30days", "1M", "1m"], ["90days", "3M", "3m"], ["180days", "6M", "6m"], ["1year", "1Y", "1y"], ["2years", "2Y", "2y"], ["5years", "5Y", "3y"], ["10years", "10Y", "3y"], ["all", "All", "3y"]];
+  var range = B.load().chRange || "1year";
+  if (!RANGES.some(function (r) { return r[0] === range; })) range = "1year";
+  var STALE = 5 * 60e3;
+
+  function compact(n, pre, suf) {
+    var a = Math.abs(n), u = [[1e12, "T"], [1e9, "B"], [1e6, "M"], [1e3, "K"]], s = "";
+    for (var i = 0; i < u.length; i++) if (a >= u[i][0]) { return pre + (n / u[i][0]).toFixed(a / u[i][0] >= 100 ? 0 : 2) + u[i][1] + suf; }
+    return pre + (a >= 100 ? n.toFixed(0) : n.toFixed(2)) + suf;
+  }
+  var usd = function (v) { return compact(v, "$", ""); };
+  var num = function (v) { return compact(v, "", ""); };
+  var price = function (v) { return "$" + F.int(Math.round(v)); };
+  var bc = function (name, mul) { return { src: "bc", name: name, mul: mul || 1 }; };
+
+  var CHARTS = [
+    { id: "price", t: "Price", d: "US dollars per bitcoin", fmt: price, live: true, s: bc("market-price") },
+    { id: "mcap", t: "Market cap", d: "All bitcoin at the current price", fmt: usd, s: bc("market-cap") },
+    { id: "vol", t: "Exchange volume", d: "Traded per day, USD", fmt: usd, s: bc("trade-volume") },
+    { id: "hash", t: "Hashrate", d: "Computing power securing the network", fmt: function (v) { return F.hash(v); }, s: bc("hash-rate", 1e12) },
+    { id: "diff", t: "Difficulty", d: "How hard it is to find a block", fmt: num, s: bc("difficulty") },
+    { id: "rev", t: "Miner revenue", d: "Rewards and fees per day, USD", fmt: usd, s: bc("miners-revenue") },
+    { id: "fees", t: "Transaction fees", d: "Total fees paid per day, USD", fmt: usd, s: bc("transaction-fees-usd") },
+    { id: "cpt", t: "Cost per transaction", d: "Miner revenue divided by transactions, USD", fmt: function (v) { return "$" + v.toFixed(2); }, s: bc("cost-per-transaction") },
+    { id: "ntx", t: "Transactions", d: "Confirmed per day", fmt: num, s: bc("n-transactions") },
+    { id: "txv", t: "Transaction volume", d: "Value moved per day, USD", fmt: usd, s: bc("estimated-transaction-volume-usd") },
+    { id: "size", t: "Average block size", d: "Megabytes", fmt: function (v) { return v.toFixed(2) + " MB"; }, s: bc("avg-block-size") },
+    { id: "mps", t: "Mempool size", d: "Bytes waiting to confirm", fmt: function (v) { return F.bytes(Math.round(v)); }, s: bc("mempool-size") },
+    { id: "addr", t: "Active addresses", d: "Unique addresses used per day", fmt: num, s: bc("n-unique-addresses") },
+    { id: "utxo", t: "UTXO set", d: "Unspent coins that exist", fmt: num, s: bc("utxo-count") },
+    { id: "supply", t: "Circulating supply", d: "Bitcoin mined so far", fmt: function (v) { return F.fixed(v / 1e6, 3) + "M BTC"; }, s: bc("total-bitcoins", 1e-8) },
+    { id: "ln", t: "Lightning capacity", d: "Bitcoin locked in Lightning channels", fmt: function (v) { return F.int(Math.round(v)) + " BTC"; }, s: { src: "ln", key: "total_capacity", mul: 1e-8 } },
+    { id: "lnn", t: "Lightning nodes", d: "Public nodes on the network", fmt: num, s: { src: "ln", key: "node_count", mul: 1 } }
+  ];
+
+  var cache = {}, cards = {}, queue = [], busy = 0, lastOk = 0;
+
+  function fetchSeries(c) {
+    var r = RANGES.filter(function (x) { return x[0] === range; })[0];
+    if (c.s.src === "ln") {
+      return B.getJSON("https://mempool.space/api/v1/lightning/statistics/" + r[2]).then(function (j) {
+        return (Array.isArray(j) ? j : []).map(function (p) { return [+p.added, +p[c.s.key] * c.s.mul]; });
+      });
+    }
+    var url = "https://api.blockchain.info/charts/" + c.s.name + "?timespan=" + r[0] + "&sampled=true&format=json&cors=true";
+    return B.getJSON(url).then(function (j) {
+      return (j.values || []).map(function (p) { return [p.x, p.y * c.s.mul]; });
+    });
+  }
+  function clean(pts) {
+    var out = [], last = -1;
+    pts.sort(function (a, b) { return a[0] - b[0]; }).forEach(function (p) {
+      if (isFinite(p[1]) && p[0] > last) { out.push({ time: p[0], value: p[1] }); last = p[0]; }
+    });
+    return out;
+  }
+
+  function build(c) {
+    var el = document.createElement("section");
+    el.className = "card cc"; el.dataset.id = c.id;
+    el.innerHTML = '<div class="cc-head"><div><h3>' + esc(c.t) + '</h3><span class="cc-sub">' + esc(c.d) + '</span></div>' +
+      '<div class="cc-val"><b>—</b><span>—</span></div></div><div class="cc-plot"></div><div class="cc-msg"><span class="spinner"></span>Loading</div>';
+    root.appendChild(el);
+    var plot = el.querySelector(".cc-plot");
+    var chart = LightweightCharts.createChart(plot, {
+      autoSize: true,
+      layout: { background: { type: "solid", color: "transparent" }, fontSize: 11 },
+      rightPriceScale: { borderVisible: false, minimumWidth: 64 },
+      timeScale: { borderVisible: false, timeVisible: false },
+      handleScroll: false, handleScale: false,
+      localization: { priceFormatter: c.fmt },
+      crosshair: { mode: 0 }
+    });
+    var series = chart.addAreaSeries({ lineWidth: 2, priceLineVisible: false, lastValueVisible: false, priceFormat: { type: "custom", formatter: c.fmt, minMove: 0.0001 } });
+    var st = { c: c, el: el, chart: chart, series: series, val: el.querySelector(".cc-val b"), chg: el.querySelector(".cc-val span"), msg: el.querySelector(".cc-msg"), data: [], t: 0, range: null };
+    chart.subscribeCrosshairMove(function (p) {
+      if (!p.time || !p.seriesData || !p.seriesData.get(series)) { showLatest(st); return; }
+      st.val.textContent = c.fmt(p.seriesData.get(series).value);
+      st.chg.textContent = new Date(p.time * 1000).toLocaleDateString([], { month: "short", day: "numeric", year: "numeric" });
+      st.chg.className = "";
+    });
+    cards[c.id] = st;
+    return st;
+  }
+  function showLatest(st) {
+    var d = st.data; if (!d.length) return;
+    var last = d[d.length - 1].value, first = d[0].value;
+    st.val.textContent = st.c.fmt(last);
+    var ch = first ? (last / first - 1) * 100 : null;
+    st.chg.textContent = ch == null ? "" : F.pct(ch, Math.abs(ch) >= 1000 ? 0 : 1);
+    st.chg.className = ch == null ? "" : ch >= 0 ? "pos" : "neg";
+  }
+  function paint(st) {
+    var up = st.data.length > 1 && st.data[st.data.length - 1].value >= st.data[0].value;
+    var rgb = B.css(up ? "--up-rgb" : "--down-rgb"), col = B.css(up ? "--up" : "--down");
+    st.series.applyOptions({ lineColor: col, topColor: "rgba(" + rgb + ",.28)", bottomColor: "rgba(" + rgb + ",0)" });
+    st.chart.applyOptions({
+      layout: { textColor: B.css("--label-2") },
+      grid: { vertLines: { visible: false }, horzLines: { color: B.css("--grid") },},
+      crosshair: { vertLine: { color: B.css("--label-3") }, horzLine: { color: B.css("--label-3") } }
+    });
+  }
+  function apply(st, pts) {
+    st.data = clean(pts);
+    st.series.setData(st.data);
+    st.chart.timeScale().fitContent();
+    paint(st); showLatest(st);
+    st.msg.style.display = "none"; st.t = Date.now(); st.range = range;
+  }
+
+  function load(c, force) {
+    var st = cards[c.id] || build(c), key = c.id + "|" + range, hit = cache[key];
+    if (!force && hit && Date.now() - hit.t < STALE) { if (st.range !== range || st.t < hit.t) apply(st, hit.v); return Promise.resolve(); }
+    if (st.range !== range) { st.msg.style.display = "flex"; st.msg.innerHTML = '<span class="spinner"></span>Loading'; }
+    return fetchSeries(c).then(function (v) {
+      if (v.length < 2) throw new Error("empty");
+      cache[key] = { t: Date.now(), v: v };
+      if (key === c.id + "|" + range) { apply(st, v); lastOk = Date.now(); stamp(); }
+    }).catch(function () {
+      if (!st.data.length || st.range !== range) { st.msg.style.display = "flex"; st.msg.textContent = "Couldn't load this chart right now. It will retry."; }
+    });
+  }
+
+  // Load a few at a time so we are polite to the data providers
+  function run(force) {
+    var list = CHARTS.slice(), active = 0;
+    (function next() {
+      while (active < 4 && list.length) {
+        active++;
+        load(list.shift(), force).then(function () { active--; next(); });
+      }
+    })();
+  }
+  function stamp() { var e = $("chStamp"); if (e) e.textContent = lastOk ? "Updated " + new Date(lastOk).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : ""; }
+
+  // Range buttons
+  var seg = $("chRange");
+  seg.innerHTML = RANGES.map(function (r) { return '<button type="button" data-r="' + r[0] + '" aria-pressed="' + (r[0] === range) + '">' + r[1] + '</button>'; }).join("");
+  seg.addEventListener("click", function (e) {
+    var b = e.target.closest("button[data-r]"); if (!b) return;
+    range = b.dataset.r; B.save({ chRange: range });
+    [].forEach.call(seg.querySelectorAll("button"), function (x) { x.setAttribute("aria-pressed", String(x === b)); });
+    B.thumb(seg); run(false);
+  });
+
+  // Keep the price chart's last point moving with the live price
+  var lastPush = 0;
+  B.on("price", function (p) {
+    var st = cards.price;
+    if (B.view !== "charts" || !st || !st.data.length || Date.now() - lastPush < 2000) return;
+    lastPush = Date.now();
+    var t = Math.floor(Date.now() / 1000), last = st.data[st.data.length - 1];
+    if (t <= last.time) return;
+    if (t - last.time < 3600 * 6 && st.data.length > 1) { last = { time: last.time, value: p }; st.data[st.data.length - 1] = last; st.series.update(last); }
+    else { var pt = { time: t, value: p }; st.data.push(pt); st.series.update(pt); }
+    showLatest(st);
+  });
+
+  B.on("view", function (v) {
+    if (v !== "charts") return;
+    setTimeout(function () { B.thumb(seg); Object.keys(cards).forEach(function (k) { if (cards[k].data.length) cards[k].chart.timeScale().fitContent(); }); }, 60);
+    run(false);
+  });
+  setInterval(function () { if (B.view === "charts" && !document.hidden) run(false); }, 60e3); // reloads whatever is older than 5 minutes
+  document.addEventListener("visibilitychange", function () { if (!document.hidden && B.view === "charts") run(false); });
+  var mq = window.matchMedia("(prefers-color-scheme: dark)");
+  if (mq.addEventListener) mq.addEventListener("change", function () { Object.keys(cards).forEach(function (k) { paint(cards[k]); }); });
+  CHARTS.forEach(build);
+})();

@@ -20,7 +20,7 @@
   function fromCache() {
     try {
       var c = JSON.parse(localStorage.getItem(HKEY) || "null");
-      if (c && c.v && c.v.length > 1000 && Date.now() - c.t < 6 * 3600e3) return c.v;
+      if (c && c.v && c.v.length > 1000 && Date.now() - c.t < 3600e3) return c.v;
     } catch (e) {}
     return null;
   }
@@ -151,5 +151,5 @@
   setInterval(loadBc, 10 * 60e3);
   setInterval(loadLn, 60 * 60e3);
   setInterval(loadHr, 30 * 60e3);
-  setInterval(function () { if (Date.now() - (S.history ? S.history[S.history.length - 1][0] * 1000 : 0) > 30 * 3600e3) { try { localStorage.removeItem(HKEY); } catch (e) {} loadHistory(); } }, 3 * 3600e3);
+  setInterval(function () { try { localStorage.removeItem(HKEY); } catch (e) {} loadHistory(); }, 3600e3);
 })();

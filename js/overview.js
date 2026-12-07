@@ -2,6 +2,10 @@
 (function () {
   "use strict";
   var B = window.Bitline, C = B.chain, S = B.stats, $ = B.$, F = B.fmt, esc = B.esc;
+  // [key, label, days or special, past-label]
+  var RANGES = [["1d", "1D"], ["7d", "1W"], ["30", "1M"], ["90", "3M"], ["180", "6M"], ["ytd", "YTD"], ["365", "1Y"], ["730", "2Y"], ["1825", "5Y"], ["3650", "10Y"], ["all", "All"]];
+  var LABELS = { "1d": "past 24 hours", "7d": "past week", "30": "past month", "90": "past 3 months", "180": "past 6 months", ytd: "year to date", "365": "past year", "730": "past 2 years", "1825": "past 5 years", "3650": "past 10 years" };
+  var INTRA = { "1d": { i: 5, secs: 86400 }, "7d": { i: 30, secs: 7 * 86400 } }, intra = {};
   var root = $("v-overview");
   var MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
@@ -45,7 +49,7 @@
       '<section class="card pricecard">' +
         '<div class="pc-top"><div><div class="asset"><span class="coin">₿</span>Bitcoin<span class="muted">· US dollar</span></div>' +
         '<div class="price num" id="ovPrice">—</div><div class="pc-sub"><span class="chg" id="ovChg">—</span><span class="muted" id="ovChgLabel">past 24 hours</span></div></div>' +
-        '<div class="seg" id="ovRange" role="group" aria-label="Chart range"><button type="button" data-r="30">1M</button><button type="button" data-r="365" aria-pressed="true">1Y</button><button type="button" data-r="1825">5Y</button><button type="button" data-r="all">All</button></div></div>' +
+        '<div class="seg" id="ovRange" role="group" aria-label="Chart range">'+RANGES.map(function(r){return '<button type="button" data-r="'+r[0]+'">'+r[1]+'</button>';}).join("")+'</div></div>' +
         '<div class="pc-chart" id="ovChart"><svg id="ovSvg" preserveAspectRatio="none"></svg><div class="pc-read" id="ovRead"></div><div class="loading pc-load" id="ovLoad"><span class="spinner"></span>Loading price history</div></div>' +
         '<div class="pc-changes" id="ovChanges"></div>' +
       '</section>' +
@@ -103,12 +107,27 @@
 
   // ── Price chart ──
   var range = B.load().ovRange || "365", chartPts = [];
+  if (!RANGES.some(function (r) { return r[0] === range; })) range = "365";
+  function loadIntra(key) {
+    var cfg = INTRA[key], now = Math.floor(Date.now() / 1000);
+    if (intra[key] && Date.now() - intra[key].t < 45000) return;
+    intra[key] = intra[key] || { t: 0, v: null }; intra[key].t = Date.now();
+    B.getJSON("https://api.kraken.com/0/public/OHLC?pair=XBTUSD&interval=" + cfg.i + "&since=" + (now - cfg.secs))
+      .then(function (j) {
+        var k = Object.keys(j.result).filter(function (x) { return x !== "last"; })[0];
+        intra[key].v = j.result[k].map(function (r) { return [r[0], +r[4]]; });
+        if (range === key) queueChart();
+      }).catch(function () { intra[key].t = 0; });
+  }
   function renderChart() {
     var h = S.history, svg = $("ovSvg");
-    if (!h) return;
+    if (INTRA[range]) { loadIntra(range); h = intra[range] && intra[range].v; }
+    if (!h || h.length < 2) { $("ovLoad").hidden = false; return; }
     $("ovLoad").hidden = true;
     var now = Date.now() / 1000;
-    var pts = range === "all" ? h.slice() : h.filter(function (p) { return p[0] >= now - (+range) * 86400; });
+    var from = range === "all" ? 0 : range === "ytd" ? Date.UTC(new Date().getUTCFullYear(), 0, 1) / 1000 : INTRA[range] ? now - INTRA[range].secs : now - (+range) * 86400;
+    var pts = h.filter(function (p) { return p[0] >= from; });
+    if (pts.length < 2) pts = h.slice(-2);
     if (B.spot() && pts.length) pts.push([now, B.spot()]);
     if (range === "all") pts = pts.filter(function (p, i) { return i % 3 === 0 || i === pts.length - 1; });
     chartPts = pts;
@@ -129,8 +148,8 @@
       '<line id="ovCross" y1="0" y2="' + H + '" class="cross" style="display:none"/><circle id="ovDot" r="4.5" class="dot-c" style="display:none" fill="' + col + '"/>';
     svg._map = { X: X, Y: Y, ys: ys, W: W };
     var first = pts[0][1], last = pts[pts.length - 1][1];
-    var label = { "30": "past month", "365": "past year", "1825": "past 5 years", all: "since " + new Date(pts[0][0] * 1000).getFullYear() }[range];
-    if (range !== "1d") { $("ovChgLabel").textContent = label; var c = (last / first - 1) * 100; $("ovChg").textContent = F.pct(c, c > 1000 ? 0 : 2); $("ovChg").className = "chg " + (c >= 0 ? "pos" : "neg"); }
+    var label = range === "all" ? "since " + new Date(pts[0][0] * 1000).getFullYear() : LABELS[range];
+    { $("ovChgLabel").textContent = label; var c = (last / first - 1) * 100; $("ovChg").textContent = F.pct(c, c > 1000 ? 0 : 2); $("ovChg").className = "chg " + (c >= 0 ? "pos" : "neg"); }
   }
   function gridLines(min, max, log, W, H, Y) {
     var out = "", steps = log ? [] : niceTicks(min, max, 4);
@@ -160,7 +179,7 @@
     cross.setAttribute("x1", cx); cross.setAttribute("x2", cx); cross.style.display = "";
     dot.setAttribute("cx", cx); dot.setAttribute("cy", cy); dot.style.display = "";
     var rd = $("ovRead");
-    rd.innerHTML = "<b>" + F.usd0(p[1]) + "</b> " + esc(new Date(p[0] * 1000).toLocaleDateString([], { month: "short", day: "numeric", year: "numeric" }));
+    rd.innerHTML = "<b>" + F.usd0(p[1]) + "</b> " + esc(INTRA[range] ? new Date(p[0] * 1000).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : new Date(p[0] * 1000).toLocaleDateString([], { month: "short", day: "numeric", year: "numeric" }));
     rd.style.display = "block";
     rd.style.left = Math.max(0, Math.min(r.width - rd.offsetWidth, cx / m.W * r.width - rd.offsetWidth / 2)) + "px";
   });
@@ -399,5 +418,6 @@
     setTimeout(function () { B.thumb($("ovRange")); renderChart(); renderHeat(); render(); }, 20);
   });
   window.addEventListener("resize", function () { queueChart(); });
+  setInterval(function () { if (B.view === "overview" && !document.hidden) { if (INTRA[range]) loadIntra(range); else queueChart(); } }, 60000);
   setInterval(function () { if (B.view === "overview" && !document.hidden) render(); }, 15000);
 })();

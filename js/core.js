@@ -172,7 +172,7 @@
     var fee = vals[vals.length - 1];
     return { fee: fee, pct: Math.round(vals.filter(function (v) { return v > fee; }).length / vals.length * 100), n: vals.length };
   };
-  var FEE_COLORS = ["007d3d", "557d00", "5d7d01", "637d02", "6d7d04", "757d05", "7d7d06", "867d08", "8c7d09", "957d0b", "9b7d0c", "a67d0e", "aa7d0f", "b27d10", "bb7d11", "bf7d12", "bf7815", "bf7319", "be6c1e", "be6820", "bd6125", "bd5c28", "bc552d", "bc4f30", "bc4a34", "bb4339", "bb3d3c", "bb373f", "ba3243", "b92b48", "b9254b", "b8214d", "b71d4f", "b61951", "b41453", "b30e55", "b10857", "b00259", "ae005b"];
+  var FEE_COLORS = ["6f7d8c", "73808b", "78828b", "7c858a", "80888a", "858b89", "898d88", "8e9088", "929387", "969587", "9b9886", "9f9b85", "a39d85", "a8a084", "aca17f", "b0a177", "b4a16f", "b9a168", "bda260", "c1a258", "c5a251", "c9a14a", "c79b48", "c59546", "c38f45", "c28943", "c08341", "be7d40", "bc773e", "bb713c", "b96b3b", "b7653a", "b55d3a", "b3563b", "b04f3b", "ae483b", "ac403b", "aa393c", "a8323c"];
   B.feeColor = function (r) {
     r = r == null || isNaN(r) ? 0 : r;
     var i = 0;

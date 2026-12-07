@@ -13,7 +13,7 @@ id = "REPLACE_WITH_YOUR_KV_NAMESPACE_ID"
 ALLOWED_ORIGIN = "https://tnbassfishin.github.io"
 VAPID_SUBJECT = "mailto:you@example.com"
 VAPID_PUBLIC_KEY = "REPLACE_WITH_PUBLIC_KEY"
-MAX_SUBS = "1000"   # most devices this Worker will hold
+MAX_SUBS = "1000"   # most devices this Worker will hold (1000 at most)
 MAX_LOOKUPS = "300"   # most transaction and address lookups in one minute, shared by all devices
 
 # Strongly recommended: Cloudflare's rate limiter on the subscribe calls (per IP).

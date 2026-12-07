@@ -224,7 +224,7 @@
       field("Outputs", F.int((t.vout || []).length)) +
       '</div>' +
       '<div class="hash"><code class="selectable">' + esc(t.txid) + '</code><button class="btn icon" type="button" data-copy="' + esc(t.txid) + '" aria-label="Copy transaction ID"><svg><use href="#i-copy"/></svg></button></div>' +
-      '<div class="sheet-actions">' + (st.confirmed ? '<button class="btn" type="button" data-goto="' + st.block_height + '">Open block ' + F.int(st.block_height) + '</button>' : '<button class="btn" type="button" data-watch-tx="' + esc(t.txid) + '">Notify when confirmed</button>') +
+      '<div class="sheet-actions">' + (st.confirmed ? '<button class="btn" type="button" data-goto="' + (Math.floor(+st.block_height) || 0) + '">Open block ' + F.int(st.block_height) + '</button>' : '<button class="btn" type="button" data-watch-tx="' + esc(t.txid) + '">Notify when confirmed</button>') +
       '<span class="tb-space"></span><a class="btn" href="https://mempool.space/tx/' + esc(t.txid) + '" target="_blank" rel="noopener">View on mempool.space<svg><use href="#i-out"/></svg></a></div>';
     $("detailBody").innerHTML = html;
     B.openSheet("detail");

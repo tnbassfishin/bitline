@@ -64,21 +64,24 @@ const path = require("path");
     if (u.includes("kraken.com")) return new Response(JSON.stringify({ result: { XXBTZUSD: { c: ["71000", "1"] } } }));
     if (u.includes("fees/recommended")) return new Response(JSON.stringify({ fastestFee: 12 }));
     if (u.includes("blocks/tip/height")) return new Response("900001");
-    if (u.includes("push.example.test")) { pushes.push({ u, o }); return new Response(null, { status: 201 }); }
+    if (u.includes("push.example.test")) { pushes.push({ u, o }); return new Response(null, { status: /\/fake/.test(u) ? 404 : 201 }); }
     return new Response("{}", { status: 404 });
   };
   const sub = await worker.default.fetch(new Request("https://w.test/subscribe", { method: "POST", headers: { origin: "https://example.test" }, body: JSON.stringify({ subscription: { endpoint: "https://push.example.test/abc" }, rules: [{ t: "price", dir: "above", v: 70000 }, { t: "block" }] }) }), env);
   const sid = (await sub.json()).id, id2 = sid;
   ok("subscribe stores a record", /^[0-9a-f]{32}$/.test(sid) && store.has("sub:" + sid));
   ok("cors header uses the allowed origin", sub.headers.get("access-control-allow-origin") === "https://example.test");
+  ok("a new device is confirmed with one push to its address", pushes.length === 1 && pushes[0].u === "https://push.example.test/abc");
+  const hello = await (await worker.default.fetch(new Request("https://w.test/pending?id=" + sid), env)).json();
+  ok("the confirmation push shows a welcome message", hello.items.length === 1 && /Background alerts are on/.test(hello.items[0].body));
   await worker.run(env);
-  ok("a due rule sends one empty push with a VAPID header", pushes.length === 1 && /^vapid t=/.test(pushes[0].o.headers.Authorization) && pushes[0].o.body === undefined);
+  ok("a due rule sends one empty push with a VAPID header", pushes.length === 2 && /^vapid t=/.test(pushes[1].o.headers.Authorization) && pushes[1].o.body === undefined);
   const pend = await (await worker.default.fetch(new Request("https://w.test/pending?id=" + sid), env)).json();
   ok("pending returns the message once", pend.items.length === 1 && /rose above \$70,000/.test(pend.items[0].body));
   const again = await (await worker.default.fetch(new Request("https://w.test/pending?id=" + sid), env)).json();
   ok("pending is cleared after reading", again.items.length === 0);
   await worker.run(env);
-  ok("a fired one-shot rule does not fire twice", pushes.length === 1);
+  ok("a fired one-shot rule does not fire twice", pushes.length === 2);
   const bad2 = await worker.default.fetch(new Request("https://w.test/subscribe", { method: "POST", headers: { origin: "https://example.test" }, body: JSON.stringify({ subscription: { endpoint: "http://insecure.test" }, rules: [] }) }), env);
   ok("non-https endpoints are refused", bad2.status === 400);
   await worker.default.fetch(new Request("https://w.test/unsubscribe", { method: "POST", headers: { origin: "https://example.test" }, body: JSON.stringify({ id: sid }) }), env);
@@ -98,6 +101,39 @@ const path = require("path");
   const rec2 = JSON.parse(store.get("sub:" + sid2)); rec2.subscription.endpoint = "https://victim.example/hit"; store.set("sub:" + sid2, JSON.stringify(rec2));
   const before = pushes.length; await worker.run(env);
   ok("a stored record pointing at a non-push host is dropped, not contacted", !store.has("sub:" + sid2) && pushes.length === before);
+
+  // Regression tests from the security review
+  const kvStore = (strictLimit) => { const st = new Map(); let hook = null; return { st, setHook: (f) => { hook = f; },
+    get: async (k, t) => { const v = st.has(k) ? (t === "json" ? JSON.parse(st.get(k)) : st.get(k)) : null; if (hook) { const f = hook; hook = null; await f(); } return v; },
+    put: async (k, v) => { st.set(k, v); }, delete: async (k) => { st.delete(k); },
+    list: async ({ prefix, limit = 1000 }) => { if (strictLimit && limit > 1000) throw new Error("Invalid key_count_limit of " + limit); const keys = [...st.keys()].filter(k => k.startsWith(prefix)).sort().slice(0, limit).map(name => ({ name })); if (hook) { const f = hook; hook = null; await f(); } return { keys, list_complete: true }; } }; }; // the hook runs after the first read, before the caller writes
+  const envWith = (SUBS, extra = {}) => ({ ...env, SUBS, ...extra });
+  const subscribeTo = (e, endpoint, rules) => worker.default.fetch(new Request("https://w.test/subscribe", { method: "POST", headers: { origin: "https://example.test" }, body: JSON.stringify({ subscription: { endpoint }, rules }) }), e);
+  // 1. KV list() refuses a limit over 1000; the default MAX_SUBS of 1000 used to ask for 1001 and fail every subscribe
+  const kv1 = kvStore(true);
+  for (const max of ["1000", undefined, "5000"]) ok("subscribe works with MAX_SUBS=" + max + " under KV's 1000-key list limit", (await subscribeTo(envWith(kv1, { MAX_SUBS: max }), "https://push.example.test/limit-" + max, [{ t: "block" }])).status === 200);
+  // 2. A made-up push address is refused by the push service and takes no place
+  const kv2 = kvStore(true), e2 = envWith(kv2, { MAX_SUBS: "2" });
+  const fake = await subscribeTo(e2, "https://push.example.test/fake-1", [{ t: "price", dir: "above", v: 999999998 }]);
+  ok("a push address the push service refuses is not stored", fake.status === 400 && ![...kv2.st.keys()].some(k => k.startsWith("sub:") || k.startsWith("pend:")));
+  for (let i = 0; i < 5; i++) await subscribeTo(e2, "https://push.example.test/fake-" + (i + 2), [{ t: "price", dir: "above", v: 999999998 }]);
+  ok("made-up addresses can't fill the device cap", (await subscribeTo(e2, "https://push.example.test/real-user", [{ t: "block" }])).status === 200);
+  // 3. A /pending read that overlaps a cron run must not bring back a one-shot rule that just fired
+  const kv3 = kvStore(true), e3 = envWith(kv3, { MAX_SUBS: "10" });
+  const id3 = (await (await subscribeTo(e3, "https://push.example.test/race", [{ t: "price", dir: "above", v: 70000 }])).json()).id;
+  await worker.default.fetch(new Request("https://w.test/pending?id=" + id3), e3); // the welcome message
+  const p0 = pushes.length;
+  kv3.setHook(() => worker.run(e3)); // the cron runs after /pending's first read and before its writes
+  const raced = await (await worker.default.fetch(new Request("https://w.test/pending?id=" + id3), e3)).json();
+  const late = raced.items.length ? raced : await (await worker.default.fetch(new Request("https://w.test/pending?id=" + id3), e3)).json();
+  ok("the fired alert is still delivered after the overlap", late.items.some(x => /rose above/.test(x.body)));
+  await worker.run(e3);
+  ok("a one-shot alert fires once even when /pending overlaps the cron", pushes.length - p0 === 1 && !JSON.parse(kv3.st.get("sub:" + id3)).rules.length);
+  // 4. Unsubscribe also removes waiting messages
+  await subscribeTo(e3, "https://push.example.test/race", [{ t: "price", dir: "above", v: 70000 }]);
+  await worker.run(e3);
+  await worker.default.fetch(new Request("https://w.test/unsubscribe", { method: "POST", headers: { origin: "https://example.test" }, body: JSON.stringify({ id: id3 }) }), e3);
+  ok("unsubscribe removes the record and its waiting messages", ![...kv3.st.keys()].some(k => k.includes(id3)));
   globalThis.fetch = realFetch;
 
   let bad = 0; checks.forEach(([n, c]) => { console.log((c ? "ok   " : "FAIL ") + n); if (!c) bad++; });

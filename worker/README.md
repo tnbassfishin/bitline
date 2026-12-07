@@ -34,9 +34,9 @@ You need a free Cloudflare account and Node 20 or newer.
 
 ## How it works
 
-- The browser subscribes to push and sends the subscription and your alert list to `POST /subscribe`.
-- A cron runs every minute, reads the price (Kraken), the fastest fee and the block height (mempool.space), and checks each rule. When one fires it stores the message and sends an empty, signed (VAPID) push.
-- The service worker wakes up, asks `GET /pending` what to show, and shows the notification. Sending the push empty means no payload encryption is needed.
+- The browser subscribes to push and sends the subscription and your alert list to `POST /subscribe`. A new device gets one push straight away ("Background alerts are on"). If the push service refuses it, the subscription is not kept.
+- A cron runs every minute, reads the price (Kraken), the fastest fee and the block height (mempool.space), and checks each rule. When one fires it stores the message under its own key and sends an empty, signed (VAPID) push.
+- The service worker wakes up, asks `GET /pending` what to show, and shows the notification. `/pending` only reads and deletes those message keys; it never rewrites the device's rules, so it can't undo what the cron just did. Sending the push empty means no payload encryption is needed.
 - Fired one-time alerts are removed. The "every new block" rule keeps going. Records expire after 60 days without an update.
 
 `node tests/worker.js` tests the rule logic, the input cleaning and the signing, and runs the whole flow against a fake store.
@@ -44,7 +44,8 @@ You need a free Cloudflare account and Node 20 or newer.
 ## Abuse limits
 
 - Only real web-push services (Google, Mozilla, Apple, Microsoft) are accepted as a push address, so nobody can point your Worker at someone else's website. Stored records are checked again before anything is sent.
-- `POST` calls must carry your `ALLOWED_ORIGIN`. Other programs can forge that header, so also enable the rate limiter block in `wrangler.toml` (the commented `[[unsafe.bindings]]` section) and keep `MAX_SUBS` low. Each device can follow at most 10 transactions and 30 addresses, lookups are shared between devices, and `MAX_LOOKUPS` caps how many a single minute may make.
+- `POST` calls must carry your `ALLOWED_ORIGIN`. Other programs can forge that header, so also enable the rate limiter block in `wrangler.toml` (the commented `[[unsafe.bindings]]` section) and keep `MAX_SUBS` low (1000 at most; that is all one KV list call can count).
+- A new subscription only counts once the push service has accepted a push to it, so made-up push addresses can't fill the device cap. Each device can follow at most 10 transactions and 30 addresses, lookups are shared between devices, and `MAX_LOOKUPS` caps how many a single minute may make.
 - A device's id is keyed with your private key, so knowing someone's push address does not let you read or clear their alerts.
 
 ## Honest limits

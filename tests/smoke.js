@@ -253,6 +253,40 @@ const { mocks, now } = require("./mocks");
   await down.goto(`http://localhost:${port}/index.html#/charts`); await down.waitForTimeout(5000);
   const loaded = await down.locator(".cc:not(.net) .cc-msg[style*='none']").count();
   checks.push(["8+ charts load without blockchain.info (" + loaded + ")", loaded >= 8]);
+  // Security review regressions, on a fresh page with its own storage
+  const sec = await browser.newPage({ viewport: { width: 1400, height: 1000 } }), secErr = [];
+  sec.on("pageerror", e => secErr.push(e.message));
+  const zpub = "zpub6rFR7y4Q2AijBEqTUquhVz398htDFrtymD9xYYfG1m4wAcvPhXNfE3EfH1r1ADqtfSdVCToUG868RvUUkgDKf31mGDtKsAYz2oz2AGutZYs";
+  const xpubB = "xpub6BosfCnifzxcFwrSzQiqu2DBVTshkCXacvNsWGYJVVhhawA7d4R5WSWGFNbi8Aw6ZRc1brxMyWMzG3DSSSSoekkudhUd9yLb6qx39T9nMdj";
+  await sec.addInitScript(() => { window.WebSocket = function () { this.close = () => {}; this.send = () => {}; }; });
+  await sec.route(/^https?:\/\/(?!localhost|127\.0\.0\.1)/, route => {
+    const m = mocks.find(x => x[0].test(route.request().url())); if (!m) return route.abort();
+    route.fulfill({ contentType: "application/json", headers: { "access-control-allow-origin": "*" }, body: JSON.stringify(m[1](route.request().url())) });
+  });
+  const HOSTILE_TX = "b".repeat(64); // an API answer with markup where a number belongs
+  await sec.route(new RegExp("/api/tx/" + HOSTILE_TX + "$"), route => route.fulfill({ contentType: "application/json", headers: { "access-control-allow-origin": "*" },
+    body: JSON.stringify({ txid: HOSTILE_TX, fee: 1000, weight: 800, vin: [], vout: [{ value: 5000 }], status: { confirmed: true, block_time: now - 600, block_height: '1"><img src=x id=injected><b data-x="' } }) }));
+  await sec.goto(`http://localhost:${port}/index.html#/overview`); await sec.waitForTimeout(800);
+  const chart = await sec.evaluate(() => {
+    const B = window.Bitline;
+    B.restoreBackup(JSON.stringify({ bitline: 1, data: { drawings: [{ k: "tl" }, { k: "h", p: 5 }, { k: "fib", a: [1, 2], b: [3, "x"] }], mode: { type: "constructor", osc: "toString", sma: true, cmp: "../x" }, interval: 7,
+      layouts: { ok: { interval: 60, mode: { type: "evil", ema: true }, draws: [{ k: "fib" }, { k: "h", p: 9 }], range: "<b>" } } } }));
+    const o = B.load();
+    return JSON.stringify({ d: o.drawings, m: o.mode, i: o.interval, l: o.layouts });
+  });
+  checks.push(["chart settings from a backup are checked field by field (" + chart + ")", chart === JSON.stringify({ d: [{ k: "h", p: 5 }], m: { sma: true }, l: { ok: { mode: { ema: true }, draws: [{ k: "h", p: 9 }], interval: 60 } } })]);
+  await sec.goto(`http://localhost:${port}/index.html#/market`); await sec.reload(); await sec.waitForTimeout(2500);
+  checks.push(["Market opens after restoring bad chart settings (" + secErr.length + " errors)", secErr.length === 0]);
+  await sec.evaluate(([z, x]) => { localStorage.setItem("bitline", JSON.stringify({ watchlist: [{ x: "wsh(sortedmulti(1," + z + "/1/*," + x + "))", n: "Bad" }, { a: "bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq", n: "Next" }] })); }, [zpub, xpubB]);
+  await sec.goto(`http://localhost:${port}/index.html#/portfolio`); await sec.reload(); await sec.waitForTimeout(2500);
+  const wlText = await sec.evaluate(() => document.getElementById("wlList").textContent);
+  checks.push(["a watchlist entry that can't be read doesn't stop the next one loading", /Unsupported key in descriptor/.test(wlText) && /0\.00400000 BTC/.test(wlText)]);
+  checks.push(["a descriptor with key origins and a checksum is accepted", await sec.evaluate(async ([z, x]) => {
+    const d = "wsh(sortedmulti(1,[d34db33f/48h/0h/0h/2h]" + z + "/<0;1>/*,[a0b1c2d3/48'/0'/0'/2']" + x + "/<0;1>/*))";
+    const n = await window.BitlineXpub.parse(d + "#" + window.BitlineXpub.descriptorChecksum(d)); return !!n.multi && n.nodes.length === 2; }, [zpub, xpubB])]);
+  await sec.goto(`http://localhost:${port}/index.html#/tx/${HOSTILE_TX}`); await sec.waitForTimeout(2000);
+  checks.push(["API data with markup where a number belongs is not turned into HTML", await sec.evaluate(() => !document.getElementById("injected") && /Transaction/.test(document.getElementById("detailTitle").textContent))]);
+  secErr.forEach(e => errors.push("security page: " + e));
   await browser.close(); server.close();
   let bad = errors.length;
   checks.forEach(([n, ok]) => { console.log((ok ? "ok   " : "FAIL ") + n); if (!ok) bad++; });

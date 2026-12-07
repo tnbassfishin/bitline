@@ -33,13 +33,16 @@
     ] }
   ];
 
+  var ORDER = ["Market", "Valuation", "Network and mining", "Supply", "Lightning"], lastGroup = "";
+  var GROUP = { "Market": "On the market", "Valuation": "On the market", "Network and mining": "On the chain", "Supply": "On the chain", "Lightning": "On the chain" };
+
   function tileHTML(t) {
     var id = t[0], extra = t[3], x = "";
     if (extra === "meter") x = '<div class="meter"><i id="ov-' + id + '-m"></i></div>';
     if (extra === "range") x = '<div class="rangebar" id="ov-' + id + '-r"><i></i><b></b></div><div class="range-l"><span id="ov-' + id + '-lo"></span><span id="ov-' + id + '-hi"></span></div>';
     if (extra === "spark") x = '<svg class="spark" id="ov-' + id + '-sp" viewBox="0 0 200 40" preserveAspectRatio="none"></svg>';
     if (extra === "gauge") x = '<svg class="gauge" id="ov-' + id + '-g" viewBox="0 0 120 66"></svg>';
-    return '<section class="card tile" id="tile-' + id + '"><div class="t-label"><svg><use href="#' + t[2] + '"/></svg>' + esc(t[1]) + '</div>' +
+    return '<section class="card tile" id="tile-' + id + '"><div class="t-label">' + esc(t[1]) + '</div>' +
       '<div class="t-big" id="ov-' + id + '">—</div><div class="t-sub" id="ov-' + id + '-s">&nbsp;</div>' + x + '</section>';
   }
 
@@ -67,8 +70,10 @@
         '<div class="t-sub ctr" id="ovHalvWhen">&nbsp;</div>' +
       '</section>' +
     '</div>' +
-    SECTIONS.map(function (s) {
-      return '<div class="sec"><div class="sec-head"><h2 class="section-title">' + esc(s.title) + '</h2>' + (s.note ? '<span class="muted">' + esc(s.note) + '</span>' : '') + '</div>' +
+    ORDER.map(function (t) { return SECTIONS.filter(function (s) { return s.title === t; })[0]; }).map(function (s) {
+      var g = GROUP[s.title], head = g !== lastGroup ? '<h2 class="group-title">' + esc(g) + '</h2>' : "";
+      lastGroup = g;
+      return head + '<div class="sec"><div class="sec-head"><h3 class="section-title sub">' + esc(s.title) + '</h3>' + (s.note ? '<span class="muted">' + esc(s.note) + '</span>' : '') + '</div>' +
         '<div class="tiles">' + s.tiles.map(tileHTML).join("") + '</div></div>';
     }).join("") +
     '<div class="sec"><div class="sec-head"><h2 class="section-title">Converter</h2></div>' +
@@ -318,8 +323,8 @@
     if (p && p > (ath || 0)) { ath = p; athT = Date.now() / 1000; }
     if (ath) {
       var dd = (p ? p / ath - 1 : 0) * 100, days = Math.floor((Date.now() / 1000 - athT) / 86400);
-      set("ath", F.usd0(ath), (p ? '<span class="' + (dd >= -0.5 ? "pos" : "neg") + '">' + (dd >= -0.5 ? "At the high" : F.pct(dd, 1) + " below") + "</span> · " : "") +
-        esc(new Date(athT * 1000).toLocaleDateString([], { month: "short", day: "numeric", year: "numeric" })) + (days > 0 ? " · " + F.int(days) + " days ago" : ""));
+      set("ath", F.usd0(ath), B.parts([p ? '<span class="' + (dd >= -0.5 ? "pos" : "neg") + '">' + (dd >= -0.5 ? "At the high" : F.pct(dd, 1) + " below") + "</span>" : "",
+        esc(new Date(athT * 1000).toLocaleDateString([], { month: "short", day: "numeric", year: "numeric" })), days > 0 ? esc(F.int(days) + " days ago") : ""]));
       meter("ath", p ? p / ath * 100 : 0);
     }
     var hi = g && g.high_24h && g.high_24h.usd, lo = g && g.low_24h && g.low_24h.usd;
@@ -350,7 +355,7 @@
     if (C.fees) set("fee", small(F.rate(C.fees.fastestFee), "sat/vB"), p ? "about " + F.usdSmall(C.fees.fastestFee * 140 / 1e8 * p) + " for a typical payment" : "");
     if (C.mempool) {
       var bl = Math.max(1, Math.ceil((C.mempool.vsize || 0) / 1e6));
-      set("mp", F.int(C.mempool.count) + "<small>txs</small>", F.vb(C.mempool.vsize) + " · about " + F.int(bl) + (bl === 1 ? " block" : " blocks") + " to clear");
+      set("mp", F.int(C.mempool.count) + "<small>txs</small>", B.parts([esc(F.vb(C.mempool.vsize)), esc("about " + F.int(bl) + (bl === 1 ? " block" : " blocks") + " to clear")]));
       meter("mp", C.mempool.usage && C.mempool.max ? C.mempool.usage / C.mempool.max * 100 : bl * 2);
     }
     if (h) {
@@ -360,7 +365,7 @@
     var feeSats = blocks.reduce(function (s, b) { return s + ((b.extras && b.extras.totalFees) || 0); }, 0);
     if (blocks.length && feeSats) {
       var revSats = blocks.reduce(function (s, b) { var x = b.extras || {}; return s + (x.reward != null ? x.reward : B.subsidy(b.height) + (x.totalFees || 0)); }, 0);
-      set("fees", small(F.fixed(feeSats / 1e8, 2), "BTC"), (p ? F.usd0(feeSats / 1e8 * p) + " · " : "") + (feeSats / revSats * 100).toFixed(1) + "% of miner revenue");
+      set("fees", small(F.fixed(feeSats / 1e8, 2), "BTC"), B.parts([p ? esc(F.usd0(feeSats / 1e8 * p)) : "", esc((feeSats / revSats * 100).toFixed(1) + "% of miner revenue")]));
       if (p) set("rev", usdShort(revSats / 1e8 * p), F.fixed(revSats / 1e8, 1) + " BTC" + (day.complete ? "" : " so far"));
       if (p && C.hr && day.complete) {
         var hp = revSats / 1e8 * p / (C.hr.hashrate / 1e15);
@@ -377,7 +382,7 @@
       var infl = B.subsidy(h + 1) * 52560 / sup * 100;
       set("infl", small(infl.toFixed(2), "%"), "new supply per year at today's block reward");
       var eraN = Math.floor(h / 210000) + 1;
-      set("era", small(eraN, "of 33"), ((h % 210000) / 2100).toFixed(1) + "% through · reward " + F.fixed(B.subsidy(h) / 1e8, 3) + " BTC");
+      set("era", small(eraN, "of 33"), B.parts([esc(((h % 210000) / 2100).toFixed(1) + "% through"), esc("reward " + F.fixed(B.subsidy(h) / 1e8, 3) + " BTC")]));
       meter("era", (h % 210000) / 2100);
     }
 
@@ -412,7 +417,7 @@
     if (ln) {
       set("lncap", small(F.fixed(ln.total_capacity / 1e8, 0), "BTC"), p ? "about " + usdShort(ln.total_capacity / 1e8 * p).replace(/<\/?small>/g, "") : "");
       set("lnch", F.int(ln.channel_count), "average " + F.fixed(ln.avg_capacity / 1e8, 3) + " BTC each");
-      set("lnnodes", F.int(ln.node_count), F.int(ln.tor_nodes) + " on Tor · " + F.int(ln.clearnet_nodes) + " on the clear net");
+      set("lnnodes", F.int(ln.node_count), B.parts([esc(F.int(ln.tor_nodes) + " on Tor"), esc(F.int(ln.clearnet_nodes) + " on the clear net")]));
     }
 
     if (document.activeElement && ["cSat", "cUsd", "cBtc"].indexOf(document.activeElement.id) < 0) convert(lastEdited);

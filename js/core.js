@@ -116,6 +116,8 @@
     time: function (ts) { return new Date(ts * 1000).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }); }
   };
 
+  // Join already-escaped fragments as separate parts divided by a hairline (no middle dots)
+  B.parts = function (a) { return a.filter(Boolean).map(function (x) { return '<span class="pt">' + x + '</span>'; }).join(""); };
   B.esc = function (s) {
     return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
       return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];

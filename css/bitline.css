@@ -1195,3 +1195,10 @@ kbd { font: 600 12px var(--font); padding: 2px 7px; border-radius: 5px; backgrou
 .seg [aria-pressed="true"], .seg .on { color: var(--accent-text, var(--accent)); }
 .rail-track { border-bottom-color: var(--gold-line); }
 .tiles > .card, .tile.card, .tiles .tile { border-top-width: 1px; border-top-color: var(--sep); }
+
+/* Timechain rings: gold, copper, steel */
+:root { --ring-1: #c9a24a; --ring-2: #a9744a; --ring-3: #7f93a8; }
+:root[data-theme="light"] { --ring-1: #8f6f1c; --ring-2: #8a5a30; --ring-3: #4f6478; }
+@media (prefers-color-scheme: light) { :root:not([data-theme="dark"]) { --ring-1: #8f6f1c; --ring-2: #8a5a30; --ring-3: #4f6478; } }
+.dial-fg { stroke-width: 5px; }
+.dial-bg { opacity: .35; }

@@ -355,7 +355,7 @@ button.cube:hover { transform: translateY(-3px); }
 /* ── Block clock (full screen) ─────────────────────────────── */
 #clock {
   position: fixed; inset: 0; z-index: 100; display: none; flex-direction: column; align-items: center; justify-content: center;
-  text-align: center; padding: 24px; background: radial-gradient(900px 520px at 50% 36%, rgba(247, 147, 26, .14), transparent 70%), var(--bg); color: var(--label); cursor: default;
+  text-align: center; padding: 24px; background: var(--bg); color: var(--label); cursor: default;
 }
 #clock.on { display: flex; animation: fade .4s ease both; }
 .k-label { font-size: clamp(14px, 2vw, 24px); color: var(--label-2); margin-bottom: 1vh; font-weight: 500; }

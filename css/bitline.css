@@ -1501,3 +1501,31 @@ button.more-row:hover { background: var(--fill-2); }
   .hubtabs button { flex: 1; padding: 8px 6px; }
   .tb-mob { margin-left: auto; }
 }
+
+/* ── Phone: put what people open the app for first ─────────── */
+@media (max-width: 820px) {
+  /* Dashboard: price, then the mempool and recent blocks, then the rest */
+  #v-overview .stack > * { order: 9; }
+  #v-overview .hero-row { display: contents; }
+  #v-overview .hero-row > .card { background: var(--card); box-shadow: var(--shadow); border-radius: var(--radius); border: 0; }
+  #v-overview .pricecard { order: 1; }
+  #v-overview .pulse { order: 2; }
+  #v-overview .heroblock { order: 3; }
+  #v-overview .heroring { order: 4; }
+  #v-overview .ov-jumps { order: 5; }
+  #v-overview .hb-recent { display: none; }
+  #v-overview .heroblock .t-rows { margin-top: 12px; }
+  .pl-fees b { font-size: 18px; }
+  .pl-blocks i { height: 36px; }
+
+  /* Mempool: fees and queue first; the live mining detail after */
+  #v-mempool .stack > .tiles { display: contents; }
+  #v-mempool .stack > *, #v-mempool .stack > .tiles > .tile { order: 9; }
+  #v-mempool .stack > .card:nth-child(4) { order: 1; }
+  #v-mempool .stack > .tiles > .tile:first-child { order: 2; }
+  #v-mempool .stack > .card:nth-child(3) { order: 3; }
+  #v-mempool .stack > .card:nth-child(1) { order: 4; }
+  #v-mempool .stack > .card:nth-child(2) { order: 5; }
+  .mn-grid em { white-space: normal; overflow: visible; text-overflow: clip; }
+  .strip { padding: 26px 14px 16px; }
+}

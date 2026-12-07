@@ -22,8 +22,8 @@
 <title>Bitline – Bitcoin live</title>
 <link rel="icon" href="logo.svg?v=2" type="image/svg+xml">
 <link rel="icon" href="apple-touch-icon.png?v=2" type="image/png" sizes="180x180">
-<link rel="stylesheet" href="css/bitline.css?v=3e39f31">
-<script src="js/core.js?v=3e39f31"></script>
+<link rel="stylesheet" href="css/bitline.css?v=mine1">
+<script src="js/core.js?v=mine1"></script>
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -183,6 +183,43 @@
       <!-- Mempool -->
       <section class="view" id="v-mempool" aria-label="Mempool" hidden>
         <div class="stack">
+          <section class="card mining" id="mining" aria-label="Block being mined">
+            <div class="card-head">
+              <h2>Mining now</h2>
+              <span class="muted" id="mnSub">Waiting for the network…</span>
+              <button class="snd" id="sndBtn" type="button" aria-pressed="true" title="Play a sound whenever a block is mined">
+                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z"/><path class="w" d="M15.5 8.5a5 5 0 0 1 0 7"/><path class="w" d="M18.5 5.5a9 9 0 0 1 0 13"/><path class="x" d="m16 9 5 6m0-6-5 6"/></svg>
+                <span id="sndTxt">Sound on</span>
+              </button>
+            </div>
+            <div class="mn-found" id="mnFound" role="status" aria-live="polite"></div>
+            <div class="mn-body">
+              <div class="mn-clock">
+                <div class="mn-ring">
+                  <svg viewBox="0 0 120 120" aria-hidden="true">
+                    <circle class="trk" cx="60" cy="60" r="54"/>
+                    <circle class="bar" id="mnArc" cx="60" cy="60" r="54" stroke-dasharray="339.292" stroke-dashoffset="339.292" transform="rotate(-90 60 60)"/>
+                    <g id="mnDot"><circle class="dot" cx="60" cy="6" r="4.5"/></g>
+                  </svg>
+                  <div class="mn-time"><b id="mnElapsed">0:00</b><span>since last block</span></div>
+                </div>
+                <div class="mn-note" id="mnNote">—</div>
+              </div>
+              <div class="mn-side">
+                <div class="mn-target"><span class="t-label">Block</span><b id="mnHeight">—</b><span class="mn-hash" id="mnHash" aria-hidden="true"></span><span class="mn-need" id="mnNeed"></span></div>
+                <div class="mn-grid">
+                  <div><span>Hashes tried so far</span><b id="mnTried">—</b><em id="mnRate">—</em></div>
+                  <div><span>Projected reward</span><b id="mnReward">—</b><em id="mnRewardU">—</em></div>
+                  <div><span>Fees in the block</span><b id="mnFees">—</b><em id="mnFeeRange">—</em></div>
+                  <div><span>Transactions</span><b id="mnTx">—</b><em id="mnSize">—</em></div>
+                  <div><span>Block space used</span><b id="mnFull">—</b><i class="mn-bar"><u id="mnFullBar"></u></i></div>
+                  <div><span>Lands in the next minute</span><b id="mnOdds">—</b><em>Block times are random</em></div>
+                  <div><span>Difficulty</span><b id="mnDiff">—</b><em id="mnDiffSub">—</em></div>
+                  <div><span>Previous block</span><b id="mnPrev">—</b><em id="mnPrevSub">—</em></div>
+                </div>
+              </div>
+            </div>
+          </section>
           <section class="card">
             <div class="card-head"><h2>Waiting and confirmed</h2><span class="muted">Left of the line: blocks waiting to be mined. Right: the newest mined blocks.</span></div>
             <div class="strip" id="strip">
@@ -311,13 +348,13 @@
 </div>
 
 <script src="js/vendor/lightweight-charts.standalone.production.js"></script>
-<script src="js/market.js?v=3e39f31"></script>
-<script src="js/chain.js?v=3e39f31"></script>
-<script src="js/blocks.js?v=3e39f31"></script>
-<script src="js/mempool.js?v=3e39f31"></script>
-<script src="js/stats.js?v=3e39f31"></script>
-<script src="js/overview.js?v=3e39f31"></script>
-<script src="js/timechain.js?v=3e39f31"></script>
-<script src="js/app.js?v=3e39f31"></script>
+<script src="js/market.js?v=mine1"></script>
+<script src="js/chain.js?v=mine1"></script>
+<script src="js/blocks.js?v=mine1"></script>
+<script src="js/mempool.js?v=mine1"></script>
+<script src="js/stats.js?v=mine1"></script>
+<script src="js/overview.js?v=mine1"></script>
+<script src="js/timechain.js?v=mine1"></script>
+<script src="js/app.js?v=mine1"></script>
 </body>
 </html>

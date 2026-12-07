@@ -417,7 +417,7 @@
     tool = tool === t ? null : t; anchor = null;
     [].forEach.call(document.querySelectorAll("#dtools [data-tool]"), function (b) { b.setAttribute("aria-pressed", String(b.dataset.tool === tool)); });
     $("chart").style.cursor = tool ? "crosshair" : "";
-    $("dhint").textContent = tool === "h" ? "Click to place a line" : tool === "replay" ? "Click a bar to start from" : tool ? "Click two points" : "";
+    $("dhint").textContent = tool === "h" ? "Click to place a line" : tool === "replay" ? "Click a bar to start from" : tool === "alert" ? "Click the price to alert at" : tool ? "Click two points" : "";
   }
   chart.subscribeClick(function (p) {
     if (tool === "replay" && p.point) {
@@ -427,6 +427,11 @@
       return;
     }
     if (!tool || !p.point) return;
+    if (tool === "alert") {
+      var ap = candles.coordinateToPrice(p.point.y);
+      if (ap > 0 && lastPrice !== null) { alerts.push({ coin: "BTC", price: Math.round(ap * 100) / 100, dir: ap > lastPrice ? "above" : "below" }); B.askNotify(); renderAlerts(); save(); }
+      setTool(null); return;
+    }
     var price = candles.coordinateToPrice(p.point.y), time = p.time || chart.timeScale().coordinateToTime(p.point.x);
     if (price == null) return;
     if (tool === "h") { var d = { k: "h", p: price }; draws.push(d); paintDraw(d); saveDraw(); setTool(null); return; }
@@ -518,6 +523,34 @@
     var url = shareLink();
     (navigator.clipboard && navigator.clipboard.writeText ? navigator.clipboard.writeText(url) : Promise.reject()).then(function () { B.toast("Link copied"); }, function () { window.prompt("Copy this link", url); });
   });
+
+  // ── Saved layouts: timeframe, indicators, chart type and drawings under a name ──
+  var layouts = B.load().layouts || {};
+  function layOptions(sel) {
+    $("clay").innerHTML = '<option value="">Layouts</option>' + Object.keys(layouts).map(function (n) { return '<option value="' + B.esc(n) + '">' + B.esc(n) + '</option>'; }).join("");
+    $("clay").value = sel || "";
+  }
+  function layApply(n) {
+    var L = layouts[n]; if (!L) return;
+    Object.assign(mode, L.mode);
+    clearDraw(); draws = (L.draws || []).slice(); draws.forEach(paintDraw); saveDraw();
+    pendingRange = L.range || null; markRange();
+    applyMode(); save();
+    if (L.interval && L.interval !== interval) setTf(L.interval);
+  }
+  if ($("clay")) {
+    layOptions();
+    $("clay").addEventListener("change", function () { if (this.value) layApply(this.value); });
+    $("lSave").addEventListener("click", function () {
+      var n = (window.prompt("Name this layout") || "").trim().slice(0, 30); if (!n) return;
+      layouts[n] = { interval: interval, mode: JSON.parse(JSON.stringify(mode)), draws: JSON.parse(JSON.stringify(draws)), range: pendingRange };
+      B.save({ layouts: layouts }); layOptions(n); B.toast("Layout saved");
+    });
+    $("lDel").addEventListener("click", function () {
+      var n = $("clay").value; if (!n) { B.toast("Pick a layout to delete."); return; }
+      delete layouts[n]; B.save({ layouts: layouts }); layOptions();
+    });
+  }
 
   function applyMode() {
     sSma.applyOptions({ visible: mode.sma });
@@ -743,7 +776,10 @@
         '</span><button data-i="' + i + '" type="button" aria-label="Remove alert">×</button></div>';
     }).join("") : '<div class="al empty">No alerts yet.</div>';
     B.priceAlerts = alerts.length; B.emit("alertcount");
+    alertLines.forEach(function (l) { try { candles.removePriceLine(l); } catch (e) {} });
+    alertLines = alerts.map(function (a) { return candles.createPriceLine({ price: a.price, color: "#ff9f0a", lineWidth: 1, lineStyle: 0, axisLabelVisible: true, title: "Alert" }); });
   }
+  var alertLines = [];
   function checkAlerts(p) {
     var hit = false;
     alerts = alerts.filter(function (a) {

@@ -1,0 +1,15 @@
+name = "bitline-alerts"
+main = "src/index.mjs"
+compatibility_date = "2025-01-01"
+
+[triggers]
+crons = ["* * * * *"]
+
+[[kv_namespaces]]
+binding = "SUBS"
+id = "REPLACE_WITH_YOUR_KV_NAMESPACE_ID"
+
+[vars]
+ALLOWED_ORIGIN = "https://tnbassfishin.github.io"
+VAPID_SUBJECT = "mailto:you@example.com"
+VAPID_PUBLIC_KEY = "REPLACE_WITH_PUBLIC_KEY"

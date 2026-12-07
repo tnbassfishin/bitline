@@ -1,0 +1,76 @@
+/* Tests the background-alert Worker's logic: rule checks, input cleaning and VAPID signing. No network needed. */
+const path = require("path");
+(async () => {
+  const { evaluate, cleanRules, neededState } = await import(path.join(__dirname, "../worker/src/rules.mjs"));
+  const { vapidHeader, importPrivate, b64u, fromB64u } = await import(path.join(__dirname, "../worker/src/vapid.mjs"));
+  const checks = [];
+  const ok = (n, c) => checks.push([n, !!c]);
+
+  let r = evaluate([{ t: "price", dir: "above", v: 70000 }, { t: "price", dir: "below", v: 50000 }], { price: 71000 });
+  ok("price above fires once, the other stays", r.fired.length === 1 && r.keep.length === 1 && r.keep[0].dir === "below");
+  r = evaluate([{ t: "feeBelow", v: 5 }, { t: "feeAbove", v: 100 }], { fee: 3 });
+  ok("fee below fires", r.fired.length === 1 && /fell below 5/.test(r.fired[0].body) && r.keep.length === 1);
+  r = evaluate([{ t: "height", v: 900000 }], { height: 899999 }); ok("height not yet", r.fired.length === 0 && r.keep.length === 1);
+  r = evaluate([{ t: "height", v: 900000 }], { height: 900001 }); ok("height reached", r.fired.length === 1 && r.keep.length === 0);
+  r = evaluate([{ t: "block" }], { height: 100 }); ok("block rule only records the first height", r.fired.length === 0 && r.keep[0].last === 100);
+  r = evaluate([{ t: "block", last: 100 }], { height: 101 }); ok("block rule fires on a new block and repeats", r.fired.length === 1 && r.keep[0].last === 101);
+  const id = "a".repeat(64);
+  r = evaluate([{ t: "tx", v: id }], { tx: { [id]: true } }); ok("tx confirmation fires and is dropped", r.fired.length === 1 && r.keep.length === 0);
+  r = evaluate([{ t: "addr", v: "bc1qxyz", n: 3 }], { addr: { bc1qxyz: 4 } }); ok("address activity fires and keeps watching", r.fired.length === 1 && r.keep[0].n === 4);
+  r = evaluate([{ t: "price", dir: "above", v: 1 }], {}); ok("missing data fires nothing", r.fired.length === 0 && r.keep.length === 1);
+
+  const cleaned = cleanRules([{ t: "price", dir: "above", v: "65000" }, { t: "evil", v: 1 }, { t: "tx", v: "nothex" }, { t: "height", v: 1.5 }, { t: "block" }, null, { t: "feeAbove", v: -3 }]);
+  ok("cleaning keeps only valid rules", cleaned.length === 2 && cleaned[0].v === 65000 && cleaned[1].t === "block");
+  ok("rules are capped", cleanRules(Array.from({ length: 200 }, () => ({ t: "block" }))).length === 50);
+  const need = neededState([{ t: "tx", v: id }, { t: "tx", v: id }, { t: "addr", v: "x" }]); ok("needed state dedupes", need.tx.length === 1 && need.addr.length === 1);
+
+  // VAPID: sign, then verify the JWT with the public key
+  const kp = await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, true, ["sign", "verify"]);
+  const jwk = await crypto.subtle.exportKey("jwk", kp.privateKey), pub = b64u(await crypto.subtle.exportKey("raw", kp.publicKey));
+  const header = await vapidHeader("https://fcm.googleapis.com/fcm/send/abc", "mailto:a@b.co", await importPrivate(jwk), pub, 1700000000000);
+  const m = /^vapid t=([^.]+)\.([^.]+)\.([^,]+), k=(.+)$/.exec(header);
+  ok("vapid header shape", m && m[4] === pub);
+  const claims = JSON.parse(Buffer.from(fromB64u(m[2])).toString());
+  ok("vapid claims", claims.aud === "https://fcm.googleapis.com" && claims.sub === "mailto:a@b.co" && claims.exp === 1700000000 + 12 * 3600);
+  const valid = await crypto.subtle.verify({ name: "ECDSA", hash: "SHA-256" }, kp.publicKey, fromB64u(m[3]), new TextEncoder().encode(m[1] + "." + m[2]));
+  ok("vapid signature verifies", valid);
+  ok("vapid public key is a 65-byte uncompressed point", fromB64u(pub).length === 65 && fromB64u(pub)[0] === 4);
+
+  // End to end with a fake KV store and a fake network
+  const worker = (await import(path.join(__dirname, "../worker/src/index.mjs")));
+  const store = new Map();
+  const env = {
+    SUBS: { get: async (k, t) => store.has(k) ? (t === "json" ? JSON.parse(store.get(k)) : store.get(k)) : null, put: async (k, v) => { store.set(k, v); }, delete: async (k) => { store.delete(k); },
+      list: async ({ prefix }) => ({ keys: [...store.keys()].filter(k => k.startsWith(prefix)).map(name => ({ name })), list_complete: true }) },
+    VAPID_PRIVATE_JWK: JSON.stringify(jwk), VAPID_PUBLIC_KEY: pub, VAPID_SUBJECT: "mailto:a@b.co", ALLOWED_ORIGIN: "https://example.test"
+  };
+  const pushes = [], realFetch = globalThis.fetch;
+  globalThis.fetch = async (u, o) => {
+    u = String(u);
+    if (u.includes("kraken.com")) return new Response(JSON.stringify({ result: { XXBTZUSD: { c: ["71000", "1"] } } }));
+    if (u.includes("fees/recommended")) return new Response(JSON.stringify({ fastestFee: 12 }));
+    if (u.includes("blocks/tip/height")) return new Response("900001");
+    if (u.includes("push.example.test")) { pushes.push({ u, o }); return new Response(null, { status: 201 }); }
+    return new Response("{}", { status: 404 });
+  };
+  const sub = await worker.default.fetch(new Request("https://w.test/subscribe", { method: "POST", body: JSON.stringify({ subscription: { endpoint: "https://push.example.test/abc" }, rules: [{ t: "price", dir: "above", v: 70000 }, { t: "block" }] }) }), env);
+  const sid = (await sub.json()).id, id2 = sid;
+  ok("subscribe stores a record", /^[0-9a-f]{32}$/.test(sid) && store.has("sub:" + sid));
+  ok("cors header uses the allowed origin", sub.headers.get("access-control-allow-origin") === "https://example.test");
+  await worker.run(env);
+  ok("a due rule sends one empty push with a VAPID header", pushes.length === 1 && /^vapid t=/.test(pushes[0].o.headers.Authorization) && pushes[0].o.body === undefined);
+  const pend = await (await worker.default.fetch(new Request("https://w.test/pending?id=" + sid), env)).json();
+  ok("pending returns the message once", pend.items.length === 1 && /rose above \$70,000/.test(pend.items[0].body));
+  const again = await (await worker.default.fetch(new Request("https://w.test/pending?id=" + sid), env)).json();
+  ok("pending is cleared after reading", again.items.length === 0);
+  await worker.run(env);
+  ok("a fired one-shot rule does not fire twice", pushes.length === 1);
+  const bad2 = await worker.default.fetch(new Request("https://w.test/subscribe", { method: "POST", body: JSON.stringify({ subscription: { endpoint: "http://insecure.test" }, rules: [] }) }), env);
+  ok("non-https endpoints are refused", bad2.status === 400);
+  await worker.default.fetch(new Request("https://w.test/unsubscribe", { method: "POST", body: JSON.stringify({ id: sid }) }), env);
+  ok("unsubscribe deletes the record", !store.has("sub:" + sid));
+  globalThis.fetch = realFetch;
+
+  let bad = 0; checks.forEach(([n, c]) => { console.log((c ? "ok   " : "FAIL ") + n); if (!c) bad++; });
+  process.exit(bad ? 1 : 0);
+})();

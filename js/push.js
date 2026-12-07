@@ -1,0 +1,58 @@
+/* Bitline background alerts: sends your alert list to your own Worker so a push can reach you with the tab closed. */
+(function () {
+  "use strict";
+  var B = window.Bitline, $ = B.$, cfg = window.BITLINE_PUSH || {};
+  var ready = cfg.url && cfg.publicKey && "serviceWorker" in navigator && "PushManager" in window && "Notification" in window && location.protocol === "https:";
+  if (!ready) return;
+  $("bgBox").hidden = false; $("noBg").hidden = true;
+
+  function key(b64) { var p = "=".repeat((4 - b64.length % 4) % 4), s = atob((b64 + p).replace(/-/g, "+").replace(/_/g, "/")); return Uint8Array.from(s, function (c) { return c.charCodeAt(0); }); }
+  function rules() {
+    var st = B.load(), r = [];
+    (st.alerts || []).forEach(function (a) { if (a.price > 0) r.push({ t: "price", dir: a.dir, v: a.price }); });
+    (st.netAlerts || []).forEach(function (a) {
+      if (a.kind === "feeBelow" || a.kind === "feeAbove" || a.kind === "height") r.push({ t: a.kind, v: a.v });
+      else if (a.kind === "tx") r.push({ t: "tx", v: a.v });
+      else if (a.kind === "addr") r.push({ t: "addr", v: a.v, n: a.n || 0 });
+    });
+    if (st.blockNotify) r.push({ t: "block" });
+    return r;
+  }
+  function post(path, body) { return fetch(cfg.url.replace(/\/$/, "") + path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }); }
+  function tellSw(reg, id) { var w = reg.active || navigator.serviceWorker.controller; if (w) w.postMessage({ type: "push-config", url: cfg.url, id: id }); }
+
+  var timer = null;
+  function sync() {
+    clearTimeout(timer);
+    timer = setTimeout(function () {
+      if (!B.load().push) return;
+      navigator.serviceWorker.ready.then(function (reg) { return reg.pushManager.getSubscription(); }).then(function (sub) {
+        if (sub) return post("/subscribe", { subscription: sub.toJSON(), rules: rules() });
+      }).catch(function () {});
+    }, 1500);
+  }
+  function note(t) { $("bgNote").textContent = t; }
+  function show() { var on = !!B.load().push; $("bgOn").checked = on; note(on ? "On. Your alerts are checked every minute, even with Bitline closed." : "Sends your alert list (not your portfolio or anything else) to the alert service."); }
+
+  $("bgOn").addEventListener("change", function () {
+    var box = this;
+    if (!box.checked) {
+      var st = B.load().push;
+      navigator.serviceWorker.ready.then(function (reg) { return reg.pushManager.getSubscription(); }).then(function (sub) { if (sub) sub.unsubscribe(); if (st) post("/unsubscribe", { id: st.id }); }).catch(function () {});
+      B.save({ push: null }); show(); return;
+    }
+    Notification.requestPermission().then(function (perm) {
+      if (perm !== "granted") { box.checked = false; note("Notifications are blocked for this site. Allow them in your browser's settings."); return; }
+      return navigator.serviceWorker.ready.then(function (reg) {
+        return reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key(cfg.publicKey) }).then(function (sub) {
+          return post("/subscribe", { subscription: sub.toJSON(), rules: rules() }).then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); }).then(function (j) {
+            B.save({ push: { id: j.id } }); tellSw(reg, j.id); show(); B.toast("Background alerts are on");
+          });
+        });
+      });
+    }).catch(function () { box.checked = false; note("Couldn't turn that on. Check the alert service and try again."); });
+  });
+  B.on("alertcount", sync); B.on("netalerts", sync);
+  show();
+  if (B.load().push) navigator.serviceWorker.ready.then(function (reg) { tellSw(reg, B.load().push.id); });
+})();

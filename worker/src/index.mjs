@@ -1,0 +1,86 @@
+// Bitline background alerts: a Cloudflare Worker that checks your alert rules every minute and sends a web push.
+// The push carries no text (so no encryption is needed); the service worker then asks /pending what to show.
+import { evaluate, neededState, cleanRules } from "./rules.mjs";
+import { importPrivate, vapidHeader } from "./vapid.mjs";
+
+const json = (o, status = 200, extra = {}) => new Response(JSON.stringify(o), { status, headers: { "content-type": "application/json", ...extra } });
+const hex = (buf) => [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, "0")).join("");
+const subId = async (endpoint) => hex(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(endpoint))).slice(0, 32);
+
+function cors(env) { return { "access-control-allow-origin": env.ALLOWED_ORIGIN || "*", "access-control-allow-headers": "content-type", "access-control-allow-methods": "GET,POST,OPTIONS" }; }
+
+export default {
+  async fetch(req, env) {
+    const h = cors(env), url = new URL(req.url);
+    if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: h });
+    try {
+      if (url.pathname === "/subscribe" && req.method === "POST") {
+        const raw = await req.text();
+        if (raw.length > 20000) return json({ error: "too large" }, 413, h);
+        const b = JSON.parse(raw), sub = b.subscription;
+        if (!sub || typeof sub.endpoint !== "string" || !/^https:\/\//.test(sub.endpoint)) return json({ error: "bad subscription" }, 400, h);
+        const id = await subId(sub.endpoint), old = await env.SUBS.get("sub:" + id, "json");
+        const rules = cleanRules(b.rules);
+        // keep the block counter and address counts the Worker already knows
+        const merged = rules.map(r => {
+          if (!old) return r;
+          if (r.t === "block") return old.rules.find(x => x.t === "block") || r;
+          if (r.t === "addr") { const o = old.rules.find(x => x.t === "addr" && x.v === r.v); return o ? { ...r, n: Math.max(r.n, o.n) } : r; }
+          return r;
+        });
+        await env.SUBS.put("sub:" + id, JSON.stringify({ subscription: { endpoint: sub.endpoint }, rules: merged, pending: old ? old.pending : [] }), { expirationTtl: 60 * 86400 });
+        return json({ id }, 200, h);
+      }
+      if (url.pathname === "/unsubscribe" && req.method === "POST") {
+        const { id } = await req.json();
+        if (/^[0-9a-f]{32}$/.test(id)) await env.SUBS.delete("sub:" + id);
+        return json({ ok: true }, 200, h);
+      }
+      if (url.pathname === "/pending" && req.method === "GET") {
+        const id = url.searchParams.get("id") || "";
+        if (!/^[0-9a-f]{32}$/.test(id)) return json({ items: [] }, 200, h);
+        const rec = await env.SUBS.get("sub:" + id, "json");
+        if (!rec) return json({ items: [] }, 200, h);
+        const items = rec.pending || []; rec.pending = [];
+        await env.SUBS.put("sub:" + id, JSON.stringify(rec), { expirationTtl: 60 * 86400 });
+        return json({ items }, 200, h);
+      }
+      return json({ ok: true, name: "bitline-alerts" }, 200, h);
+    } catch (e) { return json({ error: "bad request" }, 400, h); }
+  },
+
+  async scheduled(event, env, ctx) { ctx.waitUntil(run(env)); }
+};
+
+async function get(url) { const r = await fetch(url); if (!r.ok) throw new Error(url + " " + r.status); return r.json(); }
+
+export async function run(env) {
+  const [price, fee, height] = await Promise.all([
+    get("https://api.kraken.com/0/public/Ticker?pair=XBTUSD").then(j => +Object.values(j.result)[0].c[0]).catch(() => null),
+    get("https://mempool.space/api/v1/fees/recommended").then(j => j.fastestFee).catch(() => null),
+    get("https://mempool.space/api/blocks/tip/height").catch(() => null)
+  ]);
+  const key = await importPrivate(JSON.parse(env.VAPID_PRIVATE_JWK));
+  let cursor;
+  do {
+    const page = await env.SUBS.list({ prefix: "sub:", cursor, limit: 200 });
+    cursor = page.list_complete ? undefined : page.cursor;
+    for (const k of page.keys) {
+      const rec = await env.SUBS.get(k.name, "json"); if (!rec || !rec.rules.length) continue;
+      const need = neededState(rec.rules), state = { price, fee, height, tx: {}, addr: {} };
+      await Promise.all([
+        ...need.tx.map(id => get("https://mempool.space/api/tx/" + id + "/status").then(s => { state.tx[id] = !!s.confirmed; }).catch(() => {})),
+        ...need.addr.map(a => get("https://mempool.space/api/address/" + a).then(s => { state.addr[a] = s.chain_stats.tx_count + s.mempool_stats.tx_count; }).catch(() => {}))
+      ]);
+      const { fired, keep } = evaluate(rec.rules, state);
+      const changed = fired.length || JSON.stringify(keep) !== JSON.stringify(rec.rules);
+      if (!changed) continue;
+      rec.rules = keep; rec.pending = [...(rec.pending || []), ...fired].slice(-10);
+      await env.SUBS.put(k.name, JSON.stringify(rec), { expirationTtl: 60 * 86400 });
+      if (fired.length) {
+        const res = await fetch(rec.subscription.endpoint, { method: "POST", headers: { TTL: "3600", Urgency: "high", Authorization: await vapidHeader(rec.subscription.endpoint, env.VAPID_SUBJECT || "mailto:admin@example.com", key, env.VAPID_PUBLIC_KEY) } }).catch(() => null);
+        if (res && (res.status === 404 || res.status === 410)) await env.SUBS.delete(k.name);
+      }
+    }
+  } while (cursor);
+}

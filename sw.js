@@ -14,3 +14,20 @@ self.addEventListener("fetch", function (e) {
     return res;
   }).catch(function () { return caches.match(req).then(function (hit) { return hit || caches.match("index.html"); }); }));
 });
+
+// Background alerts: the push carries no text, so ask the alert service what to show.
+self.addEventListener("message", function (e) {
+  if (e.data && e.data.type === "push-config") e.waitUntil(caches.open("bitline-push").then(function (c) { return c.put("config", new Response(JSON.stringify({ url: e.data.url, id: e.data.id }))); }));
+});
+self.addEventListener("push", function (e) {
+  e.waitUntil(caches.open("bitline-push").then(function (c) { return c.match("config"); }).then(function (r) { return r ? r.json() : null; }).then(function (cfg) {
+    if (!cfg) return [{ title: "Bitline", body: "You have an alert." }];
+    return fetch(cfg.url.replace(/\/$/, "") + "/pending?id=" + encodeURIComponent(cfg.id)).then(function (res) { return res.json(); }).then(function (j) { return j.items && j.items.length ? j.items : [{ title: "Bitline", body: "You have an alert." }]; }).catch(function () { return [{ title: "Bitline", body: "You have an alert." }]; });
+  }).then(function (items) {
+    return Promise.all(items.slice(0, 5).map(function (it) { return self.registration.showNotification(it.title || "Bitline", { body: it.body || "", icon: "icon-192.png", badge: "icon-192.png", tag: it.title + it.body }); }));
+  }));
+});
+self.addEventListener("notificationclick", function (e) {
+  e.notification.close();
+  e.waitUntil(self.clients.matchAll({ type: "window", includeUncontrolled: true }).then(function (list) { return list.length ? list[0].focus() : self.clients.openWindow("./"); }));
+});

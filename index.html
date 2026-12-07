@@ -71,16 +71,11 @@
     </div>
     <nav class="sb-nav" aria-label="Sections">
       <button class="sb-item sb-pal" id="palBtn" type="button"><svg><use href="#i-search"/></svg><span>Search or jump…</span><kbd>⌘K</kbd></button>
-      <div class="sb-head">Bitcoin</div>
-      <button class="sb-item" data-view="overview" type="button"><svg><use href="#i-grid"/></svg>Overview</button>
-      <button class="sb-item" data-view="timechain" type="button"><svg><use href="#i-dial"/></svg>Timechain</button>
-      <button class="sb-item" data-view="market" type="button"><svg><use href="#i-market"/></svg>Market</button>
-      <button class="sb-item" data-view="blocks" type="button"><svg><use href="#i-blocks"/></svg>Blocks</button>
-      <button class="sb-item" data-view="mempool" type="button"><svg><use href="#i-mempool"/></svg>Mempool</button>
-      <button class="sb-item" data-view="charts" type="button"><svg><use href="#i-chart"/></svg>Charts</button>
+      <button class="sb-item" data-hub="overview" type="button"><svg><use href="#i-grid"/></svg>Dashboard</button>
+      <button class="sb-item" data-hub="markets" type="button"><svg><use href="#i-market"/></svg>Markets</button>
+      <button class="sb-item" data-hub="network" type="button"><svg><use href="#i-blocks"/></svg>Network</button>
+      <button class="sb-item" data-hub="wallet" type="button"><svg><use href="#i-wallet"/></svg>Portfolio</button>
       <div class="sb-head">Tools</div>
-      <button class="sb-item" data-view="portfolio" type="button"><svg><use href="#i-wallet"/></svg>Portfolio</button>
-      <button class="sb-item" data-view="calc" type="button"><svg><use href="#i-calc"/></svg>Calculators</button>
       <button class="sb-item" id="clockBtn" type="button"><svg><use href="#i-clock"/></svg>Block Clock</button>
       <button class="sb-item" id="czNavBtn" type="button"><svg><use href="#i-sliders"/></svg>Customize</button>
       <button class="sb-item" id="keysBtn" type="button"><svg><use href="#i-search"/></svg>Shortcuts<kbd>?</kbd></button>
@@ -98,12 +93,14 @@
 
   <main class="main">
     <header class="toolbar">
-      <h1 id="viewTitle">Market</h1>
+      <h1 id="viewTitle">Dashboard</h1>
+      <div class="seg hubtabs" id="hubTabs" role="group" aria-label="Section pages" hidden></div>
       <span class="sub" id="viewSub"></span>
       <div class="tb-space"></div>
       <div class="tb-mob">
         <span class="dot" id="tbDot" title="Waiting for data"></span>
         <button class="btn icon" id="tbSearch" type="button" aria-label="Search or jump"><svg><use href="#i-search"/></svg></button>
+        <button class="btn icon" id="moreBtn" type="button" aria-haspopup="dialog" aria-controls="moreSheet" aria-label="Menu"><svg><use href="#i-more"/></svg></button>
         <button class="btn icon tb-alert" id="tbAlert" type="button" aria-label="Alerts"><svg><use href="#i-bell"/></svg><span class="tb-badge" id="tbAlertCount" hidden></span></button>
       </div>
       <div class="tb-tools" data-for="blocks">
@@ -382,29 +379,24 @@
 </div>
 
 <nav class="tabbar" aria-label="Sections">
-  <button data-view="overview" type="button"><svg><use href="#i-grid"/></svg><span>Overview</span></button>
-  <button data-view="market" type="button"><svg><use href="#i-market"/></svg><span>Market</span></button>
-  <button data-view="blocks" type="button"><svg><use href="#i-blocks"/></svg><span>Blocks</span></button>
-  <button data-view="mempool" type="button"><svg><use href="#i-mempool"/></svg><span>Mempool</span></button>
-  <button id="moreBtn" type="button" aria-haspopup="dialog" aria-controls="moreSheet"><svg><use href="#i-more"/></svg><span>More</span></button>
+  <button data-hub="overview" type="button"><svg><use href="#i-grid"/></svg><span>Dashboard</span></button>
+  <button data-hub="markets" type="button"><svg><use href="#i-market"/></svg><span>Markets</span></button>
+  <button data-hub="network" type="button"><svg><use href="#i-blocks"/></svg><span>Network</span></button>
+  <button data-hub="wallet" type="button"><svg><use href="#i-wallet"/></svg><span>Portfolio</span></button>
 </nav>
 
 <!-- Mobile more sheet -->
 <div class="scrim" id="moreSheet" role="dialog" aria-modal="true" aria-labelledby="moreTitle">
   <div class="sheet narrow">
-    <div class="sheet-head"><h2 id="moreTitle">More</h2><button class="btn icon" data-close type="button" aria-label="Close"><svg><use href="#i-close"/></svg></button></div>
+    <div class="sheet-head"><h2 id="moreTitle">Menu</h2><button class="btn icon" data-close type="button" aria-label="Close"><svg><use href="#i-close"/></svg></button></div>
     <div class="sheet-body more-body">
       <div class="mob-live">
         <div><span>Bitcoin</span><b id="mobPrice">—</b></div>
         <div><span>Block</span><b id="mobBlock">—</b></div>
         <div class="mob-st"><span class="dot" id="mobDot"></span><span id="mobState">Waiting for data</span></div>
       </div>
-      <div class="more-h">Pages</div>
+      <div class="more-h">Quick actions</div>
       <div class="more-grid">
-        <button class="more-tile" data-view="timechain" type="button"><svg><use href="#i-dial"/></svg><span>Timechain</span></button>
-        <button class="more-tile" data-view="charts" type="button"><svg><use href="#i-chart"/></svg><span>Charts</span></button>
-        <button class="more-tile" data-view="portfolio" type="button"><svg><use href="#i-wallet"/></svg><span>Portfolio</span></button>
-        <button class="more-tile" data-view="calc" type="button"><svg><use href="#i-calc"/></svg><span>Calculators</span></button>
         <button class="more-tile" id="mobClock" type="button"><svg><use href="#i-clock"/></svg><span>Block Clock</span></button>
         <button class="more-tile" id="mobSearch" type="button"><svg><use href="#i-search"/></svg><span>Search / Jump</span></button>
       </div>

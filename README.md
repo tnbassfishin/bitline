@@ -1,11 +1,11 @@
 <p align="center">
-  <img src="logo.svg?v=3" alt="Bitline" width="128" height="128">
+  <img src="logo.svg?v=4" alt="Bitline" width="128" height="128">
 </p>
 
 <h1 align="center">Bitline</h1>
 
 <p align="center">
-  A live Bitcoin dashboard with an Apple-style look.<br>
+  A live Bitcoin dashboard in Bitcoin orange on black.<br>
   The price, the network, every block since Genesis and the mempool, all on one page.
 </p>
 
@@ -29,6 +29,22 @@
 <p align="center">
   <img src="docs/screenshots/block-clock.png" alt="Block Clock: the latest block number in giant type" width="860">
 </p>
+
+## Look
+
+Bitline uses the [TimechainStats](https://timechainstats.com) color theme and typeface:
+
+| Role | Color |
+| --- | --- |
+| Page | `#121212` |
+| Cards | `#272727` |
+| Controls and borders | `#2f2f2f`, `#4d4d4d` |
+| Accent, live data, progress | Bitcoin orange `#f7931a` |
+| Labels | `#be6500` orange caps |
+| Up and down | `#329239` green, `#cf4646` red |
+| Secondary text | `#999999`, `#777777` |
+
+Text and figures are set in Ubuntu, with Ubuntu Mono for hashes. Light mode keeps the same orange, green and red on white cards. The block rail under every page title shows recent blocks as ticks placed by real time, an orange bar for the time since the last block, and a hatched zone for the near future. Hide it from the command palette. To change the colors, edit the variables at the top of `css/bitline.css`.
 
 ## Sections
 
@@ -109,12 +125,14 @@ Valuation figures are worked out in your browser from the price history: the 200
 
 Bitline has no accounts, no tracking and no server of its own. Your settings, price alerts and a cached copy of the price history are stored only in your browser.
 
+Settings, your portfolio, followed addresses and wallet keys (xpub, ypub, zpub) are stored in this browser's localStorage, in plain text, and in any backup file you save. On `github.io` every project shares one origin, so another site hosted under the same account could read them. If you host other pages there, give Bitline its own domain. The app checks the shape of everything it loads from storage or a backup and drops what doesn't fit.
+
 ## How it's put together
 
 | File | What it does |
 | --- | --- |
 | `index.html` | The page |
-| `css/bitline.css` | The look, with light and dark themes |
+| `css/bitline.css` | The look: TimechainStats colors, light and dark |
 | `js/core.js` | Shared helpers, formatting and events |
 | `js/app.js` | Navigation, sheets, keyboard shortcuts and the Block Clock |
 | `js/overview.js` | The Overview dashboard |
@@ -127,6 +145,14 @@ Bitline has no accounts, no tracking and no server of its own. Your settings, pr
 | `js/charts.js` | The Charts page and the expanded chart |
 | `js/network.js` | Mining pool share, difficulty history, fee levels and Lightning nodes |
 | `js/alerts.js` | Fee, block height, transaction and address alerts |
+| `js/history.js` | Fee and mempool history on the Mempool page |
+| `js/rail.js` | The block rail under every page title |
+| `js/palette.js` | The ⌘K command palette |
+| `js/customize.js` | Accent color, hidden Overview tiles, share links and backups |
+| `js/tools.js` | Portfolio and calculators |
+| `js/xpub.js` | Address derivation for followed wallets (xpub, ypub, zpub, descriptors) |
+| `js/push.js`, `js/push-config.js` | Background alerts through your own Worker |
+| `fonts/` | Ubuntu and Ubuntu Mono, self-hosted |
 | `sw.js`, `manifest.webmanifest` | Make Bitline installable and usable offline |
 | `tests/` | `npm test` runs the alert Worker tests and a browser smoke test with mocked data. `npm run check:api` checks that the live data sources still answer as expected. |
 | `worker/` | The optional background-alert Worker for Cloudflare, with its own README. |
@@ -145,18 +171,8 @@ Please report security problems privately. See [SECURITY.md](SECURITY.md).
 
 Bitline is released under the [MIT License](LICENSE). The bundled charting library keeps its own Apache 2.0 license in `js/vendor/`.
 
+The vendored library is TradingView Lightweight Charts v4.1.3 (`js/vendor/lightweight-charts.standalone.production.js`, Apache 2.0). Its SHA-256 is `0c146b9bfbc6e5f19da1a0de876dae43023c332d5157d82f7575f9b7653ee519`, so a change to the file is easy to spot with `sha256sum`. The fonts are Ubuntu and Ubuntu Mono (Ubuntu Font Licence 1.0, `fonts/UBUNTU-FONT-LICENCE.txt`), taken from the Fontsource packages. Everything else is this repository's own code. The only dev dependency is Playwright (for the tests), pinned by `package-lock.json`, and Dependabot proposes updates to it and to the GitHub Actions weekly.
+
 ## Disclaimer
 
 Bitline is for information only. It is not financial advice.
-
-## Look
-
-The TimechainStats color theme: grey `#272727` cards on a near-black `#121212` page, Bitcoin orange `#f7931a` for labels, progress and anything live, `#329239` green and `#cf4646` red for up and down, and `#999999` and `#777777` greys for secondary text. Light mode uses the same orange, green and red on white cards. Ubuntu for text and figures and Ubuntu Mono for hashes, as on TimechainStats (both self-hosted from `fonts/`, Ubuntu Font Licence). The block rail under every page title shows recent blocks as ticks placed by real time, an orange bar for the time since the last block, and a hatched zone for the near future. Hide it from the command palette.
-
-## Third-party code
-
-The vendored library is TradingView Lightweight Charts v4.1.3 (`js/vendor/lightweight-charts.standalone.production.js`, Apache 2.0). Its SHA-256 is `0c146b9bfbc6e5f19da1a0de876dae43023c332d5157d82f7575f9b7653ee519`, so a change to the file is easy to spot with `sha256sum`. The fonts are Ubuntu and Ubuntu Mono (Ubuntu Font Licence 1.0, `fonts/UBUNTU-FONT-LICENCE.txt`), taken from the Fontsource packages. Everything else is this repository's own code. The only dev dependency is Playwright (for the tests), pinned by `package-lock.json`, and Dependabot proposes updates to it and to the GitHub Actions weekly.
-
-## Where your data lives
-
-Settings, your portfolio, followed addresses and wallet keys (xpub, ypub, zpub) are stored in this browser's localStorage, in plain text, and in any backup file you save. On `github.io` every project shares one origin, so another site hosted under the same account could read them. If you host other pages there, give Bitline its own domain. The app checks the shape of everything it loads from storage or a backup and drops what doesn't fit.

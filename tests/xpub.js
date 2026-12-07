@@ -30,8 +30,28 @@ const enc = s => new TextEncoder().encode(s);
   eq("bip32 m/0H/1 pubkey", X.hex(X.compress(c1.key)), "03501e454bf00751f24b1b489aa925215d66af2234e3891c3b21a52bedb3cd711c");
   eq("bip32 m/0H/1 chain", X.hex(c1.chain), "2a7857631386ba23dacac34180dd1983734e444fdbf774041578e9b6adb37c19");
 
+  // BIP86 taproot (plain xpub, address type chosen by the caller)
+  const t = await X.parse("xpub6BgBgsespWvERF3LHQu6CnqdvfEvtMcQjYrcRzx53QJjSxarj2afYWcLteoGVky7D3UKDP9QyrLprQ3VCECoY49yfdDEHGCtMMj92pReUsQ", "p2tr");
+  eq("bip86 receive 0", (await X.addresses(t, 0, 0, 1))[0].address, "bc1p5cyxnuxmeuwuvkwfem96lqzszd02n6xdcjrs20cac6yqjjwudpxqkedrcr");
+
+  // BIP67 sorted multisig vector 1 (P2SH 2-of-2); key order must not matter
+  const pk = h => Uint8Array.from(Buffer.from(h, "hex"));
+  const k1 = pk("02ff12471208c14bd580709cb2358d98975247d8765f92bc25eab3b2763ed605f8"), k2 = pk("02fe6f0a5a297eb38c391581c4413e084773ea23954d93f7753db7dc0adc188b2f");
+  eq("bip67 sorted 2-of-2 p2sh", await X.multiAddress({ wrap: "sh", sorted: true, need: 2 }, [k1, k2]), "39bgKC7RFbpoCRbtD5KEdkYKtNyhpsNa3Z");
+  eq("bip67 order independent", await X.multiAddress({ wrap: "sh", sorted: true, need: 2 }, [k2, k1]), "39bgKC7RFbpoCRbtD5KEdkYKtNyhpsNa3Z");
+  eq("multisig script bytes", X.hex(X.multiScript({ sorted: true, need: 2 }, [k1, k2])), "5221" + X.hex(k2) + "21" + X.hex(k1) + "52ae");
+
+  // descriptor parsing end to end: 1-of-2 wsh built from two real account keys, with and without path suffixes
+  const dz = "zpub6rFR7y4Q2AijBEqTUquhVz398htDFrtymD9xYYfG1m4wAcvPhXNfE3EfH1r1ADqtfSdVCToUG868RvUUkgDKf31mGDtKsAYz2oz2AGutZYs", dx = "xpub6BosfCnifzxcFwrSzQiqu2DBVTshkCXacvNsWGYJVVhhawA7d4R5WSWGFNbi8Aw6ZRc1brxMyWMzG3DSSSSoekkudhUd9yLb6qx39T9nMdj";
+  const d1 = await X.parse(`wsh(sortedmulti(1,${dz},${dx}))`), d2 = await X.parse(`wsh(sortedmulti(1,${dx}/0/*,${dz}/<0;1>/*))`);
+  const a1 = (await X.addresses(d1, 0, 0, 1))[0].address;
+  eq("descriptor: key order and path suffix do not matter", (await X.addresses(d2, 0, 0, 1))[0].address, a1);
+  checks.push(["descriptor gives a bech32 script address", /^bc1q[0-9a-z]{58}$/.test(a1)]);
+  const d3 = await X.parse(`sh(wsh(sortedmulti(2,${dz},${dx})))`);
+  checks.push(["sh(wsh()) gives a 3... address", /^3[1-9A-HJ-NP-Za-km-z]{25,34}$/.test((await X.addresses(d3, 1, 0, 1))[0].address)]);
+
   // refusals
-  for (const [n, s, re] of [["private key refused", "xprv9s21ZrQH143K3QTDL4LXw2F7HEK3wJUD2nW2nRk4stbPy6cq3jPPqjiChkVvvNKmPGJxWUtg6LnF5kejMRNNU3TGtRBeJgk33yuGBxrMPHi", /private/i], ["typo caught by checksum", "zpub6rFR7y4Q2AijBEqTUquhVz398htDFrtymD9xYYfG1m4wAcvPhXNfE3EfH1r1ADqtfSdVCToUG868RvUUkgDKf31mGDtKsAYz2oz2AGutZYt", /checksum/i], ["garbage refused", "hello", /valid|extended/i]]) {
+  for (const [n, s, re] of [["private key refused", "xprv9s21ZrQH143K3QTDL4LXw2F7HEK3wJUD2nW2nRk4stbPy6cq3jPPqjiChkVvvNKmPGJxWUtg6LnF5kejMRNNU3TGtRBeJgk33yuGBxrMPHi", /private/i], ["typo caught by checksum", "zpub6rFR7y4Q2AijBEqTUquhVz398htDFrtymD9xYYfG1m4wAcvPhXNfE3EfH1r1ADqtfSdVCToUG868RvUUkgDKf31mGDtKsAYz2oz2AGutZYt", /checksum/i], ["bad descriptor refused", "wsh(pk(abc))", /Unsupported descriptor/], ["garbage refused", "hello", /valid|extended/i]]) {
     let m = ""; try { await X.parse(s); } catch (e) { m = e.message; }
     checks.push([n + " (" + m + ")", re.test(m)]);
   }

@@ -149,16 +149,47 @@
   // ── Extended keys ──
   var VERSIONS = { "0488b21e": "p2pkh", "049d7cb2": "p2sh-p2wpkh", "04b24746": "p2wpkh" }; // xpub, ypub, zpub
   var PRIVATE = /^[xyz]prv|^[tuv]prv/;
-  function parse(str) {
+  var TYPES = { p2pkh: 1, "p2sh-p2wpkh": 1, p2wpkh: 1, p2tr: 1 };
+  // One extended public key. `as` picks the address type for a plain xpub (taproot has no version of its own).
+  function parseKey(str, as) {
     str = String(str || "").trim();
     if (PRIVATE.test(str)) return Promise.reject(new Error("That is a private key. Never paste it anywhere. Use the matching xpub, ypub or zpub instead."));
     return Promise.resolve().then(function () { return b58check(str); }).then(function (b) {
       if (b.length !== 78) throw new Error("Not a valid extended key");
       var type = VERSIONS[hex(b.subarray(0, 4))];
       if (!type) throw new Error("Only xpub, ypub and zpub keys are supported");
+      if (as && TYPES[as]) type = as;
       return { type: type, chain: b.slice(13, 45), key: decompress(b.slice(45, 78)) };
     });
   }
+  // Multisig keys are often exported as Zpub / Ypub; accept those versions inside a descriptor
+  var MULTI_VERSIONS = { "0488b21e": 1, "02aa7ed3": 1, "0295b43f": 1, "049d7cb2": 1, "04b24746": 1 };
+  function parseMultiKey(str) {
+    return parseKey(str).catch(function (e) {
+      if (!/supported/.test(e.message)) throw e;
+      return b58check(str).then(function (b) {
+        if (b.length !== 78 || !MULTI_VERSIONS[hex(b.subarray(0, 4))]) throw e;
+        return { type: "multi-key", chain: b.slice(13, 45), key: decompress(b.slice(45, 78)) };
+      });
+    });
+  }
+  // wsh(sortedmulti(2,xpubA,xpubB,xpubC)), sh(wsh(...)), sh(...); also multi() when the order is fixed.
+  // Each key is read as an account key and derived at /0/* (receive) and /1/* (change).
+  function parseDescriptor(str) {
+    var d = String(str || "").replace(/\s+/g, "").replace(/#[a-z0-9]{8}$/, "");
+    var m = /^(sh\(wsh|wsh|sh)\((sorted)?multi\((\d+),([^()]+)\)\)+$/.exec(d);
+    if (!m) return Promise.reject(new Error("Unsupported descriptor. Use wsh(sortedmulti(...)), sh(wsh(sortedmulti(...))) or sh(sortedmulti(...))."));
+    var need = +m[3], keys = m[4].split(",").map(function (k) {
+      var km = /^([1-9A-HJ-NP-Za-km-z]+)(?:\/(?:0|<0;1>)\/\*)?$/.exec(k);
+      if (!km) throw new Error("Unsupported key in descriptor");
+      return km[1];
+    });
+    if (need < 1 || keys.length < need || keys.length > 15) return Promise.reject(new Error("Invalid multisig threshold"));
+    return Promise.all(keys.map(parseMultiKey)).then(function (nodes) {
+      return { multi: true, wrap: m[1], sorted: !!m[2], need: need, nodes: nodes };
+    });
+  }
+  function parse(str, as) { return /^(sh|wsh)\(/.test(String(str || "").trim().replace(/\s+/g, "")) ? parseDescriptor(str) : parseKey(str, as); }
   // BIP32 public child derivation (non-hardened)
   function child(node, index) {
     var data = concat(compress(node.key), toBytes(BigInt(index), 4));
@@ -170,26 +201,59 @@
       return { type: node.type, chain: I.slice(32), key: k };
     });
   }
+  function tagged(tag, msg) {
+    return sha256(enc(tag)).then(function (th) { return sha256(concat(th, th, msg)); });
+  }
+  function enc(str) { var o = new Uint8Array(str.length); for (var i = 0; i < str.length; i++) o[i] = str.charCodeAt(i); return o; }
+  function taproot(node) { // BIP86: key-path only, no script tree
+    var a = affine(node.key), x = a[0], y = a[1] & 1n ? P - a[1] : a[1], xb = toBytes(x, 32);
+    return tagged("TapTweak", xb).then(function (t) {
+      var tw = toBig(t);
+      if (tw >= N) throw new Error("Invalid tweak");
+      var q = affine(add(mul(tw, [GX, GY, 1n]), [x, y, 1n]));
+      return bech32("bc", 1, toBytes(q[0], 32));
+    });
+  }
+  function p2sh(script) { return hash160(script).then(function (h) { return b58checkEncode(concat(new Uint8Array([5]), h)); }); }
   function toAddress(node) {
+    if (node.type === "p2tr") return taproot(node);
     var pub = compress(node.key);
     return hash160(pub).then(function (h) {
       if (node.type === "p2wpkh") return bech32("bc", 0, h);
       if (node.type === "p2pkh") return b58checkEncode(concat(new Uint8Array([0]), h));
-      var redeem = concat(new Uint8Array([0, 20]), h); // p2sh-p2wpkh
-      return hash160(redeem).then(function (rh) { return b58checkEncode(concat(new Uint8Array([5]), rh)); });
+      return p2sh(concat(new Uint8Array([0, 20]), h)); // p2sh-p2wpkh
+    });
+  }
+  function multiScript(node, pubs) {
+    pubs = pubs.slice();
+    if (node.sorted) pubs.sort(function (a, b) { return hex(a) < hex(b) ? -1 : 1; }); // BIP67: lexicographic on the compressed keys
+    var parts = [new Uint8Array([0x50 + node.need])];
+    pubs.forEach(function (k) { parts.push(new Uint8Array([33]), k); });
+    parts.push(new Uint8Array([0x50 + pubs.length, 0xae]));
+    return concat.apply(null, parts);
+  }
+  function multiAddress(node, pubs) {
+    var script = multiScript(node, pubs);
+    if (node.wrap === "sh") return p2sh(script);
+    return sha256(script).then(function (h) {
+      if (node.wrap === "wsh") return bech32("bc", 0, h);
+      return p2sh(concat(new Uint8Array([0, 32]), h)); // sh(wsh(...))
     });
   }
   // Addresses [from, from+count) on the receive (0) or change (1) chain
   function addresses(node, change, from, count) {
-    return child(node, change).then(function (branch) {
+    var nodes = node.multi ? node.nodes : [node];
+    return Promise.all(nodes.map(function (n) { return child(n, change); })).then(function (branches) {
       var out = [], p = Promise.resolve();
       for (var i = from; i < from + count; i++) (function (idx) {
-        p = p.then(function () { return child(branch, idx); }).then(toAddress).then(function (a) { out.push({ address: a, change: change, index: idx }); });
+        p = p.then(function () { return Promise.all(branches.map(function (b) { return child(b, idx); })); })
+          .then(function (kids) { return node.multi ? multiAddress(node, kids.map(function (k) { return compress(k.key); })) : toAddress(kids[0]); })
+          .then(function (a) { out.push({ address: a, change: change, index: idx }); });
       })(i);
       return p.then(function () { return out; });
     });
   }
 
-  root.BitlineXpub = { parse: parse, child: child, addresses: addresses, toAddress: toAddress, ripemd160: ripemd160, hex: hex, b58encode: b58encode, b58decode: b58decode, compress: compress };
+  root.BitlineXpub = { parse: parse, multiScript: multiScript, multiAddress: multiAddress, child: child, addresses: addresses, toAddress: toAddress, ripemd160: ripemd160, hex: hex, b58encode: b58encode, b58decode: b58decode, compress: compress };
   if (typeof module !== "undefined") module.exports = root.BitlineXpub;
 })(typeof window !== "undefined" ? window : globalThis);

@@ -62,6 +62,8 @@ const { mocks, now } = require("./mocks");
   checks.push(["private keys are refused and cleared", await page.inputValue("#wlAddr") === "" && /private key/i.test(await page.textContent("#toastText"))]);
   await page.fill("#wlAddr", "zpub6rFR7y4Q2AijBEqTUquhVz398htDFrtymD9xYYfG1m4wAcvPhXNfE3EfH1r1ADqtfSdVCToUG868RvUUkgDKf31mGDtKsAYz2oz2AGutZYs"); await page.fill("#wlName", "Hot wallet"); await page.click("#wlForm button[type=submit]");
   await page.waitForFunction(() => /2 used addresses/.test(document.getElementById("wlList").textContent), null, { timeout: 15000 }).catch(() => {});
+  await page.waitForTimeout(800);
+  checks.push(["wallet activity lists its transaction", /\+0\.01000000 BTC/.test(await page.textContent("#wlAct"))]);
   checks.push(["xpub wallet scans and sums its addresses", /0\.02000000 BTC/.test(await page.textContent("#wlList")) && /2 used addresses/.test(await page.textContent("#wlList"))]);
   await page.evaluate(() => { const s = JSON.parse(localStorage.getItem("bitline") || "{}"); s.cur = "USD"; s.portfolio = [{ id: "a", date: "2023-01-01", btc: 1, price: 10000 }, { id: "b", date: "2024-06-01", btc: 1, price: 20000 }, { id: "c", date: "2024-07-01", btc: -1.5, price: 30000 }]; localStorage.setItem("bitline", JSON.stringify(s)); });
   await page.reload(); await page.waitForTimeout(1200);
@@ -157,6 +159,21 @@ const { mocks, now } = require("./mocks");
   checks.push(["theme choice persists", await page.evaluate(() => document.documentElement.getAttribute("data-theme") === "light" && document.getElementById("themeSel").value === "light")]);
   await page.selectOption("#themeSel", "auto"); await page.waitForTimeout(100);
   checks.push(["theme auto clears override", await page.evaluate(() => !document.documentElement.hasAttribute("data-theme"))]);
+  // taproot type on a plain xpub, and a multisig descriptor, both scan
+  await page.goto(`http://localhost:${port}/index.html#/portfolio`); await page.waitForTimeout(800);
+  await page.selectOption("#wlType", "p2tr");
+  await page.fill("#wlAddr", "xpub6BgBgsespWvERF3LHQu6CnqdvfEvtMcQjYrcRzx53QJjSxarj2afYWcLteoGVky7D3UKDP9QyrLprQ3VCECoY49yfdDEHGCtMMj92pReUsQ"); await page.click("#wlForm button[type=submit]");
+  await page.waitForFunction(() => /taproot/.test(document.getElementById("wlList").textContent), null, { timeout: 15000 }).catch(() => {});
+  checks.push(["taproot wallet is followed", /taproot/.test(await page.textContent("#wlList"))]);
+  await page.fill("#wlAddr", "wsh(sortedmulti(1,zpub6rFR7y4Q2AijBEqTUquhVz398htDFrtymD9xYYfG1m4wAcvPhXNfE3EfH1r1ADqtfSdVCToUG868RvUUkgDKf31mGDtKsAYz2oz2AGutZYs,xpub6BosfCnifzxcFwrSzQiqu2DBVTshkCXacvNsWGYJVVhhawA7d4R5WSWGFNbi8Aw6ZRc1brxMyWMzG3DSSSSoekkudhUd9yLb6qx39T9nMdj))"); await page.click("#wlForm button[type=submit]");
+  await page.waitForFunction(() => /multisig/.test(document.getElementById("wlList").textContent), null, { timeout: 15000 }).catch(() => {});
+  checks.push(["multisig descriptor is followed", /multisig/.test(await page.textContent("#wlList"))]);
+  // backup round trip
+  const bk = await page.evaluate(() => { const o = window.Bitline.load(); return { n: (o.watchlist || []).length }; });
+  const txt = await page.evaluate(() => JSON.stringify({ bitline: 1, data: Object.assign({}, window.Bitline.load(), { push: { endpoint: "x" } }) }));
+  await page.evaluate(t => window.Bitline.restoreBackup(t), txt); 
+  checks.push(["restore keeps data and ignores push registration", await page.evaluate(n => { const o = window.Bitline.load(); return (o.watchlist || []).length === n && !o.push; }, bk.n)]);
+  checks.push(["restore rejects other files", await page.evaluate(() => { try { window.Bitline.restoreBackup('{"x":1}'); return false; } catch (e) { return /isn't a Bitline/.test(e.message); } })]);
   // with blockchain.info down, the charts that have a mempool.space fallback still load
   const down = await browser.newPage({ viewport: { width: 1400, height: 1000 } });
   await down.addInitScript(() => { window.WebSocket = function () { this.close = () => {}; this.send = () => {}; }; });

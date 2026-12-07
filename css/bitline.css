@@ -9,11 +9,11 @@
   --up: #28a745; --down: #e5372c; --blue: #007aff; --purple: #af52de; --teal: #30b0c7;
   --up-rgb: 40, 167, 69; --down-rgb: 229, 55, 44;
 
-  --window: #e9ebef;
-  --sidebar: rgba(236, 238, 242, .9);
-  --bg: #f3f4f7;
-  --card: #ffffff;
-  --card-2: #f6f7f9;
+  --window: #dcdfe5;
+  --sidebar: rgba(226, 229, 234, .92);
+  --bg: #e8eaee;
+  --card: #f5f6f8;
+  --card-2: #eceef2;
   --label: rgba(0, 0, 0, .87);
   --label-2: rgba(60, 60, 67, .84);
   --label-3: rgba(60, 60, 67, .72);
@@ -21,12 +21,12 @@
   --fill: rgba(118, 118, 128, .12);
   --fill-2: rgba(118, 118, 128, .2);
   --sel: rgba(0, 0, 0, .07);
-  --seg-on: #ffffff;
+  --seg-on: #f8f9fb;
   --seg-shadow: 0 1px 2px rgba(0, 0, 0, .14), 0 0 0 .5px rgba(0, 0, 0, .05);
   --shadow: 0 0 0 1px rgba(16, 24, 40, .08), 0 1px 2px rgba(16, 24, 40, .04);
   --sheet-shadow: 0 0 0 .5px rgba(0, 0, 0, .12), 0 24px 70px rgba(0, 0, 0, .28);
   --grid: rgba(0, 0, 0, .05);
-  --toolbar: rgba(245, 245, 247, .78);
+  --toolbar: rgba(232, 234, 238, .8);
   --radius: 10px;
 
   --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
@@ -935,3 +935,8 @@ label.btn { cursor: pointer; display: inline-flex; align-items: center; }
 .hs-chart { position: relative; height: 240px; }
 .hs-chart .loading { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; }
 @media (max-width: 760px) { #hsMetric { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; } .hs-chart { height: 200px; } }
+
+/* Wallet activity */
+.wl-h { margin: 18px 0 6px; font: 600 12px var(--font); color: var(--label-3); text-transform: uppercase; letter-spacing: .04em; }
+.linkbtn { background: none; border: 0; padding: 0; font: inherit; color: var(--accent-text, var(--accent)); cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
+#wlType { max-width: 100%; }

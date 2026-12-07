@@ -55,6 +55,35 @@
     var url = location.origin + location.pathname + "#/overview/" + encodeURIComponent("accent=" + accent + ";hide=" + hidden.join("+"));
     (navigator.clipboard && navigator.clipboard.writeText ? navigator.clipboard.writeText(url) : Promise.reject()).then(function () { B.toast("Link copied"); }, function () { window.prompt("Copy this link", url); });
   });
+  // Backup: the settings object (watchlist, portfolio, alerts, layouts, look) as a file
+  function backupData() { var o = B.load(); delete o.push; return o; }
+  $("bkOut").addEventListener("click", function () {
+    var blob = new Blob([JSON.stringify({ bitline: 1, saved: new Date().toISOString(), data: backupData() }, null, 2)], { type: "application/json" });
+    var a = document.createElement("a"); a.href = URL.createObjectURL(blob);
+    a.download = "bitline-backup-" + new Date().toISOString().slice(0, 10) + ".json";
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 2000);
+    B.toast("Backup saved");
+  });
+  $("bkIn").addEventListener("click", function () { $("bkFile").click(); });
+  B.restoreBackup = function (text) { // returns the number of settings restored, or throws
+    if (text.length > 2e6) throw new Error("That file is too large to be a Bitline backup.");
+    var j = JSON.parse(text);
+    if (!j || j.bitline !== 1 || !j.data || typeof j.data !== "object" || Array.isArray(j.data)) throw new Error("That isn't a Bitline backup file.");
+    var keep = B.load().push, d = {}, n = 0;
+    Object.keys(j.data).forEach(function (k) { if (k !== "push" && k !== "__proto__") { d[k] = j.data[k]; n++; } });
+    if (keep) d.push = keep;
+    localStorage.setItem("bitline", JSON.stringify(d));
+    return n;
+  };
+  $("bkFile").addEventListener("change", function () {
+    var f = $("bkFile").files[0]; if (!f) return;
+    f.text().then(function (t) {
+      var n = B.restoreBackup(t);
+      B.toast("Restored " + n + " settings. Reloading…");
+      setTimeout(function () { location.reload(); }, 900);
+    }).catch(function (e) { B.toast(e.message || "Couldn't read that file."); });
+    $("bkFile").value = "";
+  });
   B.openCustomize = function () { build(); B.openSheet("customize"); };
 
   var btn = document.createElement("button");

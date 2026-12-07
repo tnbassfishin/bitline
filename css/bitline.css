@@ -1154,3 +1154,44 @@ kbd { font: 600 12px var(--font); padding: 2px 7px; border-radius: 5px; backgrou
 .jumps .chip { background: transparent; color: var(--label-2); box-shadow: inset 0 0 0 1px var(--sep); }
 .jumps .chip:hover { background: var(--fill); color: var(--label); }
 .jumps .chip[data-h="now"] { background: var(--tool-on); color: var(--label); box-shadow: none; }
+
+/* ── Private-bank graphite: warm greys, gold hairlines, condensed figures, tracked labels ── */
+:root { --gold-line: rgba(201, 162, 74, .5); --gold-faint: rgba(201, 162, 74, .22); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --window: #0d0c0a; --bg: #151412; --card: #1d1b18; --card-2: #181715; --sidebar: rgba(18, 17, 15, .96); --sep: rgba(214, 190, 140, .11); --shadow: 0 0 0 1px rgba(214, 190, 140, .11); } }
+:root[data-theme="dark"] { --window: #0d0c0a; --bg: #151412; --card: #1d1b18; --card-2: #181715; --sidebar: rgba(18, 17, 15, .96); --sep: rgba(214, 190, 140, .11); --shadow: 0 0 0 1px rgba(214, 190, 140, .11); }
+:root[data-theme="light"] { --window: #b3b1ab; --bg: #c4c2bc; --card: #d5d3cd; --card-2: #cbc9c3; --sidebar: rgba(188, 186, 180, .96); --sep: rgba(60, 45, 10, .14); --shadow: 0 0 0 1px rgba(60, 45, 10, .14); }
+@media (prefers-color-scheme: light) { :root:not([data-theme="dark"]) { --gold-line: rgba(122, 92, 20, .55); --gold-faint: rgba(122, 92, 20, .25); } }
+:root[data-theme="light"] { --gold-line: rgba(122, 92, 20, .55); --gold-faint: rgba(122, 92, 20, .25); }
+
+/* figures: tall and condensed, like a ledger */
+.t-big, .big-h, .hero-row .price, .price { font-stretch: 76%; font-weight: 500; letter-spacing: -0.01em; }
+.t-big small { font-stretch: 100%; }
+
+/* labels: tracked small caps */
+.t-label, .sb-head, .card-head h2, .card-head h3 {
+  text-transform: uppercase; letter-spacing: .09em; font-size: 10.5px; font-weight: 600;
+}
+.sb-head { color: var(--accent-text, var(--accent)); opacity: .85; }
+.t-label { color: var(--label-2); }
+
+/* section titles carry a gold rule */
+.section-title { font-stretch: 85%; font-weight: 600; letter-spacing: .01em; padding-bottom: 9px; border-bottom: 1px solid var(--gold-faint); position: relative; }
+.section-title::after { content: ""; position: absolute; left: 0; bottom: -1px; width: 44px; height: 2px; background: var(--accent); }
+.sec-head { border: 0; }
+
+/* cards: square-ish, gold-capped */
+:root { --radius: 4px; }
+.card { border-radius: 4px; border-top: 2px solid var(--gold-line); box-shadow: var(--shadow); }
+.card-head { border-bottom-color: var(--gold-faint); }
+
+/* sidebar: gold spine */
+.sidebar { border-right: 1px solid var(--gold-faint); }
+.sb-top { border-bottom: 1px solid var(--gold-faint); font-stretch: 85%; letter-spacing: .12em; text-transform: uppercase; font-size: 13px; }
+.sb-item { border-radius: 2px; }
+.sb-item[aria-current="page"] { background: linear-gradient(90deg, var(--gold-faint), transparent 85%); color: var(--accent-text, var(--accent)); }
+.sb-item[aria-current="page"] svg { color: var(--accent-text, var(--accent)); }
+.sb-item svg { color: var(--label-3); }
+.seg, .btn, input, select { border-radius: 3px; }
+.seg [aria-pressed="true"], .seg .on { color: var(--accent-text, var(--accent)); }
+.rail-track { border-bottom-color: var(--gold-line); }
+.tiles > .card, .tile.card, .tiles .tile { border-top-width: 1px; border-top-color: var(--sep); }

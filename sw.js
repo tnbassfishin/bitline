@@ -1,12 +1,12 @@
 /* Bitline service worker: lets the app install and open offline. Network first, so updates always win. */
-const CACHE = "bitline-shell-v2";
+const CACHE = "bitline-shell-v3";
 // On install, save the page and everything it loads, so the app opens offline even for views never visited.
 self.addEventListener("install", function (e) {
   self.skipWaiting();
   e.waitUntil(fetch("index.html", { cache: "reload" }).then(function (res) {
     const copy = res.clone();
     return res.text().then(function (html) {
-      const urls = ["index.html", "./"], re = /(?:src|href)="([^"#]+)"/g;
+      const urls = ["index.html", "./", "fonts/archivo-latin-wdth-normal.woff2"], re = /(?:src|href)="([^"#]+)"/g;
       let m;
       while ((m = re.exec(html))) { try { const u = new URL(m[1], location.href); if (u.origin === location.origin && !/^\/?$/.test(u.pathname)) urls.push(u.href); } catch (x) {} }
       return caches.open(CACHE).then(function (c) { return c.put("index.html", copy).then(function () { return Promise.all(urls.map(function (u) { return c.add(u).catch(function () {}); })); }); });

@@ -1,4 +1,5 @@
-/* Bitline: Apple-style interface. Follows the system light/dark setting. */
+/* Bitline: a chronometer-dial interface. One typeface (Archivo, self-hosted, width and weight axes), quiet plates, orange only for "now". */
+@font-face { font-family: "Archivo"; src: url("../fonts/archivo-latin-wdth-normal.woff2") format("woff2"); font-weight: 100 900; font-stretch: 62% 125%; font-display: swap; }
 
 :root {
   color-scheme: light dark;
@@ -29,8 +30,8 @@
   --toolbar: rgba(232, 234, 238, .8);
   --radius: 10px;
 
-  --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
-  --rounded: ui-rounded, "SF Pro Rounded", -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+  --font: "Archivo", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --rounded: var(--font);
   --mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, monospace;
 }
 
@@ -588,7 +589,7 @@ button.cube:hover { transform: translateY(-3px); }
 .card-head { padding: 14px 18px 12px; border-bottom: 1px solid var(--sep); align-items: center; }
 .card-head h2 { font-size: 13px; font-weight: 600; letter-spacing: 0; }
 .t-label, .fee .f-name, .day-stats span, .kv span { letter-spacing: 0; }
-.t-big, .fee .f-rate, .day-stats b, .mini b, .hb-h, .pc-changes b, .cube b, .cube .c-fee, .table td.h, .cube-wrap .c-top { font-family: var(--mono); letter-spacing: -0.02em; font-feature-settings: "zero" 1; }
+.t-big, .fee .f-rate, .day-stats b, .mini b, .hb-h, .pc-changes b, .cube b, .cube .c-fee, .table td.h, .cube-wrap .c-top { font-family: var(--font); letter-spacing: -0.01em; font-variant-numeric: tabular-nums; }
 .t-big { font-weight: 600; }
 .sb-item { border-radius: 6px; position: relative; }
 .sb-item[aria-current="page"] { background: var(--sel); }
@@ -613,7 +614,7 @@ button.cube:hover { transform: translateY(-3px); }
 .cube .fill-lvl::before { content: ""; position: absolute; inset: 0 auto 0 0; width: var(--fl, 0%); background: var(--c, var(--accent)); }
 .cube .c-fee { font-size: 17px; font-weight: 700; color: var(--c, var(--accent)); }
 .cube small { font-size: 11px; opacity: 1; color: var(--label-2); }
-.cube small:first-of-type { font-family: var(--mono); }
+.cube small:first-of-type { font-family: var(--font); }
 .cube .c-time { margin-top: auto; background: var(--fill); color: var(--label-2); border-radius: 4px; padding: 1px 7px; font-weight: 500; }
 button.cube { transition: border-color .15s ease, background .15s ease; }
 button.cube:hover { transform: none; background: var(--card); border-color: var(--c, var(--accent)); }
@@ -632,7 +633,7 @@ button.cube:hover { transform: none; background: var(--card); border-color: var(
 .day-stats b { font-size: 17px; }
 .table { font-size: 12.5px; }
 .table th { font-size: 11px; font-weight: 600; padding: 9px 12px; border-bottom: 1px solid var(--sep); background: var(--card-2); color: var(--label-2); }
-.table td { padding: 9px 12px; border-bottom: 1px solid var(--sep); font-family: var(--mono); font-size: 12px; }
+.table td { padding: 9px 12px; border-bottom: 1px solid var(--sep); font-family: var(--font); font-variant-numeric: tabular-nums; font-size: 12.5px; }
 .table td:nth-child(2), .table td:nth-child(3) { font-family: var(--font); font-size: 12.5px; }
 .table tbody tr:nth-child(even) td { background: none; }
 .table tbody tr:hover td { background: var(--sel); }
@@ -723,7 +724,7 @@ button.cube:hover { transform: none; background: var(--card); border-color: var(
 .cube .fill-lvl { display: none; }
 .cube .c-fee { color: #fff; font-size: 14px; }
 .cube small { color: rgba(255, 255, 255, .9); }
-.cube small:first-of-type { font-family: var(--mono); }
+.cube small:first-of-type { font-family: var(--font); }
 .cube .c-time { margin-top: auto; background: rgba(0, 0, 0, .35); color: #fff; }
 button.cube:hover, button.cube:hover { background: linear-gradient(to top, var(--stops, #557d00)) bottom / 100% var(--fl, 0%) no-repeat, color-mix(in srgb, var(--empty) 88%, #fff); border: 0; transform: none; }
 .cube-wrap .c-top { text-align: center; margin-bottom: 22px; }
@@ -942,3 +943,50 @@ label.btn { cursor: pointer; display: inline-flex; align-items: center; }
 #wlType { max-width: 100%; }
 .btn.icon[aria-pressed="true"] { color: var(--accent-text, var(--accent)); background: var(--accent-soft); }
 .sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+
+/* Type: one family; width does the work that a second face would. */
+body { font-variant-numeric: tabular-nums; }
+.t-big, .big-h, .hero-row .price { font-stretch: 112%; }
+
+/* Latest block: the previous four blocks fill the card instead of leaving a gap */
+.hb-recent { margin-top: 16px; display: grid; }
+.hb-recent div { display: grid; grid-template-columns: auto 1fr auto; gap: 10px; align-items: baseline; padding: 6px 0; border-top: 1px solid var(--sep); font-size: 12.5px; }
+.hb-recent b { font-weight: 600; }
+.hb-recent span { color: var(--label-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hb-recent em { font-style: normal; color: var(--label-3); }
+.heroblock .t-rows { margin-top: 14px; }
+.hb-clock { margin-top: auto; }
+
+/* Block rail: a ruler, not a card. Ink for the scale, orange only for the time since the last block. */
+.rail { flex: none; display: grid; grid-template-columns: minmax(180px, 34%) 1fr; align-items: center; column-gap: 20px; padding: 7px 24px 5px; border-bottom: 1px solid var(--sep); background: var(--bg); position: relative; z-index: 4; }
+.rail[hidden] { display: none; }
+.rail-meta { display: grid; gap: 1px; min-width: 0; grid-row: 1 / span 2; }
+.rail-meta b { font-weight: 600; font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rail-meta span { font-size: 11.5px; color: var(--label-2); line-height: 1.3; }
+.rail-track { position: relative; height: 16px; border-bottom: 1px solid var(--label-3); }
+.rail-track i { position: absolute; display: block; }
+.rail-fut { right: 0; top: 0; bottom: 0; width: 16.667%; background: repeating-linear-gradient(135deg, transparent 0 4px, var(--fill-2) 4px 5px); }
+.rail-now { left: 83.333%; top: 0; bottom: -1px; width: 2px; background: var(--label); margin-left: -1px; }
+.rail-sweep { top: 7px; height: 4px; background: var(--accent-text, var(--accent)); border-radius: 2px; }
+.rail-exp { top: 3px; bottom: 0; width: 0; border-left: 2px dashed var(--label-3); margin-left: -1px; }
+.rail-b { top: 1px; bottom: 0; width: 3px; margin-left: -1.5px; background: var(--label-2); border-radius: 1px 1px 0 0; }
+.rail-b.land { animation: railLand 1.2s ease-out 1; }
+@keyframes railLand { 0% { transform: scaleY(2.2); background: var(--accent-text, var(--accent)); } 100% { transform: none; } }
+.rail-scale { position: relative; height: 13px; font-size: 10px; color: var(--label-2); line-height: 13px; margin-top: 2px; }
+.rail-scale span { position: absolute; top: 0; transform: translateX(-50%); white-space: nowrap; }
+.rail-scale span:first-child { transform: none; }
+.rail-scale span:last-child { transform: translateX(-100%); }
+.rail-scale .rail-n { color: var(--label); font-weight: 600; }
+@media (max-width: 760px) {
+  .rail { grid-template-columns: 1fr; padding: 6px 14px 4px; }
+  .rail-meta { grid-row: auto; }
+  .rail-meta span { display: none; }
+  .rail-scale { display: none; }
+}
+@media (prefers-reduced-motion: reduce) { .rail-b.land { animation: none; } }
+
+/* Orange means "now" and chain state (block heights, the rail, primary actions). Navigation and labels are ink. */
+.sb-item svg, .t-label svg { color: var(--label-2); }
+.sb-item[aria-current="page"] svg { color: var(--label); }
+.sb-item[aria-current="page"]::before { background: var(--label); }
+.tabbar button[aria-current="page"] { color: var(--label); font-weight: 650; }

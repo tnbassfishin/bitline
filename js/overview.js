@@ -56,6 +56,7 @@
       '<section class="card heroblock" id="ovBlockCard">' +
         '<div class="t-label"><svg><use href="#i-blocks"/></svg>Latest block</div>' +
         '<div class="hb-h" id="ovHeight">—</div><div class="t-sub" id="ovAge">&nbsp;</div>' +
+        '<div class="hb-recent" id="ovRecent" aria-label="The four blocks before this one"></div>' +
         '<div class="t-rows"><div class="kv"><span>Mined by</span><b id="ovPool">—</b></div><div class="kv"><span>Transactions</span><b id="ovTx">—</b></div><div class="kv"><span>Median fee</span><b id="ovMed">—</b></div></div>' +
         '<button class="btn hb-clock" id="ovClock" type="button"><svg><use href="#i-clock"/></svg>Block Clock</button>' +
       '</section>' +
@@ -83,6 +84,17 @@
     if (el && html != null) el.innerHTML = html;
     if (sub != null) { var s = $("ov-" + id + "-s"); if (s) s.innerHTML = sub; }
   }
+  // A tile that has nothing to show says why, instead of a bare dash
+  function explainEmpty() {
+    [].forEach.call(document.querySelectorAll("#v-overview .tile"), function (t) {
+      var v = t.querySelector(".t-big"), sub = t.querySelector(".t-sub");
+      if (!v || !sub || !t.querySelector(".t-big")) return;
+      var empty = /^\s*—\s*$/.test(v.textContent);
+      if (empty && !sub.textContent.trim()) sub.textContent = B.lastOk ? "Not available right now. Retrying." : "Waiting for data";
+      else if (!empty && (sub.textContent === "Waiting for data" || sub.textContent === "Not available right now. Retrying.")) sub.textContent = "";
+    });
+  }
+  setInterval(explainEmpty, 4000);
   function meter(id, pct) { var m = $("ov-" + id + "-m"); if (m) m.style.width = Math.max(0, Math.min(100, pct)) + "%"; }
   // Position marker on a bar between lo and hi (log scale optional)
   function rangebar(id, value, lo, hi, loLabel, hiLabel, log) {
@@ -137,13 +149,14 @@
     var min = Math.min.apply(null, ys), max = Math.max.apply(null, ys), pad = (max - min) * 0.08 || 1;
     min -= pad; max += pad;
     var t0 = pts[0][0], t1 = pts[pts.length - 1][0];
-    function X(t) { return (t - t0) / (t1 - t0 || 1) * W; }
+    var GUT = Math.min(58, W * 0.14); // the price scale gets its own gutter, so the line never runs under its labels
+    function X(t) { return (t - t0) / (t1 - t0 || 1) * (W - GUT); }
     function Y(v) { return H - (v - min) / (max - min) * H; }
     var d = pts.map(function (p, i) { return (i ? "L" : "M") + X(p[0]).toFixed(1) + " " + Y(ys[i]).toFixed(1); }).join("");
     var up = pts[pts.length - 1][1] >= pts[0][1], col = up ? "var(--up)" : "var(--down)";
     svg.innerHTML = '<defs><linearGradient id="ovGrad" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="' + (up ? "rgb(" + B.css("--up-rgb") + ")" : "rgb(" + B.css("--down-rgb") + ")") + '" stop-opacity=".28"/><stop offset="1" stop-opacity="0" stop-color="' + (up ? "rgb(" + B.css("--up-rgb") + ")" : "rgb(" + B.css("--down-rgb") + ")") + '"/></linearGradient></defs>' +
       gridLines(min, max, log, W, H, Y) +
-      '<path d="' + d + "L" + W + " " + H + "L0 " + H + 'Z" fill="url(#ovGrad)"/>' +
+      '<path d="' + d + "L" + (W - GUT).toFixed(1) + " " + H + "L0 " + H + 'Z" fill="url(#ovGrad)"/>' +
       '<path d="' + d + '" fill="none" stroke="' + col + '" stroke-width="2" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>' +
       '<line id="ovCross" y1="0" y2="' + H + '" class="cross" style="display:none"/><circle id="ovDot" r="4.5" class="dot-c" style="display:none" fill="' + col + '"/>';
     svg._map = { X: X, Y: Y, ys: ys, W: W };
@@ -274,7 +287,7 @@
     var h = tip && tip.height;
 
     // Price card
-    if (p) { $("ovPrice").textContent = F.usd(p); }
+    if (p) { $("ovPrice").textContent = p >= 1000 ? F.usd0(p) : F.usd(p); }
     renderChanges();
 
     // Latest block
@@ -285,6 +298,10 @@
       $("ovPool").textContent = (x.pool && x.pool.name) || "—";
       $("ovTx").textContent = F.int(tip.tx_count);
       $("ovMed").textContent = x.medianFee != null ? F.rate(x.medianFee) + " sat/vB" : "—";
+      $("ovRecent").innerHTML = C.blocks.slice(1, 5).map(function (b) {
+        var bx = b.extras || {};
+        return '<div><b>' + F.int(b.height) + '</b><span>' + esc(bx.pool && bx.pool.name || "—") + '</span><em>' + esc(F.agoShort(b.timestamp)) + '</em></div>';
+      }).join("");
 
       var era = Math.floor(h / 210000), next = (era + 1) * 210000, left = next - h, avg = C.da && C.da.timeAvg ? C.da.timeAvg / 1000 : 600;
       $("ovRing").setAttribute("stroke-dasharray", ((h % 210000) / 2100).toFixed(2) + " 100");

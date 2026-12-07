@@ -149,9 +149,13 @@ Bitline is released under the [MIT License](LICENSE). The bundled charting libra
 
 Bitline is for information only. It is not financial advice.
 
+## Look
+
+A chronometer-dial interface: one typeface (Archivo, self-hosted from `fonts/`, OFL), quiet plates, and orange only for "now" and chain state. The block rail under every page title shows recent blocks as ticks placed by real time, an orange bar for the time since the last block, and a hatched zone for the near future. Hide it from the command palette.
+
 ## Third-party code
 
-The only vendored library is TradingView Lightweight Charts v4.1.3 (`js/vendor/lightweight-charts.standalone.production.js`, Apache 2.0). Its SHA-256 is `0c146b9bfbc6e5f19da1a0de876dae43023c332d5157d82f7575f9b7653ee519`, so a change to the file is easy to spot with `sha256sum`. Everything else is this repository's own code. The only dev dependency is Playwright (for the tests), pinned by `package-lock.json`, and Dependabot proposes updates to it and to the GitHub Actions weekly.
+The vendored library is TradingView Lightweight Charts v4.1.3 (`js/vendor/lightweight-charts.standalone.production.js`, Apache 2.0). Its SHA-256 is `0c146b9bfbc6e5f19da1a0de876dae43023c332d5157d82f7575f9b7653ee519`, so a change to the file is easy to spot with `sha256sum`. The font is Archivo (SIL Open Font License, `fonts/ARCHIVO-OFL.txt`). Everything else is this repository's own code. The only dev dependency is Playwright (for the tests), pinned by `package-lock.json`, and Dependabot proposes updates to it and to the GitHub Actions weekly.
 
 ## Where your data lives
 

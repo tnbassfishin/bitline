@@ -192,7 +192,7 @@
   var DATE = /^\d{4}-\d{2}-\d{2}$/, TYPES = ["", "p2pkh", "p2wpkh", "p2sh-p2wpkh", "p2tr"];
   var SCHEMA = {
     accent: str(20), chRange: str(20), cur: str(5), hsMetric: str(10), hsRange: str(5), ovRange: str(10), theme: str(5), view: str(20),
-    interval: num, blockNotify: function (x) { return typeof x === "boolean"; },
+    interval: num, rail: function (x) { return typeof x === "boolean"; }, blockNotify: function (x) { return typeof x === "boolean"; },
     hidden: listOf(str(60), 200),
     alerts: listOf(function (a) { return isObj(a) && num(a.price) && a.price > 0 && (a.dir === "above" || a.dir === "below"); }, 100),
     netAlerts: listOf(function (a) { return isObj(a) && /^(feeBelow|feeAbove|feeCheap|height|tx|addr)$/.test(a.kind) && (num(a.v) || str(120)(a.v)) && (a.n == null || num(a.n)); }, 200),

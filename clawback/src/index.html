@@ -1,0 +1,756 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#11151c" />
+  <meta name="description" content="Discreet time-delayed vaults with pre-signed emergency clawback. Works offline alongside any hardware wallet." />
+  <title>Clawback</title>
+  <meta name="clawback-standalone" content="1" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxMjggMTI4IiBmaWxsPSJub25lIj4KICA8cmVjdCB3aWR0aD0iMTI4IiBoZWlnaHQ9IjEyOCIgcng9IjI4IiBmaWxsPSIjMWMyMTJiIi8+CiAgPCEtLSBMZWZ0ICYgUmlnaHQgUmFpc2VkIFBpbmNlcnMgLS0+CiAgPHBhdGggZD0iTTM2IDUyIEMyMiA0NiwgMTcgMzAsIDI3IDIwIEMzMSAxNiwgMzggMTgsIDM3IDI1IEMzNiAyOSwgMzIgMzAsIDMyIDM1IEMzMiA0MCwgMzggNDEsIDQxIDM2IEM0NCAzMSwgNDIgMjMsIDQ3IDIyIEM1MiAyMiwgNTMgMzMsIDQ3IDQzIEM0NCA0OCwgNDEgNTEsIDM2IDUyIFoiIGZpbGw9IiNjZjRhNGEiLz4KICA8cGF0aCBkPSJNOTIgNTIgQzEwNiA0NiwgMTExIDMwLCAxMDEgMjAgQzk3IDE2LCA5MCAxOCwgOTEgMjUgQzkyIDI5LCA5NiAzMCwgOTYgMzUgQzk2IDQwLCA5MCA0MSwgODcgMzYgQzg0IDMxLCA4NiAyMywgODEgMjIgQzc2IDIyLCA3NSAzMywgODEgNDMgQzg0IDQ4LCA4NyA1MSwgOTIgNTIgWiIgZmlsbD0iI2NmNGE0YSIvPgogIDwhLS0gQ2xhdyBBcm1zIC0tPgogIDxwYXRoIGQ9Ik00MCA1MCBMNDkgNjEgTTg4IDUwIEw3OSA2MSIgc3Ryb2tlPSIjYjIzYjNiIiBzdHJva2Utd2lkdGg9IjciIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPgogIDwhLS0gTGVncyBMZWZ0IC0tPgogIDxwYXRoIGQ9Ik0zOSA3MCBMMjAgNjYgTTM4IDc4IEwxOCA4MSBNNDIgODYgTDI1IDk2IiBzdHJva2U9IiNiMjNiM2IiIHN0cm9rZS13aWR0aD0iNS41IiBzdHJva2UtbGluZWNhcD0icm91bmQiLz4KICA8IS0tIExlZ3MgUmlnaHQgLS0+CiAgPHBhdGggZD0iTTg5IDcwIEwxMDggNjYgTTkwIDc4IEwxMTAgODEgTTg2IDg2IEwxMDMgOTYiIHN0cm9rZT0iI2IyM2IzYiIgc3Ryb2tlLXdpZHRoPSI1LjUiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPgogIDwhLS0gQ2FyYXBhY2UgU2hlbGwgLS0+CiAgPHBhdGggZD0iTTM0IDczIEMzNCA1NSwgNDggNDgsIDY0IDQ4IEM4MCA0OCwgOTQgNTUsIDk0IDczIEM5NCA4OCwgODEgOTYsIDY0IDk2IEM0NyA5NiwgMzQgODgsIDM0IDczIFoiIGZpbGw9IiNjZjRhNGEiLz4KICA8IS0tIFN1YnRsZSBTaGVsbCBSaWRnZSBIaWdobGlnaHQgLS0+CiAgPHBhdGggZD0iTTQ0IDY2IEM1MCA1OCwgNzggNTgsIDg0IDY2IiBzdHJva2U9IiNlMDY3NjciIHN0cm9rZS13aWR0aD0iMyIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBvcGFjaXR5PSIwLjY1Ii8+CiAgPCEtLSBFeWVzIC0tPgogIDxjaXJjbGUgY3g9IjUzIiBjeT0iNDkiIHI9IjQuNSIgZmlsbD0iIzFjMjEyYiIvPgogIDxjaXJjbGUgY3g9Ijc1IiBjeT0iNDkiIHI9IjQuNSIgZmlsbD0iIzFjMjEyYiIvPgogIDxjaXJjbGUgY3g9IjUzLjUiIGN5PSI0OC41IiByPSIyIiBmaWxsPSIjZDllMGVjIi8+CiAgPGNpcmNsZSBjeD0iNzUuNSIgY3k9IjQ4LjUiIHI9IjIiIGZpbGw9IiNkOWUwZWMiLz4KICA8IS0tIFN1YnRsZSBTaGVsbCBDdXRvdXQgRW1ibGVtIC0tPgogIDxwYXRoIGQ9Ik02NCA2OCBMNzEgNzUgTDY0IDgyIEw1NyA3NSBaIiBmaWxsPSIjMWMyMTJiIiBvcGFjaXR5PSIwLjU1Ii8+Cjwvc3ZnPgo=">
+  <style>
+{{style}}</style>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Sticky Frosted-Glass Top Header -->
+    <header class="topbar">
+      <div class="brand">
+        <svg class="brand-logo" viewBox="0 0 128 128" fill="none" aria-label="Clawback logo">
+          <rect width="128" height="128" rx="28" fill="#181e28"/>
+          <path d="M36 52 C22 46, 17 30, 27 20 C31 16, 38 18, 37 25 C36 29, 32 30, 32 35 C32 40, 38 41, 41 36 C44 31, 42 23, 47 22 C52 22, 53 33, 47 43 C44 48, 41 51, 36 52 Z" fill="#cf4a4a"/>
+          <path d="M92 52 C106 46, 111 30, 101 20 C97 16, 90 18, 91 25 C92 29, 96 30, 96 35 C96 40, 90 41, 87 36 C84 31, 86 23, 81 22 C76 22, 75 33, 81 43 C84 48, 87 51, 92 52 Z" fill="#cf4a4a"/>
+          <path d="M40 50 L49 61 M88 50 L79 61" stroke="#b23b3b" stroke-width="7" stroke-linecap="round"/>
+          <path d="M39 70 L20 66 M38 78 L18 81 M42 86 L25 96" stroke="#b23b3b" stroke-width="5.5" stroke-linecap="round"/>
+          <path d="M89 70 L108 66 M90 78 L110 81 M86 86 L103 96" stroke="#b23b3b" stroke-width="5.5" stroke-linecap="round"/>
+          <path d="M34 73 C34 55, 48 48, 64 48 C80 48, 94 55, 94 73 C94 88, 81 96, 64 96 C47 96, 34 88, 34 73 Z" fill="#cf4a4a"/>
+          <path d="M44 66 C50 58, 78 58, 84 66" stroke="#e06767" stroke-width="3" stroke-linecap="round" opacity="0.65"/>
+          <circle cx="53" cy="49" r="4.5" fill="#181e28"/>
+          <circle cx="75" cy="49" r="4.5" fill="#181e28"/>
+          <circle cx="53.5" cy="48.5" r="2" fill="#e7edf6"/>
+          <circle cx="75.5" cy="48.5" r="2" fill="#e7edf6"/>
+          <path d="M64 68 L71 75 L64 82 L57 75 Z" fill="#181e28" opacity="0.55"/>
+        </svg>
+        <div>
+          <div class="brand-title-row">
+            <div class="brand-title">Clawback</div>
+            <span class="brand-ver">v1.0</span>
+          </div>
+          <div class="brand-sub">Time-delayed Bitcoin vaults · zero custody · zero keys stored</div>
+        </div>
+      </div>
+      <div class="topbar-meta">
+        <span class="pill" id="net-pill"><span class="pill-dot" id="online-dot"></span><span id="online-label">Offline-ready</span></span>
+        <button class="btn btn-sm" id="btn-support-open" title="Support Clawback via Lightning">
+          <svg class="ic ic-sm" viewBox="0 0 24 24"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/></svg>
+          Support
+        </button>
+        <button class="btn btn-sm" id="btn-download-self" title="Save this standalone HTML file for airgapped offline use">
+          <svg class="ic ic-sm" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          Save Offline HTML
+        </button>
+      </div>
+    </header>
+
+    <!-- Apple-Style Segmented Navigation -->
+    <nav class="nav-tabs" role="tablist">
+      <button class="nav-tab active" data-tab="sim" role="tab">
+        <svg class="ic" viewBox="0 0 24 24"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+        Live Simulator
+      </button>
+      <button class="nav-tab" data-tab="create" role="tab">
+        <svg class="ic" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><line x1="12" y1="8" x2="12" y2="14"/><line x1="9" y1="11" x2="15" y2="11"/></svg>
+        Create Vault
+      </button>
+      <button class="nav-tab" data-tab="watch" role="tab">
+        <svg class="ic" viewBox="0 0 24 24"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+        Watchtower &amp; Panic
+      </button>
+      <button class="nav-tab" data-tab="verify" role="tab">
+        <svg class="ic" viewBox="0 0 24 24"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+        Verify &amp; Spend
+      </button>
+    </nav>
+
+    <!-- ===================================================================== -->
+    <!-- TAB 1: INTERACTIVE ATTACK & CLAWBACK SIMULATOR                        -->
+    <!-- ===================================================================== -->
+    <section id="tab-sim" class="tab-panel active">
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <div class="card-title-group">
+              <span class="step-badge step-badge-crab">SIM</span>
+              <h2 class="card-title">Live Attack &amp; Clawback Sandbox</h2>
+            </div>
+            <p class="card-desc">Runs the real secp256k1 + P2WSH CSV vault engine on disposable keys. Watch what happens when a thief steals your daily hardware wallet — and how you rip the coins straight back to your offsite bunker.</p>
+          </div>
+          <button class="btn btn-sm" id="sim-reset">
+            <svg class="ic ic-sm" viewBox="0 0 24 24"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg>
+            Reset Sandbox
+          </button>
+        </div>
+
+        <div class="grid-2" style="margin-bottom: 14px;">
+          <div class="field">
+            <label class="field-label">Simulated Vault Amount (BTC)</label>
+            <input type="number" id="sim-btc" value="1.0" step="0.1" min="0.01" max="21" />
+          </div>
+          <div class="field">
+            <label class="field-label">Quarantine Delay (BIP-68 CSV)</label>
+            <div class="chip-group" id="sim-delay-chips">
+              <button class="chip" data-blocks="144">1 Day · 144 blk</button>
+              <button class="chip active" data-blocks="1008">7 Days · 1,008 blk</button>
+              <button class="chip" data-blocks="2016">14 Days · 2,016 blk</button>
+              <button class="chip" data-blocks="4320">30 Days · 4,320 blk</button>
+              <button class="chip" data-blocks="12960">90 Days · 12,960 blk</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Live 3-Stage Flow Diagram -->
+        <div class="flow-diagram">
+          <div class="flow-node" id="sim-node-vault">
+            <div class="flow-node-top">
+              <span class="node-tag">Stage 01 · 2-of-2 P2WSH</span>
+              <span class="node-icon">
+                <svg class="ic ic-sm" viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+              </span>
+            </div>
+            <span class="node-title">Sealed Vault</span>
+            <span class="node-meta" id="sim-vault-meta">Coldcard + Ephemeral Key (deleted after setup)</span>
+          </div>
+          <div class="flow-arrow" aria-hidden="true">
+            <svg class="ic ic-lg" viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"/></svg>
+          </div>
+          <div class="flow-node" id="sim-node-quarantine">
+            <div class="flow-node-top">
+              <span class="node-tag">Stage 02 · CSV Timelock</span>
+              <span class="node-icon">
+                <svg class="ic ic-sm" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+              </span>
+            </div>
+            <span class="node-title">Quarantine Zone</span>
+            <span class="node-meta" id="sim-quarantine-meta">Mandatory block freeze before Coldcard can spend</span>
+          </div>
+          <div class="flow-arrow" aria-hidden="true">
+            <svg class="ic ic-lg" viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"/></svg>
+          </div>
+          <div class="flow-node" id="sim-node-outcome">
+            <div class="flow-node-top">
+              <span class="node-tag">Stage 03 · Final Settlement</span>
+              <span class="node-icon">
+                <svg class="ic ic-sm" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><polyline points="9 12 11 14 15 10"/></svg>
+              </span>
+            </div>
+            <span class="node-title" id="sim-outcome-title">Destination</span>
+            <span class="node-meta" id="sim-outcome-meta">Normal Spend (after delay) OR Instant Clawback → SeedSigner</span>
+          </div>
+        </div>
+
+        <!-- Quarantine Countdown Bar -->
+        <div id="sim-timer-box" class="card-subtle hidden" style="margin-bottom: 16px;">
+          <div class="card-header" style="margin-bottom: 6px;">
+            <span class="pill pill-crab" id="sim-alert-pill">QUARANTINE ACTIVE</span>
+            <span class="mono" id="sim-blocks-readout">0 / 1008 blocks</span>
+          </div>
+          <div class="progress-track">
+            <div class="progress-fill" id="sim-progress" style="width: 0%;"></div>
+          </div>
+          <div class="small muted" id="sim-timer-detail"></div>
+        </div>
+
+        <!-- Action Controls -->
+        <div class="btn-row" id="sim-actions" style="margin-top: 6px;">
+          <button class="btn btn-primary btn-lg" id="sim-btn-seal">
+            <svg class="ic" viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+            Step 1: Seal Vault &amp; Destroy Temp Key
+          </button>
+          <button class="btn hidden" id="sim-btn-unvault-legit">Unvault (You — Normal Spend)</button>
+          <button class="btn btn-crab hidden" id="sim-btn-unvault-hack">
+            <svg class="ic" viewBox="0 0 24 24"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+            Simulate Thief Steals Coldcard
+          </button>
+          <button class="btn hidden" id="sim-btn-mine-100">+100 Blocks</button>
+          <button class="btn hidden" id="sim-btn-mine-all">Fast-Forward Past Delay</button>
+          <button class="btn btn-safe hidden" id="sim-btn-normal-spend">Finalize Normal Spend</button>
+        </div>
+
+        <!-- Emergency Clawback Trigger Box -->
+        <div id="sim-clawback-panel" class="card-subtle card-alert hidden" style="margin-top: 16px;">
+          <div class="card-header" style="margin-bottom: 12px;">
+            <div>
+              <div class="card-title" style="font-size: 15px;">Emergency Clawback Ready</div>
+              <div class="small muted" style="margin-top:3px;">Pre-signed transaction locked exclusively to your offsite SeedSigner bunker. No hardware wallet needed to trigger.</div>
+            </div>
+            <div class="chip-group" id="sim-tier-chips">
+              <button class="chip chip-crab" data-tier="standard">15 sat/vB</button>
+              <button class="chip chip-crab active" data-tier="fast">50 sat/vB</button>
+              <button class="chip chip-crab" data-tier="urgent">200 sat/vB</button>
+              <button class="chip chip-crab" data-tier="extreme">500 sat/vB</button>
+            </div>
+          </div>
+          <button class="btn btn-crab btn-lg" id="sim-btn-clawback">
+            <svg class="ic" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><polyline points="9 12 11 14 15 10"/></svg>
+            Trigger Clawback → Sweep to SeedSigner Bunker
+          </button>
+        </div>
+
+        <!-- Event Log -->
+        <div id="sim-log-wrap" class="hidden" style="margin-top: 18px;">
+          <div class="field-label" style="margin-bottom: 8px;">
+            <span>Cryptographic Execution Log</span>
+            <button class="btn btn-sm" id="sim-toggle-raw">
+              <svg class="ic ic-sm" viewBox="0 0 24 24"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>
+              Inspect Real Scripts &amp; TX Hex
+            </button>
+          </div>
+          <div class="code-box" id="sim-log"></div>
+          <div id="sim-raw-box" class="hidden" style="margin-top: 10px;"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- TAB 2: CREATE REAL VAULT (WHOLE WALLET OR UTXOS · AIRGAP READY)       -->
+    <!-- ===================================================================== -->
+    <section id="tab-create" class="tab-panel">
+      <!-- Network & Settings -->
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <div class="card-title-group">
+              <span class="step-badge">CFG</span>
+              <h2 class="card-title">Vault Configuration</h2>
+            </div>
+            <p class="card-desc">No seeds or private keys ever enter this tool. Provide public UTXOs (or a watch-only xpub / PSBT), your primary wallet's public key, and your offsite clawback address.</p>
+          </div>
+        </div>
+
+        <div class="grid-3">
+          <div class="field">
+            <label class="field-label">Network</label>
+            <select id="cfg-network">
+              <option value="mainnet">Mainnet (bc1…)</option>
+              <option value="signet" selected>Signet (tb1… · Safe Testing)</option>
+              <option value="testnet4">Testnet4 (tb1…)</option>
+              <option value="regtest">Regtest (bcrt1…)</option>
+            </select>
+          </div>
+          <div class="field">
+            <label class="field-label">Vault Label (Discreet)</label>
+            <input type="text" id="cfg-label" value="Reserve-01" placeholder="e.g. Reserve-01" />
+          </div>
+          <div class="field">
+            <label class="field-label">Quarantine Delay (Blocks)</label>
+            <input type="number" id="cfg-csv" value="1008" min="1" max="65535" />
+          </div>
+        </div>
+
+        <div class="delay-chip-grid" id="cfg-delay-chips" style="margin-top: 8px;">
+          <button class="chip" data-blocks="6">1 hr · 6 blk</button>
+          <button class="chip" data-blocks="144">1 day · 144 blk</button>
+          <button class="chip" data-blocks="432">3 days · 432 blk</button>
+          <button class="chip active" data-blocks="1008">7 days · 1,008 blk</button>
+          <button class="chip" data-blocks="2016">14 days · 2,016 blk</button>
+          <button class="chip" data-blocks="4320">30 days · 4,320 blk</button>
+          <button class="chip" data-blocks="12960">90 days · 12,960 blk</button>
+          <button class="chip" data-blocks="25920">180 days · 25,920 blk</button>
+        </div>
+
+        <div id="mainnet-online-warn" class="banner banner-crab hidden" style="margin-top: 14px;">
+          <strong>AIRGAP RECOMMENDED FOR MAINNET:</strong> You are currently on an online browser session. Before vaulting real Mainnet Bitcoin, download the standalone <code>clawback.html</code> file, verify <code>SHA256SUMS.txt</code>, and run it offline (or on Tails OS) so temporary keys never touch an internet-connected device.
+          <button class="btn btn-sm" id="btn-warn-download-html" style="margin-left:8px;">Download clawback.html</button>
+        </div>
+      </div>
+
+      <!-- Step 1: Funding Source (Whole Wallet, PSBT, or UTXOs) -->
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <div class="card-title-group">
+              <span class="step-badge">01</span>
+              <h2 class="card-title">Funding Source (Whole Wallet or Individual UTXOs)</h2>
+            </div>
+            <p class="card-desc">Import an unsigned PSBT from Sparrow/Coldcard, scan a watch-only xpub/zpub for all wallet UTXOs, or enter UTXOs directly.</p>
+          </div>
+          <div class="btn-row">
+            <label class="btn btn-sm" style="cursor:pointer;">
+              <svg class="ic ic-sm" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+              Load .psbt File
+              <input type="file" id="psbt-file-input" accept=".psbt,.txt" class="hidden" />
+            </label>
+            <button class="btn btn-sm" id="btn-scan-funding-qr">
+              <svg class="ic ic-sm" viewBox="0 0 24 24"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+              Camera Scan QR
+            </button>
+          </div>
+        </div>
+
+        <!-- Whole-Wallet xpub / Single-Address Quick Fetch -->
+        <div class="card-subtle" style="margin-bottom: 16px;">
+          <div class="field" style="margin-bottom: 8px;">
+            <label class="field-label">
+              <span>Whole-Wallet Watch-Only Key (xpub / zpub / tpub / vpub) or Funding Address</span>
+              <span class="muted">Read-only · never asks for seed</span>
+            </label>
+            <div class="input-row">
+              <input type="text" id="xpub-or-addr-input" class="mono" placeholder="Paste zpub / xpub / vpub / tpub or bc1q… / tb1q… address" />
+              <button class="btn btn-sm" id="btn-scan-xpub-qr">
+                <svg class="ic ic-sm" viewBox="0 0 24 24"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+                Camera
+              </button>
+              <button class="btn btn-sm btn-primary" id="btn-fetch-utxos">
+                <svg class="ic ic-sm" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                Scan UTXOs
+              </button>
+            </div>
+          </div>
+          <div class="small muted" id="utxo-scan-status">Offline mode: enter UTXOs manually below or import a PSBT file. Click "Scan UTXOs" only if online or connected to your own node.</div>
+        </div>
+
+        <!-- UTXO Table -->
+        <div class="field-label" style="margin-bottom: 8px;">
+          <span>Selected Funding UTXOs (<span id="utxo-count">1</span> · Total: <span id="utxo-total-sats" class="mono">0</span> sats)</span>
+          <div class="btn-row">
+            <button class="btn btn-sm" id="btn-fill-demo-utxo">Fill Signet Demo Inputs</button>
+            <button class="btn btn-sm" id="btn-add-utxo">+ Add UTXO</button>
+          </div>
+        </div>
+        <div id="utxo-list" class="utxo-list"></div>
+      </div>
+
+      <!-- Step 2: Primary Wallet Key & Offsite Clawback Address -->
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <div class="card-title-group">
+              <span class="step-badge">02</span>
+              <h2 class="card-title">Keys &amp; Emergency Clawback Destination</h2>
+            </div>
+            <p class="card-desc">Example: Coldcard public key for delayed normal spends, SeedSigner offsite address for instant emergency clawback.</p>
+          </div>
+        </div>
+
+        <div class="field">
+          <label class="field-label">
+            <span>Primary Wallet Spend Public Key (Coldcard / Sparrow — 33-byte hex OR xpub/zpub)</span>
+            <span id="spend-pub-badge" class="mono small muted"></span>
+          </label>
+          <div class="input-row">
+            <input type="text" id="cfg-spend-pub" class="mono" placeholder="02… or 03… (66 hex chars) or paste xpub/zpub/vpub to auto-derive m/0/0" />
+            <button class="btn btn-sm" id="btn-scan-spend-qr">
+              <svg class="ic ic-sm" viewBox="0 0 24 24"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+              Camera
+            </button>
+          </div>
+        </div>
+
+        <div class="field">
+          <label class="field-label">
+            <span>Emergency Clawback Bunker Address (e.g. Offsite SeedSigner)</span>
+            <span id="clawback-addr-badge" class="mono small muted"></span>
+          </label>
+          <div class="input-row">
+            <input type="text" id="cfg-clawback-addr" class="mono" placeholder="bc1q… / bc1p… / tb1q… (must be a separate cold seed)" />
+            <button class="btn btn-sm" id="btn-scan-clawback-qr">
+              <svg class="ic ic-sm" viewBox="0 0 24 24"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+              Camera
+            </button>
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div class="field">
+            <label class="field-label">Optional Change Address (only if not sweeping 100%)</label>
+            <div class="input-row">
+              <input type="text" id="cfg-change-addr" class="mono" placeholder="Optional change address" />
+              <button class="btn btn-sm" id="btn-scan-change-qr">Camera</button>
+            </div>
+          </div>
+          <div class="field">
+            <label class="field-label">Optional Extra Entropy (Dice rolls / random text)</label>
+            <input type="text" id="cfg-entropy" placeholder="Mixed with OS CSPRNG for ephemeral key" />
+          </div>
+        </div>
+      </div>
+
+      <!-- Step 3: Vault Slots & Fee Rates -->
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <div class="card-title-group">
+              <span class="step-badge">03</span>
+              <h2 class="card-title">Vault Slots &amp; Fee Settings</h2>
+            </div>
+            <p class="card-desc">Split a whole wallet into multiple independent slots in one Funding TX so spending a small amount never unvaults your entire stack.</p>
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div class="field">
+            <label class="field-label">Slot Layout</label>
+            <div class="chip-group" id="slot-mode-chips">
+              <button class="chip active" data-mode="single">Single Vault (100%)</button>
+              <button class="chip" data-mode="split2">2 Slots (25% / 75%)</button>
+              <button class="chip" data-mode="split3">3 Slots (15% / 35% / 50%)</button>
+              <button class="chip" data-mode="custom">Custom Amounts</button>
+            </div>
+            <input type="text" id="cfg-custom-slots" class="mono hidden" style="margin-top:8px;" placeholder="Comma-separated sats, e.g. 200000, 500000" />
+            <div id="tiered-delay-wrap" class="hidden" style="margin-top:12px;">
+              <label class="field-label" style="margin-bottom:5px;">Per-Slot Quarantine Delays (Optional Tiered Armor)</label>
+              <div class="chip-group" id="tiered-delay-chips">
+                <button class="chip active" data-tier-mode="same">Same Delay for All Slots</button>
+                <button class="chip" data-tier-mode="preset">Tiered (3d · 14d · 90d)</button>
+                <button class="chip" data-tier-mode="custom">Custom Per-Slot Blocks</button>
+              </div>
+              <input type="text" id="cfg-slot-delays" class="mono hidden" style="margin-top:6px;" placeholder="Comma-separated blocks per slot, e.g. 432, 2016, 12960" />
+            </div>
+            <div class="small muted mono" id="slot-preview-line" style="margin-top:8px;"></div>
+          </div>
+          <div class="grid-2">
+            <div class="field">
+              <label class="field-label">Funding Fee (sat/vB)</label>
+              <input type="number" id="cfg-funding-fee" value="5" min="1" max="500" />
+            </div>
+            <div class="field">
+              <label class="field-label">Unvault Fee (sat/vB)</label>
+              <input type="number" id="cfg-unvault-fee" value="15" min="1" max="500" />
+            </div>
+          </div>
+        </div>
+
+        <div class="banner" style="margin-top: 12px;">
+          Every slot automatically pre-signs up to <strong>4 Emergency Clawback fee tiers</strong> (<strong>15 sat/vB</strong> Standard · <strong>50 sat/vB</strong> Fast · <strong>200 sat/vB</strong> Urgent · <strong>500 sat/vB</strong> Extreme for larger slots) before permanently destroying its ephemeral private key in RAM.
+        </div>
+
+        <div class="btn-row" style="margin-top: 16px;">
+          <button class="btn btn-crab btn-lg" id="btn-build-vault">
+            <svg class="ic" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+            Build Vault &amp; Destroy Ephemeral Key
+          </button>
+        </div>
+      </div>
+
+      <!-- Vault Output & Mandatory Backup Gate -->
+      <div id="vault-output-area" class="hidden">
+        <div class="card card-alert">
+          <div class="card-header">
+            <div>
+              <div class="card-title-group">
+                <span class="step-badge step-badge-crab">OK</span>
+                <h2 class="card-title">Vault Sealed · Ephemeral Key Destroyed</h2>
+              </div>
+              <p class="card-desc">All temporary keys have been zeroed from memory and every signature independently verified.</p>
+            </div>
+            <span class="pill pill-safe">AUDIT PASSED</span>
+          </div>
+
+          <div class="kv-grid" id="out-summary-kv" style="margin-bottom: 16px;"></div>
+
+          <div class="banner banner-crab" style="margin-bottom: 16px;">
+            <strong>CRITICAL ORDER:</strong> Save your <strong>Vault Package</strong> in at least 2 places <em>BEFORE</em> signing or broadcasting the Funding PSBT. Because the ephemeral key is destroyed, losing the pre-signed Unvault TX after funding would lock your funds.
+          </div>
+
+          <div class="btn-row" style="margin-bottom: 14px;">
+            <button class="btn btn-primary" id="out-dl-pkg">
+              <svg class="ic" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+              Download Full Vault Package (.json)
+            </button>
+            <button class="btn btn-crab" id="out-dl-panic">
+              <svg class="ic" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+              Download Panic-Only Package (.json)
+            </button>
+            <button class="btn" id="out-print-panic">
+              <svg class="ic" viewBox="0 0 24 24"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
+              Print Discreet Panic Card
+            </button>
+            <button class="btn" id="out-add-watchtower">Load into Watchtower Tab</button>
+            <button class="btn" id="out-wipe-session" title="Clear all form inputs and vault buffers from memory">Wipe Session</button>
+          </div>
+
+          <label class="checkbox-row" style="margin-bottom: 16px;">
+            <input type="checkbox" id="out-backup-confirm" />
+            <span>I have downloaded and backed up the Vault Package JSON (which contains my pre-signed Unvault &amp; Clawback transactions) and am ready to reveal the Funding PSBT.</span>
+          </label>
+
+          <!-- Funding PSBT Panel (Locked until backup confirmed) -->
+          <div id="out-funding-panel" class="card-subtle hidden">
+            <div class="card-header" style="margin-bottom: 10px;">
+              <div>
+                <div class="card-title" style="font-size: 15px;">Step Final: Sign &amp; Broadcast Funding PSBT on Primary Wallet</div>
+                <div class="small muted" style="margin-top:2px;">Native SegWit non-RBF PSBT · One-time deposit only — never RBF-replace or reuse a sealed vault address.</div>
+              </div>
+            </div>
+            <div class="btn-row" style="margin-bottom: 10px;">
+              <button class="btn btn-primary btn-sm" id="out-dl-funding-psbt">Download Funding .psbt (microSD / Sparrow)</button>
+              <button class="btn btn-sm" id="out-qr-funding-psbt">Show Animated BBQr QR (Coldcard Q / SeedSigner)</button>
+              <button class="btn btn-sm" id="out-copy-funding-psbt">Copy Base64 PSBT</button>
+            </div>
+            <div class="code-box" id="out-funding-psbt-preview"></div>
+          </div>
+        </div>
+
+        <!-- Per-Slot Details -->
+        <div id="out-slots-container"></div>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- TAB 3: WATCHTOWER & 1-TAP PANIC MONITOR                               -->
+    <!-- ===================================================================== -->
+    <section id="tab-watch" class="tab-panel">
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <div class="card-title-group">
+              <span class="step-badge step-badge-crab">LIVE</span>
+              <h2 class="card-title">Watch-Only Vault Monitor &amp; Panic Clawback</h2>
+            </div>
+            <p class="card-desc">Safe on your phone or daily browser — stores zero private keys. Checks only when you click Refresh, via mempool.space or your own Umbrel / Start9 Esplora node.</p>
+          </div>
+          <div class="btn-row">
+            <label class="btn btn-sm" style="cursor:pointer;">
+              <svg class="ic ic-sm" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+              Import Vault / Panic .json
+              <input type="file" id="watch-file-input" accept=".json,.txt" class="hidden" />
+            </label>
+            <button class="btn btn-sm" id="watch-btn-scan-qr">
+              <svg class="ic ic-sm" viewBox="0 0 24 24"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+              Camera Scan QR
+            </button>
+            <button class="btn btn-sm" id="watch-auto-refresh" title="Opt-in automatic check every 60 seconds">Auto: Off</button>
+            <button class="btn btn-sm btn-primary" id="watch-btn-refresh">
+              <svg class="ic ic-sm" viewBox="0 0 24 24"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+              Check All Vaults
+            </button>
+          </div>
+        </div>
+
+        <div class="grid-2" style="margin-bottom: 12px;">
+          <div class="field">
+            <label class="field-label">Optional Custom Esplora / Self-Hosted Mempool URL (Umbrel / Start9)</label>
+            <div class="input-row">
+              <input type="url" id="watch-custom-api" class="mono" placeholder="Leave blank for mempool.space (or e.g. http://umbrel.local:3006/api)" />
+              <button class="btn btn-sm" id="watch-save-api">Save</button>
+            </div>
+          </div>
+          <div class="field">
+            <label class="field-label">Paste Vault or Panic JSON Directly</label>
+            <div class="input-row">
+              <input type="text" id="watch-paste-json" class="mono" placeholder='{"schema":"clawback-vault/v1",…}' />
+              <button class="btn btn-sm" id="watch-btn-paste">Add</button>
+            </div>
+          </div>
+        </div>
+
+        <div id="watch-status-bar" class="small muted"></div>
+      </div>
+
+      <div id="watch-vaults-list"></div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- TAB 4: INDEPENDENT VERIFIER & POST-QUARANTINE SPEND BUILDER           -->
+    <!-- ===================================================================== -->
+    <section id="tab-verify" class="tab-panel">
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <div class="card-title-group">
+              <span class="step-badge">AUDIT</span>
+              <h2 class="card-title">Offline Vault Auditor &amp; Post-Quarantine Spend Builder</h2>
+            </div>
+            <p class="card-desc">Independently re-verifies every P2WSH script hash, BIP-143 ECDSA signature, CSV timelock, and Clawback destination address completely offline.</p>
+          </div>
+          <div class="btn-row">
+            <label class="btn btn-sm" style="cursor:pointer;">
+              <svg class="ic ic-sm" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+              Load Vault .json
+              <input type="file" id="verify-file-input" accept=".json,.txt" class="hidden" />
+            </label>
+            <button class="btn btn-sm" id="verify-btn-scan-qr">
+              <svg class="ic ic-sm" viewBox="0 0 24 24"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+              Camera Scan
+            </button>
+          </div>
+        </div>
+
+        <div class="field">
+          <label class="field-label">Vault Package JSON</label>
+          <textarea id="verify-json-input" class="mono" rows="5" placeholder='Paste your clawback-vault/v1 JSON here to audit or build a post-quarantine spend PSBT…'></textarea>
+        </div>
+
+        <div class="btn-row">
+          <button class="btn btn-primary" id="verify-btn-run">
+            <svg class="ic" viewBox="0 0 24 24"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+            Run Cryptographic Audit
+          </button>
+        </div>
+
+        <div id="verify-result" class="hidden" style="margin-top: 14px;"></div>
+      </div>
+
+      <!-- Post-Quarantine Normal Spend PSBT Builder -->
+      <div id="spend-builder-card" class="card hidden">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">Build Post-Quarantine Normal Spend PSBT</h2>
+            <p class="card-desc">Once your Unvault TX has reached the required CSV block confirmations, build this BIP-68 PSBT and sign it on Coldcard / Sparrow.</p>
+          </div>
+        </div>
+        <div class="grid-3">
+          <div class="field">
+            <label class="field-label">Vault Slot</label>
+            <select id="spend-slot-select"></select>
+          </div>
+          <div class="field">
+            <label class="field-label">Destination Address</label>
+            <div class="input-row">
+              <input type="text" id="spend-dest-addr" class="mono" placeholder="Destination address" />
+              <button class="btn btn-sm" id="spend-scan-dest">Camera</button>
+            </div>
+          </div>
+          <div class="field">
+            <label class="field-label">Fee Rate (sat/vB)</label>
+            <input type="number" id="spend-fee-rate" value="10" min="1" max="500" />
+          </div>
+        </div>
+        <div class="btn-row">
+          <button class="btn btn-primary" id="spend-btn-build">Generate CSV Spend PSBT</button>
+        </div>
+        <div id="spend-output" class="hidden" style="margin-top: 12px;"></div>
+      </div>
+
+      <!-- Quick Reference Playbook -->
+      <div class="card">
+        <h3 class="card-title" style="margin-bottom: 12px;">Airgap &amp; Hardware Wallet Reference</h3>
+        <div class="grid-2 small muted">
+          <div class="card-subtle">
+            <strong style="color:var(--text);">Coldcard + SeedSigner Setup</strong>
+            <p style="margin:6px 0 0;">1. Save this single HTML file and run offline.<br>2. Import your Coldcard funding PSBT (or watch-only zpub) + Coldcard spend pubkey.<br>3. Scan your offsite SeedSigner receive address as Clawback Bunker.<br>4. Save the Vault Package in 2+ places, then fund from Coldcard.<br>5. Keep the Panic Clawback JSON/QR on your phone — it can only ever send to your SeedSigner.</p>
+          </div>
+          <div class="card-subtle">
+            <strong style="color:var(--text);">Zero Lock-In Guarantee</strong>
+            <p style="margin:6px 0 0;">All transactions are standard SegWit v0 (P2WSH + BIP-68 CSV + BIP-174 PSBT). Even if Clawback disappears decades from now, your raw Clawback TX hex broadcasts on any Bitcoin node, and your Unvault / Spend PSBTs sign on Sparrow, Coldcard, SeedSigner, or Bitcoin Core.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Print-Only Discreet Panic Sheet -->
+    <section id="print-sheet" class="hidden"></section>
+
+    <footer class="footer">
+      <span>Clawback · Pure-JS Offline Vault Engine · Zero Tracking · Zero Custody</span>
+      <span style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
+        <button class="btn btn-sm" id="btn-footer-support" title="Support Clawback via Lightning QR">
+          <svg class="ic ic-sm" viewBox="0 0 24 24"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/></svg>
+          Support (Lightning QR)
+        </button>
+        <span class="mono" id="footer-build-info">v1.0.0 · P2WSH CSV + BIP-174</span>
+      </span>
+    </footer>
+  </div>
+
+  <!-- Camera Scanner Modal -->
+  <div id="camera-modal" class="modal-backdrop" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <div class="card-header" style="margin-bottom: 8px;">
+        <h3 class="card-title" id="camera-modal-title">Scan QR Code</h3>
+        <button class="btn btn-sm" id="camera-modal-close">Close</button>
+      </div>
+      <div class="small muted" id="camera-status">Point camera at a QR code (supports single QR &amp; Coldcard BBQr animated frames).</div>
+      <div class="camera-frame">
+        <video id="camera-video" muted playsinline></video>
+        <div class="camera-reticle"></div>
+        <canvas id="camera-canvas" class="hidden"></canvas>
+      </div>
+      <div class="progress-track hidden" id="camera-progress-wrap">
+        <div class="progress-fill" id="camera-progress-fill" style="width: 0%;"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Animated QR Display Modal -->
+  <div id="qr-modal" class="modal-backdrop" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <div class="card-header" style="margin-bottom: 6px;">
+        <h3 class="card-title" id="qr-modal-title">QR Code</h3>
+        <button class="btn btn-sm" id="qr-modal-close">Close</button>
+      </div>
+      <div class="small muted" id="qr-modal-sub"></div>
+      <div class="qr-canvas-wrap">
+        <canvas id="qr-modal-canvas" width="320" height="320"></canvas>
+        <div class="mono small muted" id="qr-frame-counter">Frame 1 / 1</div>
+      </div>
+      <div class="btn-row" style="justify-content: space-between;">
+        <div class="btn-row">
+          <button class="btn btn-sm" id="qr-modal-copy">Copy Data</button>
+          <button class="btn btn-sm hidden" id="qr-modal-pause">Pause</button>
+        </div>
+        <div class="chip-group" id="qr-fps-chips">
+          <button class="chip" data-fps="2">Slow</button>
+          <button class="chip active" data-fps="4">Normal</button>
+          <button class="chip" data-fps="7">Fast</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Watch-Only Push Alert Setup Modal -->
+  <div id="alert-setup-modal" class="modal-backdrop" role="dialog" aria-modal="true">
+    <div class="modal-card" style="max-width:560px;">
+      <div class="card-header" style="margin-bottom: 8px;">
+        <h3 class="card-title">24/7 Watch-Only Push Alerts</h3>
+        <button class="btn btn-sm" id="alert-modal-close">Close</button>
+      </div>
+      <div class="small muted" style="margin-bottom: 12px;">
+        Clawback has zero servers so it cannot send background push alerts while closed. Add your public <strong>Vault Address(es)</strong> below to any watch-only push monitor (BlueWallet, Nunchuk, Sentinel, or your own Umbrel/Start9 node) so your phone alerts you immediately if any sat moves.
+      </div>
+      <div id="alert-modal-slots" style="display:flex;flex-direction:column;gap:8px;margin-bottom:14px;"></div>
+      <div class="field-label" style="margin-bottom:5px;">
+        <span>Self-Hosted Watchtower One-Liner (Linux / Umbrel / Raspberry Pi Cron)</span>
+        <button class="btn btn-sm" id="alert-copy-cron">Copy Script</button>
+      </div>
+      <div class="code-box" id="alert-cron-box" style="max-height:130px;"></div>
+    </div>
+  </div>
+
+  <!-- Support Modal (Offline Pure-JS Lightning QR) -->
+  <div id="support-modal" class="modal-backdrop" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <div class="card-header" style="margin-bottom: 6px;">
+        <h3 class="card-title">Support Clawback</h3>
+        <button class="btn btn-sm" id="support-modal-close">Close</button>
+      </div>
+      <div class="small muted">Clawback is free, open source, and zero-tracking. A Lightning tip helps fund open-source Bitcoin security tools.</div>
+      <div class="qr-canvas-wrap">
+        <canvas id="support-qr-canvas" width="240" height="240"></canvas>
+      </div>
+      <div class="code-box" id="support-ln-addr" style="text-align:center;margin-bottom:12px;">npub1t5nvfnlmegsqkqegcpnyek4qf4fc2f2gx2t4lm88h2kq22plpmxqdhgpa9@npub.cash</div>
+      <div class="btn-row" style="justify-content: space-between;">
+        <button class="btn btn-sm btn-primary" id="support-copy-addr">Copy Lightning Address</button>
+        <a class="btn btn-sm" href="https://shop.bitbox.swiss/?ref=bnlrxbhz" target="_blank" rel="noopener noreferrer">BitBox02 Hardware ↗</a>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast"></div>
+
+  <script>
+{{script:jsqr.js}}</script>
+  <script>
+{{script:qr.js}}</script>
+  <script>
+{{script:crypto.js}}</script>
+  <script>
+{{script:vault.js}}</script>
+  <script>
+{{script:airgap.js}}</script>
+  <script>
+{{script:watchtower.js}}</script>
+  <script>
+{{script:app.js}}</script>
+</body>
+</html>

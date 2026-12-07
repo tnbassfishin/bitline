@@ -64,11 +64,18 @@
     var now = Date.now() / 1000, from = now - DAY;
     var day = list.filter(function (b) { return b.timestamp >= from; });
     var maxTx = Math.max.apply(null, day.map(function (b) { return b.tx_count || 0; }).concat([1]));
-    $("dayBars").innerHTML = day.map(function (b) {
-      var x = Math.min(100, Math.max(0, (b.timestamp - from) / DAY * 100));
-      var h = Math.max(6, (b.tx_count || 0) / maxTx * 100);
-      var fee = b.extras && b.extras.medianFee;
-      return '<button class="day-bar" type="button" data-h="' + b.height + '" aria-label="Block ' + b.height + '" style="left:' + x.toFixed(3) + '%;height:' + h.toFixed(1) + '%;--c:' + B.feeColor(fee || 2) + '"></button>';
+    // One column per hour; each block is a segment (height = its transactions), colored by its median fee
+    var cols = [], hi;
+    for (hi = 0; hi < 24; hi++) cols.push([]);
+    day.forEach(function (b) { cols[Math.min(23, Math.max(0, Math.floor((b.timestamp - from) / 3600)))].push(b); });
+    var maxHour = Math.max.apply(null, cols.map(function (c) { return c.reduce(function (s, b) { return s + (b.tx_count || 0); }, 0); }).concat([1]));
+    $("dayBars").innerHTML = cols.map(function (c) {
+      c.sort(function (x, y) { return x.height - y.height; });
+      return '<div class="hr">' + c.map(function (b) {
+        var h = Math.max(2.5, (b.tx_count || 0) / maxHour * 100);
+        var fee = b.extras && b.extras.medianFee;
+        return '<button class="day-bar" type="button" data-h="' + (+b.height) + '" aria-label="Block ' + (+b.height) + '" style="height:' + h.toFixed(1) + '%;--c:' + B.feeColor(fee == null ? 2 : fee) + '"></button>';
+      }).join("") + '</div>';
     }).join("");
     // hour labels every 3 hours
     var axis = "", d = new Date(from * 1000);

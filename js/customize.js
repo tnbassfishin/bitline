@@ -44,6 +44,17 @@
     B.save({ hidden: hidden }); applyHidden();
   });
   $("czReset").addEventListener("click", function () { accent = "Orange"; hidden = []; B.save({ accent: "Orange", hidden: [] }); applyAccent(); applyHidden(); build(); });
+  // Share: #/overview/accent=Blue;hide=tile-mcap+sec:Converter
+  B.routes["view:overview"] = function (str) {
+    var o = {}; str.split(";").forEach(function (kv) { var i = kv.indexOf("="); if (i > 0) o[kv.slice(0, i)] = kv.slice(i + 1); });
+    if (COLORS.some(function (c) { return c[0] === o.accent; })) accent = o.accent;
+    hidden = (o.hide || "").split("+").filter(function (x) { return /^(tile-[a-z0-9]+|sec:.+)$/i.test(x); });
+    B.save({ accent: accent, hidden: hidden }); applyAccent(); applyHidden(); B.setHash("overview");
+  };
+  $("czShare").addEventListener("click", function () {
+    var url = location.origin + location.pathname + "#/overview/" + encodeURIComponent("accent=" + accent + ";hide=" + hidden.join("+"));
+    (navigator.clipboard && navigator.clipboard.writeText ? navigator.clipboard.writeText(url) : Promise.reject()).then(function () { B.toast("Link copied"); }, function () { window.prompt("Copy this link", url); });
+  });
   B.openCustomize = function () { build(); B.openSheet("customize"); };
 
   var btn = document.createElement("button");

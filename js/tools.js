@@ -53,7 +53,37 @@
         var now = p ? (p / e.price - 1) * 100 * (e.btc > 0 ? 1 : -1) : null;
         return '<tr><td>' + esc(e.date) + '</td><td>' + (e.btc > 0 ? "Bought" : "Sold") + '</td><td class="r">' + F.fixed(Math.abs(e.btc), 8) + ' BTC</td><td class="r hide-s">' + F.usd0(e.price) + '</td><td class="r hide-s ' + cls(now) + '">' + (now != null ? F.pct(now, 1) : "—") + '</td><td class="r"><button class="btn icon" data-del="' + esc(e.id) + '" type="button" aria-label="Remove this transaction">×</button></td></tr>';
       }).join("") + '</tbody></table></div>' : "";
+    lotsRender();
     $("pfHint").textContent = "Prices are in US dollars, as that is what history is recorded in.";
+  }
+  // First in, first out: each sale uses up the oldest lots first
+  function lots() {
+    var open = [], realized = { short: 0, long: 0 }, sorted = pf.slice().sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : (b.btc > 0) - (a.btc > 0); });
+    sorted.forEach(function (e) {
+      if (e.btc > 0) { open.push({ date: e.date, btc: e.btc, price: e.price }); return; }
+      var left = -e.btc;
+      while (left > 1e-12 && open.length) {
+        var l = open[0], q = Math.min(l.btc, left), days = (ts(e.date) - ts(l.date)) / 86400, gain = q * (e.price - l.price);
+        realized[days > 365 ? "long" : "short"] += gain; l.btc -= q; left -= q;
+        if (l.btc <= 1e-12) open.shift();
+      }
+    });
+    return { open: open, realized: realized };
+  }
+  function lotsRender() {
+    var el = $("pfLots"), p = B.spot();
+    if (!el) { el = document.createElement("div"); el.id = "pfLots"; $("pfList").parentNode.insertBefore(el, $("pfList").nextSibling); }
+    if (!pf.length) { el.innerHTML = ""; return; }
+    var L = lots(), now = Date.now() / 1000, unreal = 0;
+    var rows = L.open.map(function (l) {
+      var u = p ? l.btc * (p - l.price) : null, long = (now - ts(l.date)) / 86400 > 365; if (u != null) unreal += u;
+      return '<tr><td>' + esc(l.date) + '</td><td class="r">' + F.fixed(l.btc, 8) + '</td><td class="r hide-s">' + F.usd0(l.price) + '</td><td class="r ' + cls(u) + '">' + (u != null ? sgn(u, money) : "—") + '</td><td class="r hide-s">' + (long ? "Long" : "Short") + '</td></tr>';
+    }).join("");
+    el.innerHTML = '<h3 class="sub-title">Tax lots (first in, first out)</h3><div class="stat-row">' +
+      stat("Realized, held a year or less", sgn(L.realized.short, money), "", cls(L.realized.short)) + stat("Realized, held over a year", sgn(L.realized.long, money), "", cls(L.realized.long)) +
+      stat("Unrealized", p ? sgn(unreal, money) : "—", "on what you still hold", cls(unreal)) + '</div>' +
+      (rows ? '<div class="tbl-x"><table class="table"><thead><tr><th>Bought</th><th class="r">Left</th><th class="r hide-s">Price</th><th class="r">Unrealized</th><th class="r hide-s">Term</th></tr></thead><tbody>' + rows + '</tbody></table></div>' : "") +
+      '<p class="muted" style="font-size:12px;margin:8px 0 0">A simple estimate for your own records, not tax advice. Rules differ by country and by how you account for sales.</p>';
   }
   function fillPrice() {
     var d = $("pfDate").value, p = d && S.priceAt && S.priceAt(ts(d));
@@ -166,9 +196,11 @@
     var reward = (B.subsidy(B.tip.height + 1) + avgFees) / 1e8, share = th * 1e12 / C.hr.hashrate, p = B.spot();
     var btcDay = share * 144 * reward * (1 - fee / 100), revDay = btcDay * p, kwhUsd = kwhLocal / B.cur.rate, cost = w / 1000 * 24 * kwhUsd, profit = revDay - cost;
     var breakKwh = w > 0 ? revDay / (w / 1000 * 24) * B.cur.rate : null, breakBtc = btcDay > 0 ? cost / btcDay : null;
+    var after = C.da && C.da.difficultyChange != null ? revDay / (1 + C.da.difficultyChange / 100) - cost : 0;
     $("mnOut").innerHTML = stat("Bitcoin per day", F.fixed(btcDay, 6), F.int(Math.round(btcDay * 1e8)) + " sats") + stat("Revenue per day", money(revDay), money(revDay * 30) + " a month") +
       stat("Electricity per day", money(cost), money(cost * 30) + " a month") + stat("Profit per day", sgn(profit, money), sgn(profit * 30, money) + " a month", cls(profit)) +
-      stat("Break-even power price", breakKwh != null ? B.fmt.sym() + F.fixed(breakKwh, 3) + " /kWh" : "—", "above this you lose money") + stat("Break-even bitcoin price", breakBtc ? F.usd0(breakBtc) : "—", "at today's difficulty");
+      stat("Break-even power price", breakKwh != null ? B.fmt.sym() + F.fixed(breakKwh, 3) + " /kWh" : "—", "above this you lose money") + stat("Break-even bitcoin price", breakBtc ? F.usd0(breakBtc) : "—", "at today's difficulty") +
+      (C.da && C.da.difficultyChange != null ? stat("Profit after the next difficulty change", sgn(after, money), F.pct(C.da.difficultyChange, 1) + " in " + F.int(C.da.remainingBlocks) + " blocks, per day", cls(after)) : "");
   }
   ["mnHash", "mnPower", "mnPrice", "mnPool"].forEach(function (id) { $(id).addEventListener("input", mining); });
 

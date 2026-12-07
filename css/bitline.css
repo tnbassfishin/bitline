@@ -594,7 +594,7 @@ button.cube:hover { transform: translateY(-3px); }
 button.cube { transition: border-color .15s ease, background .15s ease; }
 button.cube:hover { transform: none; background: var(--card); border-color: var(--c, var(--accent)); }
 .cube-wrap .c-pool { text-align: left; padding: 0 2px; }
-.strip-now { background: repeating-linear-gradient(to bottom, var(--accent) 0 4px, transparent 4px 9px); width: 1.5px; opacity: .8; }
+.strip-now { background: repeating-linear-gradient(to bottom, var(--accent) 0 4px, transparent 4px 9px); width: 1.5px; }
 .strip-now span { color: var(--accent); letter-spacing: .06em; }
 
 /* Fees, timeline, table */
@@ -626,9 +626,10 @@ button.cube:hover { transform: none; background: var(--card); border-color: var(
 .sheet { border-radius: var(--radius); }
 
 @media (prefers-color-scheme: light) {
-  :root { --accent-text: #b45309; --up: #1e7e34; }
+  :root { --accent-text: #b45309; --up: #176b2c; --down: #c4281f; }
   .table td.h, .otd-w, .tl-d span, .hb-h, .cube-wrap .c-top, .tabbar button[aria-current="page"], a { color: var(--accent-text); }
   .cube-wrap.pend .c-top { color: var(--label-2); }
+  .strip-now span { color: var(--accent-text) !important; }
   .pill { background: #b45309; }
   .cube .c-fee { color: color-mix(in srgb, var(--c) 55%, #000); }
 }
@@ -889,4 +890,8 @@ label.btn { cursor: pointer; display: inline-flex; align-items: center; }
   .chartcard .bar { flex-direction: column; align-items: stretch; margin-left: 0; }
   .chip, .mtools select { flex: none; }
   .mtools { width: auto; }
+}
+@media (min-width: 761px) {
+  .tb-tools[data-for="market"] { flex-wrap: nowrap; min-width: 0; flex: 1 1 auto; justify-content: flex-end; }
+  #tf { flex: 0 1 auto; min-width: 0; max-width: none; }
 }

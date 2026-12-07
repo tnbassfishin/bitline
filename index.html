@@ -23,8 +23,8 @@
 <title>Bitline – Bitcoin live</title>
 <link rel="icon" href="logo.svg?v=2" type="image/svg+xml">
 <link rel="icon" href="apple-touch-icon.png?v=2" type="image/png" sizes="180x180">
-<link rel="stylesheet" href="css/bitline.css?v=dot1">
-<script src="js/core.js?v=dot1"></script>
+<link rel="stylesheet" href="css/bitline.css?v=all2">
+<script src="js/core.js?v=all2"></script>
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -165,20 +165,25 @@
                 <button class="chip" data-k="ma200" style="--c:#ff375f" type="button" aria-pressed="false">MA 200</button>
                 <button class="chip" data-k="stoch" style="--c:#64d2ff" type="button" aria-pressed="false">Stoch</button>
                 <button class="chip" data-k="atr" style="--c:#ff9f0a" type="button" aria-pressed="false">ATR</button>
+                <button class="chip" data-k="ichi" style="--c:#0a84ff" type="button" aria-pressed="false">Ichimoku</button>
                 <button class="chip" data-k="obv" style="--c:#30d158" type="button" aria-pressed="false">OBV</button>
               </div>
               <div class="mtools">
-                <select id="ctype" aria-label="Chart type"><option value="candle">Candles</option><option value="hollow">Hollow candles</option><option value="ha">Heikin Ashi</option><option value="bars">Bars</option><option value="line">Line</option><option value="area">Area</option><option value="baseline">Baseline</option></select>
+                <select id="ctype" aria-label="Chart type"><option value="candle">Candles</option><option value="hollow">Hollow candles</option><option value="ha">Heikin Ashi</option><option value="renko">Renko</option><option value="bars">Bars</option><option value="line">Line</option><option value="area">Area</option><option value="baseline">Baseline</option></select>
+                <select id="ccmp" aria-label="Compare with another coin"><option value="">Compare…</option><option value="ETHUSD">Ethereum</option><option value="SOLUSD">Solana</option><option value="XRPUSD">XRP</option><option value="LTCUSD">Litecoin</option><option value="ADAUSD">Cardano</option><option value="DOGEUSD">Dogecoin</option></select>
                 <select id="cscale" aria-label="Price scale"><option value="normal">Linear</option><option value="log">Log</option><option value="percent">Percent</option></select>
                 <span class="chips" id="dtools" role="group" aria-label="Drawing tools">
                   <button class="chip" data-tool="h" style="--c:#ff9f0a" type="button" aria-pressed="false">Line</button>
                   <button class="chip" data-tool="tl" style="--c:#0a84ff" type="button" aria-pressed="false">Trend</button>
                   <button class="chip" data-tool="fib" style="--c:#30d158" type="button" aria-pressed="false">Fib</button>
+                  <button class="chip" data-tool="replay" style="--c:#bf5af2" type="button" aria-pressed="false">Replay</button>
                   <button class="chip" id="dClear" style="--c:#8e8e93" type="button">Clear</button>
+                  <button class="chip" id="dShare" style="--c:#8e8e93" type="button">Share</button>
                   <button class="chip" id="dShot" style="--c:#8e8e93" type="button">Image</button>
                   <button class="chip" id="dFull" style="--c:#8e8e93" type="button">Full screen</button>
                 </span>
                 <span class="muted" id="dhint" aria-live="polite"></span>
+                <span id="rctl" class="chips" hidden><button class="chip" id="rStep" style="--c:#bf5af2" type="button">Step</button><button class="chip" id="rPlay" style="--c:#bf5af2" type="button">Play</button><select id="rSpeed" aria-label="Replay speed"><option value="800">Slow</option><option value="300" selected>Medium</option><option value="80">Fast</option></select><button class="chip" id="rExit" style="--c:#8e8e93" type="button">Exit replay</button></span>
               </div>
             </div>
             <div id="legend" class="legend" aria-hidden="true"></div>
@@ -388,6 +393,7 @@
       <div class="cz-list"><div class="cz-h">Accent color</div></div>
       <div class="cz-sw" id="czSw" role="group" aria-label="Accent color"></div>
       <div class="cz-list" id="czList"></div>
+      <button class="btn cz-btn" id="czShare" type="button">Copy link to this look</button>
       <button class="btn cz-btn" id="czReset" type="button">Reset to defaults</button>
     </div>
   </div>
@@ -444,19 +450,19 @@
 </div>
 
 <script src="js/vendor/lightweight-charts.standalone.production.js"></script>
-<script src="js/market.js?v=dot1"></script>
-<script src="js/chain.js?v=dot1"></script>
-<script src="js/blocks.js?v=dot1"></script>
-<script src="js/mempool.js?v=dot1"></script>
-<script src="js/stats.js?v=dot1"></script>
-<script src="js/alerts.js?v=dot1"></script>
-<script src="js/charts.js?v=dot1"></script>
-<script src="js/network.js?v=dot1"></script>
-<script src="js/tools.js?v=dot1"></script>
-<script src="js/palette.js?v=dot1"></script>
-<script src="js/overview.js?v=dot1"></script>
-<script src="js/customize.js?v=dot1"></script>
-<script src="js/timechain.js?v=dot1"></script>
-<script src="js/app.js?v=dot1"></script>
+<script src="js/market.js?v=all2"></script>
+<script src="js/chain.js?v=all2"></script>
+<script src="js/blocks.js?v=all2"></script>
+<script src="js/mempool.js?v=all2"></script>
+<script src="js/stats.js?v=all2"></script>
+<script src="js/alerts.js?v=all2"></script>
+<script src="js/charts.js?v=all2"></script>
+<script src="js/network.js?v=all2"></script>
+<script src="js/tools.js?v=all2"></script>
+<script src="js/palette.js?v=all2"></script>
+<script src="js/overview.js?v=all2"></script>
+<script src="js/customize.js?v=all2"></script>
+<script src="js/timechain.js?v=all2"></script>
+<script src="js/app.js?v=all2"></script>
 </body>
 </html>

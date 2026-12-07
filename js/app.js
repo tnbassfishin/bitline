@@ -8,7 +8,9 @@
     market: { title: "Market", sub: "Bitcoin in US dollars, live from Kraken" },
     blocks: { title: "Blocks", sub: "Every block of the last day, and any block before it" },
     mempool: { title: "Mempool", sub: "Transactions waiting for a block, and what it costs to get in" },
-    charts: { title: "Charts", sub: "Every Bitcoin chart, kept up to date" }
+    charts: { title: "Charts", sub: "Every Bitcoin chart, kept up to date" },
+    portfolio: { title: "Portfolio", sub: "Your holdings, kept only in this browser" },
+    calc: { title: "Calculators", sub: "What-if, fees, mining profit and a share card" }
   };
 
   // ── Views ──
@@ -125,6 +127,7 @@
   function command(name) {
     if (name === "clock") { openClock(); return; }
     if (name === "alerts") { closeClock(); openAlerts(); return; }
+    if (name === "palette") { closeClock(); B.openPalette(); return; }
     if (name === "search") { closeClock(); B.closeSheet(); go("blocks"); setTimeout(B.focusSearch, 40); return; }
     if (VIEWS[name]) { closeClock(); go(name); }
   }
@@ -136,8 +139,8 @@
     }
     var mod = e.metaKey || e.ctrlKey;
     if (!mod || e.altKey || e.shiftKey) return;
-    var map = { "1": "overview", "2": "timechain", "3": "market", "4": "blocks", "5": "mempool", "6": "clock", "7": "charts", "f": "search", "k": "search" };
-    var key = /^Digit[1-7]$/.test(e.code || "") ? e.code.slice(5) : (e.key || "").toLowerCase(); // digit keys by position, for non-US layouts
+    var map = { "1": "overview", "2": "timechain", "3": "market", "4": "blocks", "5": "mempool", "6": "clock", "7": "charts", "8": "portfolio", "9": "calc", "f": "search", "k": "palette" };
+    var key = /^Digit[1-9]$/.test(e.code || "") ? e.code.slice(5) : (e.key || "").toLowerCase(); // digit keys by position, for non-US layouts
     var name = map[key];
     if (name) { e.preventDefault(); command(name); }
   });

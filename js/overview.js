@@ -3,9 +3,9 @@
   "use strict";
   var B = window.Bitline, C = B.chain, S = B.stats, $ = B.$, F = B.fmt, esc = B.esc;
   // [key, label, days or special, past-label]
-  var RANGES = [["1d", "1D"], ["7d", "1W"], ["30", "1M"], ["90", "3M"], ["180", "6M"], ["ytd", "YTD"], ["365", "1Y"], ["730", "2Y"], ["1825", "5Y"], ["3650", "10Y"], ["all", "All"]];
-  var LABELS = { "1d": "past 24 hours", "7d": "past week", "30": "past month", "90": "past 3 months", "180": "past 6 months", ytd: "year to date", "365": "past year", "730": "past 2 years", "1825": "past 5 years", "3650": "past 10 years" };
-  var INTRA = { "1d": { i: 5, secs: 86400 }, "7d": { i: 30, secs: 7 * 86400 } }, intra = {};
+  var RANGES = [["1h", "1H"], ["6h", "6H"], ["1d", "1D"], ["3d", "3D"], ["7d", "1W"], ["14d", "2W"], ["30", "1M"], ["90", "3M"], ["180", "6M"], ["ytd", "YTD"], ["365", "1Y"], ["730", "2Y"], ["1825", "5Y"], ["3650", "10Y"], ["all", "All"]];
+  var LABELS = { "1h": "past hour", "6h": "past 6 hours", "3d": "past 3 days", "14d": "past 2 weeks", "1d": "past 24 hours", "7d": "past week", "30": "past month", "90": "past 3 months", "180": "past 6 months", ytd: "year to date", "365": "past year", "730": "past 2 years", "1825": "past 5 years", "3650": "past 10 years" };
+  var INTRA = { "1h": { i: 1, secs: 3600 }, "6h": { i: 1, secs: 21600 }, "3d": { i: 15, secs: 3 * 86400 }, "14d": { i: 30, secs: 14 * 86400 }, "1d": { i: 5, secs: 86400 }, "7d": { i: 30, secs: 7 * 86400 } }, intra = {};
   var root = $("v-overview");
   var MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 

@@ -95,6 +95,34 @@
     $("dot").className = "dot" + (live ? " live" : "");
     $("state").textContent = text;
   }
+  // Kraken serves 1,5,15,30,60,240,1440,10080,21600 minute candles. The other
+  // TradingView timeframes are built here by merging those.
+  var NATIVE = { 1: 1, 5: 1, 15: 1, 30: 1, 60: 1, 240: 1, 1440: 1, 10080: 1, 21600: 1 };
+  var BASE = { 2: 1, 3: 1, 10: 5, 45: 15, 90: 30, 120: 60, 180: 60, 360: 60, 480: 60, 720: 60, 43200: 1440, 129600: 1440, 259200: 1440, 525600: 1440 };
+  var raw = [];
+  function baseOf(i) { return NATIVE[i] ? i : (BASE[i] || 60); }
+  function bucket(t, i) {
+    if (i >= 43200) { var d = new Date(t * 1000), n = i / 43200; return Date.UTC(d.getUTCFullYear(), Math.floor((d.getUTCFullYear() * 12 + d.getUTCMonth()) % 12 / n) * n, 1) / 1000; }
+    return Math.floor(t / (i * 60)) * i * 60;
+  }
+  function fold(rows, i) {
+    var out = [], cur = null;
+    rows.forEach(function (r) {
+      var b = bucket(r.time, i);
+      if (cur && cur.time === b) { cur.high = Math.max(cur.high, r.high); cur.low = Math.min(cur.low, r.low); cur.close = r.close; cur.volume += r.volume; }
+      else { cur = { time: b, open: r.open, high: r.high, low: r.low, close: r.close, volume: r.volume }; out.push(cur); }
+    });
+    return out;
+  }
+  function feed(c) {
+    if (NATIVE[interval]) return push(c);
+    var tail = raw[raw.length - 1];
+    if (tail && c.time < tail.time) return;
+    if (tail && tail.time === c.time) raw[raw.length - 1] = c; else raw.push(c);
+    var b = bucket(c.time, interval), k = raw.length;
+    while (k > 0 && bucket(raw[k - 1].time, interval) === b) k--;
+    push(fold(raw.slice(k), interval)[0]);
+  }
   function push(c) {
     var tail = data[data.length - 1];
     if (tail && c.time < tail.time) return; // a snapshot older than what we already have
@@ -248,7 +276,7 @@
   });
 
   function loadHistory(myGen) {
-    return B.getJSON("https://api.kraken.com/0/public/OHLC?pair=" + COIN.rest + "&interval=" + interval)
+    return B.getJSON("https://api.kraken.com/0/public/OHLC?pair=" + COIN.rest + "&interval=" + baseOf(interval))
       .then(function (j) {
         if (myGen !== gen) return;
         if (j.error && j.error.length) throw new Error(j.error.join(", "));
@@ -256,6 +284,8 @@
         var rows = j.result[key].map(function (r) {
           return { time: r[0], open: +r[1], high: +r[2], low: +r[3], close: +r[4], volume: +r[6] };
         });
+        raw = rows;
+        if (!NATIVE[interval]) rows = fold(rows, interval);
         candles.setData(rows);
         data = rows;
         scheduleInd();
@@ -333,7 +363,7 @@
       setState(true, "Live");
       ["ohlc", "ticker", "book", "trade"].forEach(function (ch) {
         var p = { channel: ch, symbol: [COIN.ws] };
-        if (ch === "ohlc") p.interval = interval;
+        if (ch === "ohlc") p.interval = baseOf(interval);
         if (ch === "book") p.depth = 25;
         if (ch === "trade") p.snapshot = true;
         ws.send(JSON.stringify({ method: "subscribe", params: p }));
@@ -345,7 +375,7 @@
       if (!m.data || !m.data.length) return;
       if (m.channel === "ohlc") {
         m.data.forEach(function (d) {
-          push({ time: Math.floor(Date.parse(d.interval_begin) / 1000), open: d.open, high: d.high, low: d.low, close: d.close, volume: d.volume });
+          feed({ time: Math.floor(Date.parse(d.interval_begin) / 1000), open: d.open, high: d.high, low: d.low, close: d.close, volume: d.volume });
           showPrice(d.close);
         });
       } else if (m.channel === "book") {
@@ -377,7 +407,7 @@
     gen++;
     var myGen = gen;
     clearTimeout(retry);
-    bids.clear(); asks.clear(); tradeList = []; data = [];
+    bids.clear(); asks.clear(); tradeList = []; data = []; raw = [];
     schedule();
     if (ws) { ws.onclose = null; try { ws.close(); } catch (x) {} }
     setState(false, "Connecting");

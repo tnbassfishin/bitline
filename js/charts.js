@@ -5,7 +5,7 @@
   var root = $("chartGrid");
   if (!root || !window.LightweightCharts) { if (root) root.innerHTML = '<div class="loading" style="padding:20px">The charts couldn\'t load. Reload to try again.</div>'; return; }
 
-  var RANGES = [["30days", "1M", "1m"], ["90days", "3M", "3m"], ["180days", "6M", "6m"], ["1year", "1Y", "1y"], ["2years", "2Y", "2y"], ["5years", "5Y", "3y"], ["10years", "10Y", "3y"], ["all", "All", "3y"]];
+  var RANGES = [["7days", "1W", "1w"], ["30days", "1M", "1m"], ["90days", "3M", "3m"], ["180days", "6M", "6m"], ["1year", "1Y", "1y"], ["2years", "2Y", "2y"], ["5years", "5Y", "3y"], ["10years", "10Y", "3y"], ["all", "All", "3y"]];
   var range = B.load().chRange || "1year";
   if (!RANGES.some(function (r) { return r[0] === range; })) range = "1year";
   var STALE = 5 * 60e3;
@@ -40,13 +40,14 @@
     { id: "lnn", t: "Lightning nodes", d: "Public nodes on the network", fmt: num, s: { src: "ln", key: "nodes", mul: 1 } }
   ];
 
+  B.chartList = CHARTS.map(function (c) { return { id: c.id, title: c.t }; });
   var cache = {}, cards = {}, queue = [], busy = 0, lastOk = 0;
 
   function fetchSeries(c) {
     var r = RANGES.filter(function (x) { return x[0] === range; })[0];
     if (c.s.src === "ln") { // short windows sometimes come back empty, so fall back to a longer one and trim
-      var DAYS = { "30days": 30, "90days": 90, "180days": 180, "1year": 365, "2years": 730 }[range];
-      var lv = { "30days": "3m", "90days": "3m", "180days": "6m", "1year": "1y", "2years": "2y" }[range] || "3y";
+      var DAYS = { "7days": 7, "30days": 30, "90days": 90, "180days": 180, "1year": 365, "2years": 730 }[range];
+      var lv = { "7days": "3m", "30days": "3m", "90days": "3m", "180days": "6m", "1year": "1y", "2years": "2y" }[range] || "3y";
       var get = function (iv) { return B.getJSON("https://mempool.space/api/v1/lightning/statistics/" + iv); };
       var order = [lv, "1y", "2y", "3y"].filter(function (x, i, arr) { return arr.indexOf(x) === i; });
       var from = DAYS ? Date.now() / 1000 - DAYS * 86400 : 0;
@@ -69,7 +70,7 @@
       return v;
     }).catch(function (e) {
       if (!ALT[c.id]) throw e;
-      var iv = { "30days": "1m", "90days": "3m", "180days": "6m", "1year": "1y", "2years": "2y", "5years": "3y", "10years": "3y", all: "3y" }[range];
+      var iv = { "7days": "1m", "30days": "1m", "90days": "3m", "180days": "6m", "1year": "1y", "2years": "2y", "5years": "3y", "10years": "3y", all: "3y" }[range];
       return ALT[c.id](iv);
     });
   }

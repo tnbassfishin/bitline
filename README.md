@@ -34,12 +34,15 @@
 
 | Section | What you get |
 | --- | --- |
-| **Overview** | The home dashboard. A price chart back to 2010 (1D to All, including YTD), the latest block and a halving countdown. Widgets for market cap, all-time high and drawdown, 24-hour range, sats per dollar, price in gold, trading volume, dominance, fear and greed, hashrate, difficulty, block time, transactions, fees, mempool, block subsidy, miner revenue, hashprice, supply, inflation, the halving era, valuation models and Lightning. Plus a BTC ↔ sats ↔ USD converter and a heatmap of every month's return. |
+| **Overview** | The home dashboard. A price chart back to 2010 (1H to All, including YTD), the latest block and a halving countdown. Widgets for market cap, all-time high and drawdown, 24-hour range, sats per dollar, price in gold, trading volume, dominance, fear and greed, hashrate, difficulty, block time, transactions, fees, mempool, block subsidy, miner revenue, hashprice, supply, inflation, the halving era, valuation models and Lightning. Plus a BTC ↔ sats ↔ USD converter and a heatmap of every month's return. |
 | **Timechain** | A clock dial with rings for bitcoin issued, the current halving era and the difficulty period, and today's blocks on a 24-hour clock. Drag the slider or scroll on the dial to travel back through every block and see its date, the price that day and the supply at the time. Also: Bitcoin history and upcoming anniversaries, a block ↔ date finder, every halving past and future, and supply milestones. |
-| **Market** | Live candlesticks, volume, order book and trades from Kraken across six timeframes (1m to 1d), with RSI, MACD, a 20-period moving average, a 50-period exponential moving average and Bollinger Bands. |
+| **Market** | Live candlesticks, volume, order book and trades from Kraken across 21 timeframes like TradingView (1m to 12M; the in-between ones are built from Kraken's native candles), with RSI, MACD, a 20-period moving average, a 50-period exponential moving average and Bollinger Bands. |
 | **Blocks** | Every block of the last 24 hours on one timeline colored by fee level, and a list of recent blocks with miner, size and fees. Search by block height, block hash, transaction ID or Bitcoin address, and step block by block in the details. |
 | **Mempool** | Blocks waiting to be mined next to the newest mined ones, fees for four speeds in sat/vB and dollars, mempool size, the next difficulty adjustment, hashrate and the halving countdown. |
-| **Charts** | 17 Bitcoin charts (price, market cap, hashrate, difficulty, miner revenue, fees, transactions, block size, mempool, addresses, UTXOs, supply, Lightning) with one shared range from 1M to All, refreshed every few minutes while open. Expand any chart for a log scale, to compare it with another, or to download it as CSV or an image. If blockchain.info is down, the charts that mempool.space can rebuild still load. Below them: mining pool share, difficulty adjustment history, the mempool by fee rate and the top Lightning nodes. |
+| **Charts** | 17 Bitcoin charts (price, market cap, hashrate, difficulty, miner revenue, fees, transactions, block size, mempool, addresses, UTXOs, supply, Lightning) with one shared range from 1W to All, refreshed every few minutes while open. Expand any chart for a log scale, to compare it with another, or to download it as CSV or an image. If blockchain.info is down, the charts that mempool.space can rebuild still load. Below them: mining pool share, difficulty adjustment history, the mempool by fee rate and the top Lightning nodes. |
+| **Portfolio** | Log buys and sells and see holdings, value today, profit and loss and average buy price. It stays in your browser; export or import it as JSON. |
+| **Calculators** | A what-if ("what if I had bought $50 a week"), a fee helper with the cheapest hours of the day, a mining profit calculator and a shareable price card. |
+| **Command palette** | Press ⌘K to jump to any page or chart, search a block, transaction or address, or change currency and sound. |
 | **Block Clock** | The latest block number in giant type, full screen, with the time, price, fees and difficulty. |
 | **Alerts** | Notifications for a price crossing a level, the fastest fee rising or falling past a rate, a block height being reached, or every new block. You can also watch a transaction until it confirms or an address for new activity. They work while Bitline is open in a tab. |
 | **Currency** | Show amounts in USD, EUR, GBP, JPY, CAD, AUD or CHF. The Market page stays in dollars, since that is what Kraken trades. |
@@ -56,9 +59,12 @@ Bitline follows your device's light or dark mode and works on phones, with a tab
 | ⌘3 | Market |
 | ⌘4 | Blocks |
 | ⌘5 | Mempool |
-| ⌘7 | Charts |
 | ⌘6 | Block Clock |
-| ⌘F or ⌘K | Search blocks, transactions and addresses |
+| ⌘7 | Charts |
+| ⌘8 | Portfolio |
+| ⌘9 | Calculators |
+| ⌘K | Command palette |
+| ⌘F | Search blocks, transactions and addresses |
 | ← → | Previous or next block, in block details |
 | Esc | Close a sheet or the Block Clock |
 

@@ -86,7 +86,7 @@
 
   function set(id, html, sub) {
     var el = $("ov-" + id);
-    if (el && html != null) el.innerHTML = html;
+    if (el && html != null && el.innerHTML !== html) { var fresh = el.innerHTML.length && !/^—$/.test(el.textContent); el.innerHTML = html; if (fresh) { el.classList.remove("tick"); void el.offsetWidth; el.classList.add("tick"); } }
     if (sub != null) { var s = $("ov-" + id + "-s"); if (s) s.innerHTML = sub; }
   }
   // A tile that has nothing to show says why, instead of a bare dash
@@ -94,7 +94,7 @@
     [].forEach.call(document.querySelectorAll("#v-overview .tile"), function (t) {
       var v = t.querySelector(".t-big"), sub = t.querySelector(".t-sub");
       if (!v || !sub || !t.querySelector(".t-big")) return;
-      var empty = /^\s*—\s*$/.test(v.textContent);
+      var empty = /^\s*—\s*$/.test(v.textContent); t.classList.toggle("is-empty", empty);
       if (empty && !sub.textContent.trim()) sub.textContent = B.lastOk ? "Not available right now. Retrying." : "Waiting for data";
       else if (!empty && (sub.textContent === "Waiting for data" || sub.textContent === "Not available right now. Retrying.")) sub.textContent = "";
     });

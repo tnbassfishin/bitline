@@ -51,6 +51,7 @@
           ringBg(R.sup, 14) + ringBg(R.era, 14) + ringBg(R.dif, 14) +
           ringFg("rSup", R.sup, 14, "sup") + ringFg("rEra", R.era, 14, "era") + ringFg("rDif", R.dif, 14, "dif") +
           '<g id="supTicks"></g><g id="dayRing"></g><g id="dayHand"></g>' +
+          '<circle class="dial-now" cx="200" cy="200" r="' + R.sup + '" pathLength="1000" stroke-dasharray="4 996" aria-hidden="true"/>' +
           '<text x="200" y="168" class="dial-k" id="dialLabel">Block</text>' +
           '<text x="200" y="210" class="dial-h" id="dialH">—</text>' +
           '<text x="200" y="236" class="dial-d" id="dialD">—</text>' +

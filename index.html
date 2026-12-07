@@ -8,7 +8,7 @@
 <meta name="description" content="A live Bitcoin dashboard: price, network, every block since Genesis and the mempool.">
 <link rel="canonical" href="https://tnbassfishin.github.io/bitline/">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="apple-touch-icon" href="apple-touch-icon.png?v=2">
+<link rel="apple-touch-icon" href="apple-touch-icon.png?v=3">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Bitline: live Bitcoin dashboard">
 <meta property="og:description" content="Price, blocks, mempool, fees and a Timechain clock of every block since Genesis.">
@@ -16,17 +16,17 @@
 <meta property="og:image" content="https://tnbassfishin.github.io/bitline/docs/og-image.png">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="color-scheme" content="light dark">
-<meta name="theme-color" content="#c3c5c9" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#17181b" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#f2f2f2" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#121212" media="(prefers-color-scheme: dark)">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>Bitline – Bitcoin live</title>
-<link rel="icon" href="logo.svg?v=2" type="image/svg+xml">
-<link rel="icon" href="apple-touch-icon.png?v=2" type="image/png" sizes="180x180">
+<link rel="icon" href="logo.svg?v=3" type="image/svg+xml">
+<link rel="icon" href="apple-touch-icon.png?v=3" type="image/png" sizes="180x180">
 <link rel="preload" href="fonts/archivo-latin-wdth-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/source-serif-4-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="css/bitline.css?v=ink2">
-<script src="js/core.js?v=ink2"></script>
+<link rel="stylesheet" href="css/bitline.css?v=tcs1">
+<script src="js/core.js?v=tcs1"></script>
 </head>
 <body>
 <svg width="0" height="0" data-s="position:absolute" aria-hidden="true">
@@ -63,7 +63,7 @@
 <div class="app">
   <aside class="sidebar">
     <div class="sb-top">
-      <svg viewBox="0 0 512 512" aria-hidden="true"><rect width="512" height="512" rx="115" fill="#1d1b18"/><rect x="4" y="4" width="504" height="504" rx="111" fill="none" stroke="#d6be8c" stroke-opacity=".25" stroke-width="8"/><g stroke-linecap="round" stroke-width="12"><line x1="166" y1="190" x2="166" y2="350" stroke="#7f93a8"/><line x1="256" y1="150" x2="256" y2="330" stroke="#a8a69e"/><line x1="346" y1="100" x2="346" y2="290" stroke="#c9a24a"/></g><rect x="144" y="240" width="44" height="80" rx="11" fill="#7f93a8"/><rect x="234" y="190" width="44" height="90" rx="11" fill="#a8a69e"/><rect x="324" y="130" width="44" height="100" rx="11" fill="#c9a24a"/></svg>
+      <svg viewBox="0 0 512 512" aria-hidden="true"><rect width="512" height="512" rx="115" fill="#272727"/><rect x="4" y="4" width="504" height="504" rx="111" fill="none" stroke="#ffffff" stroke-opacity=".25" stroke-width="8"/><g stroke-linecap="round" stroke-width="12"><line x1="166" y1="190" x2="166" y2="350" stroke="#3b82f6"/><line x1="256" y1="150" x2="256" y2="330" stroke="#ececec"/><line x1="346" y1="100" x2="346" y2="290" stroke="#f7931a"/></g><rect x="144" y="240" width="44" height="80" rx="11" fill="#3b82f6"/><rect x="234" y="190" width="44" height="90" rx="11" fill="#ececec"/><rect x="324" y="130" width="44" height="100" rx="11" fill="#f7931a"/></svg>
       <span class="brand-name">Bitline</span>
     </div>
     <nav class="sb-nav" aria-label="Sections">
@@ -168,17 +168,17 @@
             <div class="bar">
               <div class="ind"><button class="chip" id="indBtn" type="button" aria-expanded="false" aria-controls="chips">Indicators<span id="indN"></span></button>
               <div class="chips" id="chips" role="group" aria-label="Indicators">
-                <button class="chip" data-k="sma" data-s="--c:#c9a24a" type="button" aria-pressed="false">MA 20</button>
-                <button class="chip" data-k="ema" data-s="--c:#7f93a8" type="button" aria-pressed="false">EMA 50</button>
+                <button class="chip" data-k="sma" data-s="--c:#f7931a" type="button" aria-pressed="false">MA 20</button>
+                <button class="chip" data-k="ema" data-s="--c:#3b82f6" type="button" aria-pressed="false">EMA 50</button>
                 <button class="chip" data-k="bb" data-s="--c:#8e8e93" type="button" aria-pressed="false">Bollinger</button>
-                <button class="chip" data-k="rsi" data-s="--c:#a094b8" type="button" aria-pressed="true">RSI</button>
-                <button class="chip" data-k="macd" data-s="--c:#7f93a8" type="button" aria-pressed="false">MACD</button>
-                <button class="chip" data-k="vwap" data-s="--c:#dcbb6e" type="button" aria-pressed="false">VWAP</button>
-                <button class="chip" data-k="ma200" data-s="--c:#cf6b62" type="button" aria-pressed="false">MA 200</button>
-                <button class="chip" data-k="stoch" data-s="--c:#8fb0b0" type="button" aria-pressed="false">Stoch</button>
-                <button class="chip" data-k="atr" data-s="--c:#c9a24a" type="button" aria-pressed="false">ATR</button>
-                <button class="chip" data-k="ichi" data-s="--c:#7f93a8" type="button" aria-pressed="false">Ichimoku</button>
-                <button class="chip" data-k="obv" data-s="--c:#6fae8a" type="button" aria-pressed="false">OBV</button>
+                <button class="chip" data-k="rsi" data-s="--c:#b774e9" type="button" aria-pressed="true">RSI</button>
+                <button class="chip" data-k="macd" data-s="--c:#3b82f6" type="button" aria-pressed="false">MACD</button>
+                <button class="chip" data-k="vwap" data-s="--c:#ffad47" type="button" aria-pressed="false">VWAP</button>
+                <button class="chip" data-k="ma200" data-s="--c:#cf4646" type="button" aria-pressed="false">MA 200</button>
+                <button class="chip" data-k="stoch" data-s="--c:#46cf85" type="button" aria-pressed="false">Stoch</button>
+                <button class="chip" data-k="atr" data-s="--c:#f7931a" type="button" aria-pressed="false">ATR</button>
+                <button class="chip" data-k="ichi" data-s="--c:#3b82f6" type="button" aria-pressed="false">Ichimoku</button>
+                <button class="chip" data-k="obv" data-s="--c:#329239" type="button" aria-pressed="false">OBV</button>
               </div></div>
               <div class="mtools">
                 <select id="ctype" aria-label="Chart type"><option value="candle">Candles</option><option value="hollow">Hollow candles</option><option value="ha">Heikin Ashi</option><option value="renko">Renko</option><option value="bars">Bars</option><option value="line">Line</option><option value="area">Area</option><option value="baseline">Baseline</option></select>
@@ -186,18 +186,18 @@
                 <select id="cscale" aria-label="Price scale"><option value="normal">Linear</option><option value="log">Log</option><option value="percent">Percent</option></select>
                 <select id="clay" aria-label="Saved layouts"><option value="">Layouts</option></select><button class="chip" id="lSave" data-s="--c:#8e8e93" type="button">Save layout</button><button class="chip" id="lDel" data-s="--c:#8e8e93" type="button">Delete layout</button>
                 <span class="chips" id="dtools" role="group" aria-label="Drawing tools">
-                  <button class="chip" data-tool="h" data-s="--c:#c9a24a" type="button" aria-pressed="false"><svg aria-hidden="true"><use href="#i-t-h"/></svg>Line</button>
-                  <button class="chip" data-tool="tl" data-s="--c:#7f93a8" type="button" aria-pressed="false"><svg aria-hidden="true"><use href="#i-t-tl"/></svg>Trend</button>
-                  <button class="chip" data-tool="fib" data-s="--c:#6fae8a" type="button" aria-pressed="false"><svg aria-hidden="true"><use href="#i-t-fib"/></svg>Fib</button>
-                  <button class="chip" data-tool="alert" data-s="--c:#c9a24a" type="button" aria-pressed="false"><svg aria-hidden="true"><use href="#i-t-alert"/></svg>Alert</button>
-                  <button class="chip" data-tool="replay" data-s="--c:#a094b8" type="button" aria-pressed="false"><svg aria-hidden="true"><use href="#i-t-replay"/></svg>Replay</button>
+                  <button class="chip" data-tool="h" data-s="--c:#f7931a" type="button" aria-pressed="false"><svg aria-hidden="true"><use href="#i-t-h"/></svg>Line</button>
+                  <button class="chip" data-tool="tl" data-s="--c:#3b82f6" type="button" aria-pressed="false"><svg aria-hidden="true"><use href="#i-t-tl"/></svg>Trend</button>
+                  <button class="chip" data-tool="fib" data-s="--c:#329239" type="button" aria-pressed="false"><svg aria-hidden="true"><use href="#i-t-fib"/></svg>Fib</button>
+                  <button class="chip" data-tool="alert" data-s="--c:#f7931a" type="button" aria-pressed="false"><svg aria-hidden="true"><use href="#i-t-alert"/></svg>Alert</button>
+                  <button class="chip" data-tool="replay" data-s="--c:#b774e9" type="button" aria-pressed="false"><svg aria-hidden="true"><use href="#i-t-replay"/></svg>Replay</button>
                   <button class="chip" id="dClear" data-s="--c:#8e8e93" type="button">Clear</button>
                   <button class="chip" id="dShare" data-s="--c:#8e8e93" type="button">Share</button>
                   <button class="chip" id="dShot" data-s="--c:#8e8e93" type="button">Image</button>
                   <button class="chip" id="dFull" data-s="--c:#8e8e93" type="button">Full screen</button>
                 </span>
                 <span class="muted" id="dhint" aria-live="polite"></span>
-                <span id="rctl" class="chips" hidden><button class="chip" id="rStep" data-s="--c:#a094b8" type="button">Step</button><button class="chip" id="rPlay" data-s="--c:#a094b8" type="button">Play</button><select id="rSpeed" aria-label="Replay speed"><option value="800">Slow</option><option value="300" selected>Medium</option><option value="80">Fast</option></select><button class="chip" id="rExit" data-s="--c:#8e8e93" type="button">Exit replay</button></span>
+                <span id="rctl" class="chips" hidden><button class="chip" id="rStep" data-s="--c:#b774e9" type="button">Step</button><button class="chip" id="rPlay" data-s="--c:#b774e9" type="button">Play</button><select id="rSpeed" aria-label="Replay speed"><option value="800">Slow</option><option value="300" selected>Medium</option><option value="80">Fast</option></select><button class="chip" id="rExit" data-s="--c:#8e8e93" type="button">Exit replay</button></span>
               </div>
             </div>
             <div id="legend" class="legend" aria-hidden="true"></div>
@@ -482,24 +482,24 @@
 </div>
 
 <script src="js/vendor/lightweight-charts.standalone.production.js"></script>
-<script src="js/market.js?v=ink2"></script>
-<script src="js/chain.js?v=ink2"></script>
-<script src="js/blocks.js?v=ink2"></script>
-<script src="js/mempool.js?v=ink2"></script>
-<script src="js/stats.js?v=ink2"></script>
-<script src="js/alerts.js?v=ink2"></script>
-<script src="js/charts.js?v=ink2"></script>
-<script src="js/network.js?v=ink2"></script>
-<script src="js/xpub.js?v=ink2"></script>
-<script src="js/tools.js?v=ink2"></script>
-<script src="js/push-config.js?v=ink2"></script>
-<script src="js/push.js?v=ink2"></script>
-<script src="js/palette.js?v=ink2"></script>
-<script src="js/history.js?v=ink2"></script>
-<script src="js/rail.js?v=ink2"></script>
-<script src="js/overview.js?v=ink2"></script>
-<script src="js/customize.js?v=ink2"></script>
-<script src="js/timechain.js?v=ink2"></script>
-<script src="js/app.js?v=ink2"></script>
+<script src="js/market.js?v=tcs1"></script>
+<script src="js/chain.js?v=tcs1"></script>
+<script src="js/blocks.js?v=tcs1"></script>
+<script src="js/mempool.js?v=tcs1"></script>
+<script src="js/stats.js?v=tcs1"></script>
+<script src="js/alerts.js?v=tcs1"></script>
+<script src="js/charts.js?v=tcs1"></script>
+<script src="js/network.js?v=tcs1"></script>
+<script src="js/xpub.js?v=tcs1"></script>
+<script src="js/tools.js?v=tcs1"></script>
+<script src="js/push-config.js?v=tcs1"></script>
+<script src="js/push.js?v=tcs1"></script>
+<script src="js/palette.js?v=tcs1"></script>
+<script src="js/history.js?v=tcs1"></script>
+<script src="js/rail.js?v=tcs1"></script>
+<script src="js/overview.js?v=tcs1"></script>
+<script src="js/customize.js?v=tcs1"></script>
+<script src="js/timechain.js?v=tcs1"></script>
+<script src="js/app.js?v=tcs1"></script>
 </body>
 </html>

@@ -257,7 +257,7 @@
       rightPriceScale: { borderVisible: false, minimumWidth: 70 }, leftPriceScale: { borderVisible: false, visible: false, minimumWidth: 70 },
       timeScale: { borderVisible: false }, crosshair: { mode: 0 }
     });
-    big = { chart: chart, main: chart.addAreaSeries({ lineWidth: 2, priceLineVisible: false }), cmp: chart.addLineSeries({ lineWidth: 2, priceScaleId: "left", color: "#c9a24a", priceLineVisible: false, visible: false }) };
+    big = { chart: chart, main: chart.addAreaSeries({ lineWidth: 2, priceLineVisible: false }), cmp: chart.addLineSeries({ lineWidth: 2, priceScaleId: "left", color: "#f7931a", priceLineVisible: false, visible: false }) };
     return big;
   }
   function paintBig() {
@@ -272,7 +272,7 @@
   }
   function legend() {
     var a = cards[bigId].c, c = cmpId && CHARTS.filter(function (x) { return x.id === cmpId; })[0];
-    $("cbLegend").innerHTML = '<span><i data-s="background:var(--up)"></i>' + esc(a.t) + ' (right axis)</span>' + (c ? '<span><i data-s="background:#c9a24a"></i>' + esc(c.t) + ' (left axis)</span>' : "");
+    $("cbLegend").innerHTML = '<span><i data-s="background:var(--up)"></i>' + esc(a.t) + ' (right axis)</span>' + (c ? '<span><i data-s="background:#f7931a"></i>' + esc(c.t) + ' (left axis)</span>' : "");
   }
   function showCmp() {
     var b = ensureBig();

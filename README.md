@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="logo.svg?v=2" alt="Bitline" width="128" height="128">
+  <img src="logo.svg?v=3" alt="Bitline" width="128" height="128">
 </p>
 
 <h1 align="center">Bitline</h1>
@@ -151,7 +151,7 @@ Bitline is for information only. It is not financial advice.
 
 ## Look
 
-An assay-ledger interface: Archivo for labels and prose, Source Serif 4 for every figure (both self-hosted from `fonts/`, OFL), ruled rows instead of boxes, warm graphite greys, and gold only for "now" and the current page. The block rail under every page title shows recent blocks as ticks placed by real time, an orange bar for the time since the last block, and a hatched zone for the near future. Hide it from the command palette.
+The TimechainStats color theme: grey `#272727` cards on a near-black `#121212` page, Bitcoin orange `#f7931a` for labels, progress and anything live, `#329239` green and `#cf4646` red for up and down, and `#999999` and `#777777` greys for secondary text. Light mode uses the same orange, green and red on white cards. Archivo for labels and prose, Source Serif 4 for every figure (both self-hosted from `fonts/`, OFL). The block rail under every page title shows recent blocks as ticks placed by real time, an orange bar for the time since the last block, and a hatched zone for the near future. Hide it from the command palette.
 
 ## Third-party code
 

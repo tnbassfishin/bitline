@@ -357,16 +357,16 @@
   /* Share card */
   function drawCard() {
     var cv = $("shCanvas"), g = cv.getContext("2d"), p = B.spot(), tip = B.tip, f = C.fees;
-    var gr = g.createLinearGradient(0, 0, 1200, 630); gr.addColorStop(0, "#1e232b"); gr.addColorStop(1, "#14171c"); g.fillStyle = gr; g.fillRect(0, 0, 1200, 630);
-    g.strokeStyle = "rgba(160,180,210,.18)"; g.lineWidth = 2; g.strokeRect(24, 24, 1152, 582);
-    g.fillStyle = "#c9a24a"; g.font = "700 38px system-ui, sans-serif"; g.fillText("₿  Bitline", 70, 100);
-    g.fillStyle = "#8f98a8"; g.font = "400 26px system-ui, sans-serif"; g.fillText(new Date().toLocaleDateString([], { weekday: "long", month: "long", day: "numeric", year: "numeric" }), 70, 140);
-    g.fillStyle = "#f1f3f6"; g.font = "700 120px ui-rounded, system-ui, sans-serif"; g.fillText(p ? F.usd0(p) : "—", 70, 300);
-    if (B.change != null) { g.fillStyle = B.change >= 0 ? "#6fae8a" : "#cf6b62"; g.font = "600 40px system-ui, sans-serif"; g.fillText(F.pct(B.change, 2) + "  past 24 hours", 74, 360); }
+    var gr = g.createLinearGradient(0, 0, 1200, 630); gr.addColorStop(0, "#272727"); gr.addColorStop(1, "#121212"); g.fillStyle = gr; g.fillRect(0, 0, 1200, 630);
+    g.strokeStyle = "rgba(255,255,255,.12)"; g.lineWidth = 2; g.strokeRect(24, 24, 1152, 582);
+    g.fillStyle = "#f7931a"; g.font = "700 38px system-ui, sans-serif"; g.fillText("₿  Bitline", 70, 100);
+    g.fillStyle = "#999999"; g.font = "400 26px system-ui, sans-serif"; g.fillText(new Date().toLocaleDateString([], { weekday: "long", month: "long", day: "numeric", year: "numeric" }), 70, 140);
+    g.fillStyle = "#ececec"; g.font = "700 120px ui-rounded, system-ui, sans-serif"; g.fillText(p ? F.usd0(p) : "—", 70, 300);
+    if (B.change != null) { g.fillStyle = B.change >= 0 ? "#329239" : "#cf4646"; g.font = "600 40px system-ui, sans-serif"; g.fillText(F.pct(B.change, 2) + "  past 24 hours", 74, 360); }
     var items = [["Block", tip ? F.int(tip.height) : "—"], ["Fastest fee", f ? F.rate(f.fastestFee) + " sat/vB" : "—"], ["Hashrate", C.hr ? F.hash(C.hr.hashrate) : "—"], ["Sats per dollar", p ? F.int(1e8 / (p * B.cur.rate)) : "—"]];
     items.forEach(function (it, i) {
-      var x = 70 + i * 285; g.fillStyle = "#8f98a8"; g.font = "400 24px system-ui, sans-serif"; g.fillText(it[0], x, 470);
-      g.fillStyle = "#f1f3f6"; g.font = "600 40px ui-monospace, Menlo, monospace"; g.fillText(it[1], x, 520);
+      var x = 70 + i * 285; g.fillStyle = "#999999"; g.font = "400 24px system-ui, sans-serif"; g.fillText(it[0], x, 470);
+      g.fillStyle = "#ececec"; g.font = "600 40px ui-monospace, Menlo, monospace"; g.fillText(it[1], x, 520);
     });
     g.fillStyle = "#5c6573"; g.font = "400 22px system-ui, sans-serif"; g.fillText("Not financial advice", 70, 584);
   }

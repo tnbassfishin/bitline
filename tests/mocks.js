@@ -3,7 +3,7 @@ const now = Math.floor(Date.now() / 1000);
 const daily = n => Array.from({ length: n }, (_, i) => ({ x: now - (n - i) * 86400, y: 30000 + i * 20 + Math.sin(i / 9) * 900 }));
 const block = h => ({ id: h.toString(16).padStart(64, "0"), height: h, timestamp: now - (979100 - h) * 600, tx_count: 2500, size: 1.6e6, weight: 3.9e6, difficulty: 1.4e14, extras: { medianFee: 3, feeRange: [1, 2, 3, 5, 9, 20, 80], totalFees: 2e7, reward: 3.145e8, pool: { name: "Foundry USA" } } });
 const mocks = [
-  [/community-api\.coinmetrics\.io/, () => ({ data: Array.from({ length: 800 }, (_, i) => ({ asset: "btc", time: new Date((now - (800 - i) * 86400) * 1000).toISOString(), CapMVRVCur: String(1.5 + (i % 50) / 100), CapRealUSD: String(4e11 + i * 1e8), SplyCur: "19500000", IssTotUSD: String(3e7 + (i % 30) * 1e5) })) })],
+  [/community-api\.coinmetrics\.io/, () => ({ data: Array.from({ length: 800 }, (_, i) => ({ asset: "btc", time: new Date((now - (800 - i) * 86400) * 1000).toISOString(), CapMVRVCur: String(1.5 + (i % 50) / 100), PriceUSD: String(60000 + i * 10), SplyCur: "19500000", IssTotUSD: String(3e7 + (i % 30) * 1e5) })) })],
   [/kraken\.com\/0\/public\/OHLC/, () => ({ error: [], result: { XXBTZUSD: Array.from({ length: 300 }, (_, i) => [now - (300 - i) * 3600, "60000", "60100", "59900", String(60000 + i * 3), "60000", "5", 10]), last: 1 } })],
   [/kraken\.com\/0\/public\/Ticker/, () => ({ error: [], result: { XXBTZUSD: { c: ["60000", "1"] }, XXBTZEUR: { c: ["55000", "1"] } } })],
   [/api\.blockchain\.info\/charts\//, () => ({ values: daily(200) })],

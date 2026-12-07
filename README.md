@@ -5,7 +5,7 @@
 <h1 align="center">Bitline</h1>
 
 <p align="center">
-  A live Bitcoin dashboard in Bitcoin orange on black.<br>
+  A live Bitcoin chronometer ledger in warm obsidian, archival paper, and Bitcoin orange.<br>
   The price, the network, every block since Genesis and the mempool, all on one page.
 </p>
 
@@ -18,22 +18,28 @@
 ## Screenshots
 
 <p align="center">
-  <img src="docs/screenshots/dashboard.png" alt="Dashboard: price chart, latest block, halving countdown, mempool, recent blocks and your portfolio" width="860">
+  <img src="docs/screenshots/dashboard.png" alt="Dashboard (Dark): price chart, latest block anatomy, halving countdown, mempool, recent blocks and portfolio" width="860">
+</p>
+<p align="center">
+  <img src="docs/screenshots/dashboard-light.png" alt="Dashboard (Light): Archival Paper Ledger light theme" width="860">
 </p>
 <p align="center">
   <img src="docs/screenshots/phone.png" alt="Dashboard on a phone, with four tabs along the bottom" width="300">
 </p>
 <p align="center">
-  <img src="docs/screenshots/timechain.png" alt="Timechain: a clock dial with rings for supply, halving era and difficulty period" width="860">
+  <img src="docs/screenshots/market.png" alt="Market: live candlesticks, RSI oscillator, Kraken order book and recent trades" width="860">
 </p>
 <p align="center">
-  <img src="docs/screenshots/blocks.png" alt="Blocks: every block of the last 24 hours and a list of recent blocks" width="860">
+  <img src="docs/screenshots/timechain.png" alt="Timechain: a monochrome and orange chronometer dial for supply, halving era, difficulty period and today's blocks" width="860">
 </p>
 <p align="center">
-  <img src="docs/screenshots/mempool.png" alt="Mempool: blocks waiting to be mined, fees and the difficulty adjustment" width="860">
+  <img src="docs/screenshots/blocks.png" alt="Blocks: 24-hour fee-colored block skyline and recent blocks ledger" width="860">
 </p>
 <p align="center">
-  <img src="docs/screenshots/block-clock.png" alt="Block Clock: the latest block number in giant type" width="860">
+  <img src="docs/screenshots/mempool.png" alt="Mempool: live mining chronometer ring, projected block telemetry and 24-hour fee history" width="860">
+</p>
+<p align="center">
+  <img src="docs/screenshots/block-clock.png" alt="Block Clock: the latest block number in giant IBM Plex Mono type" width="860">
 </p>
 
 ## Look
@@ -57,17 +63,17 @@ Bitline has four places to go: **Dashboard**, **Markets** (Market, Charts), **Ne
 
 | Section | What you get |
 | --- | --- |
-| **Overview** | The home dashboard. A price chart back to 2010 (1H to All, including YTD), the latest block and a halving countdown. Widgets for market cap, all-time high and drawdown, 24-hour range, sats per dollar, price in gold, trading volume, dominance, fear and greed, hashrate, difficulty, block time, transactions, fees, mempool, block subsidy, miner revenue, hashprice, supply, inflation, the halving era, valuation models and Lightning. Plus a BTC ↔ sats ↔ USD converter and a heatmap of every month's return. |
+| **Overview** | The home dashboard. A price chart back to 2010 (1H to All, including YTD), the latest block with full block anatomy (space fullness bar, reward, size, transactions, pool and median fee), a halving countdown, and live Mempool, Recent Blocks and Portfolio panels. Below the jump bar: market cap, all-time high and drawdown, 24-hour range, sats per dollar, price in gold, trading volume, dominance, fear and greed, hashrate, difficulty, block time, transactions, fees, mempool, block subsidy, miner revenue, hashprice, supply, inflation, the halving era, valuation models, Lightning, a BTC ↔ sats ↔ fiat converter and a heatmap of every month's return. |
 | **Timechain** | A clock dial with rings for bitcoin issued, the current halving era and the difficulty period, and today's blocks on a 24-hour clock. Drag the slider or scroll on the dial to travel back through every block and see its date, the price that day and the supply at the time. Also: Bitcoin history and upcoming anniversaries, a block ↔ date finder, every halving past and future, and supply milestones. |
 | **Market** | Live candlesticks, volume, order book and trades from Kraken across 21 timeframes like TradingView (1m to 12M; the in-between ones are built from Kraken's native candles), with eight chart types (candles, hollow, Heikin Ashi, Renko, bars, line, area, baseline), linear, log and percent scales, range presets (YTD to All), a legend, RSI, MACD, Stochastic, ATR, OBV, VWAP, moving averages and Bollinger Bands, Ichimoku, Renko, a compare-with-another-coin overlay, bar-by-bar replay, drawing tools (horizontal line, trend line, Fibonacci), image export, full screen and a link that carries your chart setup. |
 | **Blocks** | Every block of the last 24 hours on one timeline colored by fee level, and a list of recent blocks with miner, size and fees. Search by block height, block hash, transaction ID or Bitcoin address, and step block by block in the details. |
-| **Mempool** | Blocks waiting to be mined next to the newest mined ones, fees for four speeds in sat/vB and dollars, mempool size, the next difficulty adjustment, hashrate and the halving countdown. |
+| **Mempool** | Live mining chronometer ring and projected block stats, fee and mempool history, blocks waiting to be mined next to the newest mined ones, fees for four speeds in sat/vB and dollars, mempool size, the next difficulty adjustment, hashrate and the halving countdown. |
 | **Charts** | 21 Bitcoin charts (price, market cap, hashrate, difficulty, miner revenue, fees, transactions, block size, mempool, addresses, UTXOs, supply, MVRV, realized price and cap, Puell multiple, Lightning) with one shared range from 1W to All, refreshed every few minutes while open. Expand any chart for a log scale, to compare it with another, or to download it as CSV or an image. If blockchain.info is down, the charts that mempool.space can rebuild still load. Below them: mining pool share, difficulty adjustment history, the mempool by fee rate and the top Lightning nodes. |
 | **Portfolio** | Log buys and sells and see holdings, value today, profit and loss, average buy price and first-in-first-out tax lots with realized and unrealized gains. It stays in your browser; export or import it as JSON. |
 | **Calculators** | A what-if ("what if I had bought $50 a week"), a fee helper with the cheapest hours of the day, a mining profit calculator (with the effect of the next difficulty change) and a shareable price card. |
-| **Customize** | Pick an accent color and hide any Overview section or tile (button at the bottom of Overview, or ⌘K). You can also pin tiles to a row at the top of the Dashboard.. You can copy a link that carries your look. |
+| **Customize** | Pick an accent color and hide any Overview section or tile (from the sidebar or ⌘K). You can also pin tiles to a row at the top of the Dashboard and copy a link that carries your look. |
 | **Command palette** | Press ⌘K to jump to any page or chart, search a block, transaction or address, or change currency and sound. |
-| **Block Clock** | The latest block number in giant type, full screen, with the time, price, fees, difficulty and a live countdown to the last block (about 2140). |
+| **Block Clock** | The latest block number in giant type, full screen (with OLED black mode), with the time, price, fees, difficulty and a live countdown to the last block (about 2140). |
 | **Alerts** | Notifications for a price crossing a level, the fastest fee rising or falling past a rate, fees turning cheap (lower than a chosen share of the last 24 hours), a block height being reached, or every new block. You can also watch a transaction until it confirms or an address for new activity. They work while Bitline is open in a tab. |
 | **Background alerts** | Optional. A small Cloudflare Worker in `worker/` checks your alerts every minute and sends a web push, so they reach you with the tab closed. Setup is in `worker/README.md`. |
 | **Watchlist** | Follow addresses in Portfolio and see their live balances, read only. Paste an xpub, ypub or zpub to follow a whole wallet: addresses are derived in your browser (BIP32, checked against the published BIP32/44/49/84 test vectors), scanned with a 20-address gap limit, and summed. Private keys of every kind (xprv, yprv, zprv, and the multisig Yprv and Zprv) are refused, checked by their decoded version bytes. Taproot (pick the type for a plain xpub) and multisig descriptors (`wsh(sortedmulti(…))`, `sh(wsh(…))`, `sh(…)`, including the `[fingerprint/path]` key origins and `#checksum` that Bitcoin Core and Sparrow export) work too, and a Recent activity list shows what each address or wallet received or sent. Addresses are looked up on mempool.space, so it can see them. |
@@ -97,6 +103,7 @@ Bitline follows your device's light or dark mode and works on phones, with a tab
 | ⌘9 | Calculators |
 | ⌘K | Command palette |
 | ⌘F | Search blocks, transactions and addresses |
+| ? | Keyboard shortcuts |
 | ← → | Previous or next block, in block details |
 | Esc | Close a sheet or the Block Clock |
 

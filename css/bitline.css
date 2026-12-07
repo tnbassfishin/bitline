@@ -310,9 +310,12 @@ kbd { font: 600 11px var(--num); padding: 2px 6px; border-radius: var(--r-contro
   /* De-duplicate Bitcoin price and Block height when top ticker is visible */
   .sb-foot .mini-live { display: none; }
 }
-/* Never truncate toolbar subtitle awkwardly when tools + live ticker occupy the bar */
+/* Never truncate toolbar subtitle or clip Market timeframe controls when tools occupy the bar */
 @media (max-width: 1560px) {
   .toolbar:has(.tb-tools:not([hidden])) .sub { display: none; }
+}
+@media (max-width: 1620px) {
+  .toolbar:has(.tb-tools[data-for="market"]:not([hidden])) .tb-ticker { display: none; }
 }
 
 /* Block rail: engraved chronometer ruler */

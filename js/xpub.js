@@ -175,8 +175,34 @@
   }
   // wsh(sortedmulti(2,xpubA,xpubB,xpubC)), sh(wsh(...)), sh(...); also multi() when the order is fixed.
   // Each key is read as an account key and derived at /0/* (receive) and /1/* (change).
+  // BIP380 descriptor checksum (8 characters after #). A wrong one means the text was mistyped or altered.
+  var IN_CHARS = "0123456789()[],'/*abcdefgh@:$%{}IJKLMNOPQRSTUVWXYZ&+-.;<=>?!^_|~ijklmnopqrstuvwxyzABCDEFGH`#\"\\ ";
+  var CK_CHARS = "qpzry9x8gf2tvdw0s3jn54khce6mua7l";
+  var GEN = [0xf5dee51989n, 0xa9fdca3312n, 0x1bab10e32dn, 0x3706b1677an, 0x644d626ffdn];
+  function polyMod(c, v) {
+    var c0 = c >> 35n; c = ((c & 0x7ffffffffn) << 5n) ^ BigInt(v);
+    for (var i = 0; i < 5; i++) if ((c0 >> BigInt(i)) & 1n) c ^= GEN[i];
+    return c;
+  }
+  function descriptorChecksum(s) {
+    var c = 1n, cls = 0, n = 0, i;
+    for (i = 0; i < s.length; i++) {
+      var pos = IN_CHARS.indexOf(s[i]); if (pos < 0) return "";
+      c = polyMod(c, pos & 31); cls = cls * 3 + (pos >> 5); n++;
+      if (n === 3) { c = polyMod(c, cls); cls = 0; n = 0; }
+    }
+    if (n) c = polyMod(c, cls);
+    for (i = 0; i < 8; i++) c = polyMod(c, 0);
+    c ^= 1n;
+    var out = ""; for (i = 0; i < 8; i++) out += CK_CHARS[Number((c >> BigInt(5 * (7 - i))) & 31n)];
+    return out;
+  }
   function parseDescriptor(str) {
-    var d = String(str || "").replace(/\s+/g, "").replace(/#[a-z0-9]{8}$/, "");
+    var d = String(str || "").replace(/\s+/g, ""), hashAt = d.indexOf("#");
+    if (hashAt >= 0) {
+      var want = d.slice(hashAt + 1); d = d.slice(0, hashAt);
+      if (descriptorChecksum(d) !== want) return Promise.reject(new Error("The descriptor checksum doesn't match. Check it for typos."));
+    }
     var m = /^(sh\(wsh|wsh|sh)\((sorted)?multi\((\d+),([^()]+)\)\)+$/.exec(d);
     if (!m) return Promise.reject(new Error("Unsupported descriptor. Use wsh(sortedmulti(...)), sh(wsh(sortedmulti(...))) or sh(sortedmulti(...))."));
     var need = +m[3], keys = m[4].split(",").map(function (k) {
@@ -254,6 +280,6 @@
     });
   }
 
-  root.BitlineXpub = { parse: parse, multiScript: multiScript, multiAddress: multiAddress, child: child, addresses: addresses, toAddress: toAddress, ripemd160: ripemd160, hex: hex, b58encode: b58encode, b58decode: b58decode, compress: compress };
+  root.BitlineXpub = { parse: parse, descriptorChecksum: descriptorChecksum, multiScript: multiScript, multiAddress: multiAddress, child: child, addresses: addresses, toAddress: toAddress, ripemd160: ripemd160, hex: hex, b58encode: b58encode, b58decode: b58decode, compress: compress };
   if (typeof module !== "undefined") module.exports = root.BitlineXpub;
 })(typeof window !== "undefined" ? window : globalThis);

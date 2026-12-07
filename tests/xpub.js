@@ -50,6 +50,13 @@ const enc = s => new TextEncoder().encode(s);
   const d3 = await X.parse(`sh(wsh(sortedmulti(2,${dz},${dx})))`);
   checks.push(["sh(wsh()) gives a 3... address", /^3[1-9A-HJ-NP-Za-km-z]{25,34}$/.test((await X.addresses(d3, 1, 0, 1))[0].address)]);
 
+  // BIP380 descriptor checksums: published vector, and a descriptor with a good and a bad checksum
+  eq("descriptor checksum vector", X.descriptorChecksum("raw(deadbeef)"), "89f8spxm");
+  const dsc = `wsh(sortedmulti(1,${dz},${dx}))`, good = dsc + "#" + X.descriptorChecksum(dsc);
+  checks.push(["descriptor with a correct checksum parses", !!(await X.parse(good)).multi]);
+  let cm = ""; try { await X.parse(dsc.replace("sortedmulti(1", "sortedmulti(2") + "#" + X.descriptorChecksum(dsc)); } catch (e) { cm = e.message; }
+  checks.push(["descriptor edited after its checksum was made is refused (" + cm + ")", /checksum/i.test(cm)]);
+
   // refusals
   for (const [n, s, re] of [["private key refused", "xprv9s21ZrQH143K3QTDL4LXw2F7HEK3wJUD2nW2nRk4stbPy6cq3jPPqjiChkVvvNKmPGJxWUtg6LnF5kejMRNNU3TGtRBeJgk33yuGBxrMPHi", /private/i], ["typo caught by checksum", "zpub6rFR7y4Q2AijBEqTUquhVz398htDFrtymD9xYYfG1m4wAcvPhXNfE3EfH1r1ADqtfSdVCToUG868RvUUkgDKf31mGDtKsAYz2oz2AGutZYt", /checksum/i], ["bad descriptor refused", "wsh(pk(abc))", /Unsupported descriptor/], ["garbage refused", "hello", /valid|extended/i]]) {
     let m = ""; try { await X.parse(s); } catch (e) { m = e.message; }

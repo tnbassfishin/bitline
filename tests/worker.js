@@ -1,7 +1,7 @@
 /* Tests the background-alert Worker's logic: rule checks, input cleaning and VAPID signing. No network needed. */
 const path = require("path");
 (async () => {
-  const { evaluate, cleanRules, neededState, cheapness, feeFor } = await import(path.join(__dirname, "../worker/src/rules.mjs"));
+  const { evaluate, cleanRules, neededState, cheapness, feeFor, pushEndpointOk } = await import(path.join(__dirname, "../worker/src/rules.mjs"));
   const { vapidHeader, importPrivate, b64u, fromB64u } = await import(path.join(__dirname, "../worker/src/vapid.mjs"));
   const checks = [];
   const ok = (n, c) => checks.push([n, !!c]);
@@ -54,7 +54,7 @@ const path = require("path");
   const env = {
     SUBS: { get: async (k, t) => store.has(k) ? (t === "json" ? JSON.parse(store.get(k)) : store.get(k)) : null, put: async (k, v) => { store.set(k, v); }, delete: async (k) => { store.delete(k); },
       list: async ({ prefix }) => ({ keys: [...store.keys()].filter(k => k.startsWith(prefix)).map(name => ({ name })), list_complete: true }) },
-    VAPID_PRIVATE_JWK: JSON.stringify(jwk), VAPID_PUBLIC_KEY: pub, VAPID_SUBJECT: "mailto:a@b.co", ALLOWED_ORIGIN: "https://example.test"
+    VAPID_PRIVATE_JWK: JSON.stringify(jwk), VAPID_PUBLIC_KEY: pub, VAPID_SUBJECT: "mailto:a@b.co", ALLOWED_ORIGIN: "https://example.test", PUSH_HOSTS: "push.example.test", MAX_SUBS: "1"
   };
   const pushes = [], realFetch = globalThis.fetch;
   globalThis.fetch = async (u, o) => {
@@ -65,7 +65,7 @@ const path = require("path");
     if (u.includes("push.example.test")) { pushes.push({ u, o }); return new Response(null, { status: 201 }); }
     return new Response("{}", { status: 404 });
   };
-  const sub = await worker.default.fetch(new Request("https://w.test/subscribe", { method: "POST", body: JSON.stringify({ subscription: { endpoint: "https://push.example.test/abc" }, rules: [{ t: "price", dir: "above", v: 70000 }, { t: "block" }] }) }), env);
+  const sub = await worker.default.fetch(new Request("https://w.test/subscribe", { method: "POST", headers: { origin: "https://example.test" }, body: JSON.stringify({ subscription: { endpoint: "https://push.example.test/abc" }, rules: [{ t: "price", dir: "above", v: 70000 }, { t: "block" }] }) }), env);
   const sid = (await sub.json()).id, id2 = sid;
   ok("subscribe stores a record", /^[0-9a-f]{32}$/.test(sid) && store.has("sub:" + sid));
   ok("cors header uses the allowed origin", sub.headers.get("access-control-allow-origin") === "https://example.test");
@@ -77,10 +77,25 @@ const path = require("path");
   ok("pending is cleared after reading", again.items.length === 0);
   await worker.run(env);
   ok("a fired one-shot rule does not fire twice", pushes.length === 1);
-  const bad2 = await worker.default.fetch(new Request("https://w.test/subscribe", { method: "POST", body: JSON.stringify({ subscription: { endpoint: "http://insecure.test" }, rules: [] }) }), env);
+  const bad2 = await worker.default.fetch(new Request("https://w.test/subscribe", { method: "POST", headers: { origin: "https://example.test" }, body: JSON.stringify({ subscription: { endpoint: "http://insecure.test" }, rules: [] }) }), env);
   ok("non-https endpoints are refused", bad2.status === 400);
-  await worker.default.fetch(new Request("https://w.test/unsubscribe", { method: "POST", body: JSON.stringify({ id: sid }) }), env);
+  await worker.default.fetch(new Request("https://w.test/unsubscribe", { method: "POST", headers: { origin: "https://example.test" }, body: JSON.stringify({ id: sid }) }), env);
   ok("unsubscribe deletes the record", !store.has("sub:" + sid));
+  // abuse limits
+  const post = (path, body, origin = "https://example.test") => worker.default.fetch(new Request("https://w.test" + path, { method: "POST", headers: origin ? { origin } : {}, body: JSON.stringify(body) }), env);
+  ok("push endpoint allowlist", pushEndpointOk("https://fcm.googleapis.com/fcm/send/x") && pushEndpointOk("https://updates.push.services.mozilla.com/wpush/v2/x") && pushEndpointOk("https://web.push.apple.com/x") && pushEndpointOk("https://db5p.notify.windows.com/?token=x"));
+  ok("push endpoint allowlist refuses strangers", !pushEndpointOk("https://victim.example/x") && !pushEndpointOk("https://fcm.googleapis.com.evil.test/x") && !pushEndpointOk("https://user:pw@fcm.googleapis.com/x") && !pushEndpointOk("https://fcm.googleapis.com:8443/x") && !pushEndpointOk("http://fcm.googleapis.com/x") && !pushEndpointOk("not a url"));
+  ok("subscribe refuses a stranger's address", (await post("/subscribe", { subscription: { endpoint: "https://victim.example/hit" }, rules: [{ t: "block" }] })).status === 400);
+  ok("subscribe refuses a wrong or missing Origin", (await post("/subscribe", { subscription: { endpoint: "https://push.example.test/o" }, rules: [] }, "https://evil.test")).status === 403 && (await post("/subscribe", { subscription: { endpoint: "https://push.example.test/o" }, rules: [] }, null)).status === 403);
+  const plain = [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode("https://push.example.test/abc")))].map(b => b.toString(16).padStart(2, "0")).join("").slice(0, 32);
+  ok("ids can't be worked out from the push address", sid !== plain);
+  const r2 = await post("/subscribe", { subscription: { endpoint: "https://push.example.test/two" }, rules: [{ t: "block" }] });
+  const r3 = await post("/subscribe", { subscription: { endpoint: "https://push.example.test/three" }, rules: [{ t: "block" }] });
+  ok("the number of devices is capped", r2.status === 200 && r3.status === 503);
+  const sid2 = (await r2.json()).id;
+  const rec2 = JSON.parse(store.get("sub:" + sid2)); rec2.subscription.endpoint = "https://victim.example/hit"; store.set("sub:" + sid2, JSON.stringify(rec2));
+  const before = pushes.length; await worker.run(env);
+  ok("a stored record pointing at a non-push host is dropped, not contacted", !store.has("sub:" + sid2) && pushes.length === before);
   globalThis.fetch = realFetch;
 
   let bad = 0; checks.forEach(([n, c]) => { console.log((c ? "ok   " : "FAIL ") + n); if (!c) bad++; });

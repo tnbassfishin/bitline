@@ -1,11 +1,16 @@
 // Bitline background alerts: a Cloudflare Worker that checks your alert rules every minute and sends a web push.
 // The push carries no text (so no encryption is needed); the service worker then asks /pending what to show.
-import { evaluate, neededState, cleanRules, cheapness } from "./rules.mjs";
+import { evaluate, neededState, cleanRules, cheapness, pushEndpointOk } from "./rules.mjs";
 import { importPrivate, vapidHeader } from "./vapid.mjs";
 
 const json = (o, status = 200, extra = {}) => new Response(JSON.stringify(o), { status, headers: { "content-type": "application/json", ...extra } });
 const hex = (buf) => [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, "0")).join("");
-const subId = async (endpoint) => hex(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(endpoint))).slice(0, 32);
+// The id is an HMAC keyed with the Worker's private key, so knowing a push address is not enough to read or clear someone's alerts.
+const subId = async (endpoint, env) => {
+  const k = await crypto.subtle.importKey("raw", new TextEncoder().encode("bitline-id:" + (env.VAPID_PRIVATE_JWK || "")), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  return hex(await crypto.subtle.sign("HMAC", k, new TextEncoder().encode(endpoint))).slice(0, 32);
+};
+const extraHosts = (env) => String(env.PUSH_HOSTS || "").split(",").map(x => x.trim().toLowerCase()).filter(Boolean);
 
 function cors(env) { return { "access-control-allow-origin": env.ALLOWED_ORIGIN || "*", "access-control-allow-headers": "content-type", "access-control-allow-methods": "GET,POST,OPTIONS" }; }
 
@@ -14,12 +19,19 @@ export default {
     const h = cors(env), url = new URL(req.url);
     if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: h });
     try {
+      // Browsers always send Origin on these calls. Other clients can forge it, so this only turns away casual abuse; the limits below do the rest.
+      if (req.method === "POST" && env.ALLOWED_ORIGIN && env.ALLOWED_ORIGIN !== "*" && req.headers.get("origin") !== env.ALLOWED_ORIGIN) return json({ error: "origin not allowed" }, 403, h);
+      if (req.method === "POST" && env.RL && !(await env.RL.limit({ key: req.headers.get("cf-connecting-ip") || "unknown" })).success) return json({ error: "slow down" }, 429, h);
       if (url.pathname === "/subscribe" && req.method === "POST") {
         const raw = await req.text();
         if (raw.length > 20000) return json({ error: "too large" }, 413, h);
         const b = JSON.parse(raw), sub = b.subscription;
-        if (!sub || typeof sub.endpoint !== "string" || !/^https:\/\//.test(sub.endpoint)) return json({ error: "bad subscription" }, 400, h);
-        const id = await subId(sub.endpoint), old = await env.SUBS.get("sub:" + id, "json");
+        if (!sub || typeof sub.endpoint !== "string" || !pushEndpointOk(sub.endpoint, extraHosts(env))) return json({ error: "bad subscription" }, 400, h);
+        const id = await subId(sub.endpoint, env), old = await env.SUBS.get("sub:" + id, "json");
+        if (!old) { // a cap on how many devices one Worker will hold
+          const max = Math.max(1, Number(env.MAX_SUBS) || 1000), have = await env.SUBS.list({ prefix: "sub:", limit: max + 1 });
+          if (have.keys.length >= max) return json({ error: "full" }, 503, h);
+        }
         const rules = cleanRules(b.rules);
         // keep the block counter and address counts the Worker already knows
         const merged = rules.map(r => {
@@ -71,6 +83,7 @@ export async function run(env) {
     cursor = page.list_complete ? undefined : page.cursor;
     for (const k of page.keys) {
       const rec = await env.SUBS.get(k.name, "json"); if (!rec || !rec.rules.length) continue;
+      if (!pushEndpointOk(rec.subscription.endpoint, extraHosts(env))) { await env.SUBS.delete(k.name); continue; } // never send to anything but a push service
       const need = neededState(rec.rules), state = { price, fee, height, tx: {}, addr: {}, cheap: need0(rec.rules) ? await cheap() : null };
       await Promise.all([
         ...need.tx.map(id => get("https://mempool.space/api/tx/" + id + "/status").then(s => { state.tx[id] = !!s.confirmed; }).catch(() => {})),

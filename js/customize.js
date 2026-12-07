@@ -69,9 +69,10 @@
     if (text.length > 2e6) throw new Error("That file is too large to be a Bitline backup.");
     var j = JSON.parse(text);
     if (!j || j.bitline !== 1 || !j.data || typeof j.data !== "object" || Array.isArray(j.data)) throw new Error("That isn't a Bitline backup file.");
-    var keep = B.load().push, d = {}, n = 0;
-    Object.keys(j.data).forEach(function (k) { if (k !== "push" && k !== "__proto__") { d[k] = j.data[k]; n++; } });
+    var keep = B.load().push, d = B.sanitize(j.data); // only known settings of the right shape get in
+    delete d.push;
     if (keep) d.push = keep;
+    var n = Object.keys(d).length - (keep ? 1 : 0);
     localStorage.setItem("bitline", JSON.stringify(d));
     return n;
   };

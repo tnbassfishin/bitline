@@ -13,3 +13,11 @@ id = "REPLACE_WITH_YOUR_KV_NAMESPACE_ID"
 ALLOWED_ORIGIN = "https://tnbassfishin.github.io"
 VAPID_SUBJECT = "mailto:you@example.com"
 VAPID_PUBLIC_KEY = "REPLACE_WITH_PUBLIC_KEY"
+MAX_SUBS = "1000"   # most devices this Worker will hold
+
+# Strongly recommended: Cloudflare's rate limiter on the subscribe calls (per IP).
+# [[unsafe.bindings]]
+# name = "RL"
+# type = "ratelimit"
+# namespace_id = "1001"
+# simple = { limit = 20, period = 60 }

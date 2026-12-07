@@ -64,3 +64,14 @@ export function cleanRules(input) {
   }
   return out;
 }
+
+// Only real web-push services may be used as a push address. Otherwise anyone could point the Worker at a stranger's website
+// and have it send requests there. `extra` lets a deployment or a test add hosts.
+const PUSH_HOSTS = ["fcm.googleapis.com", "updates.push.services.mozilla.com", "web.push.apple.com", "wns.windows.com"];
+const PUSH_SUFFIXES = [".push.services.mozilla.com", ".push.apple.com", ".notify.windows.com"];
+export function pushEndpointOk(endpoint, extra = []) {
+  let u; try { u = new URL(endpoint); } catch { return false; }
+  if (u.protocol !== "https:" || u.username || u.password || (u.port && u.port !== "443") || endpoint.length > 1000) return false;
+  const h = u.hostname.toLowerCase();
+  return PUSH_HOSTS.includes(h) || PUSH_SUFFIXES.some(x => h.endsWith(x)) || extra.includes(h);
+}

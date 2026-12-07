@@ -78,6 +78,7 @@
   }
   function openClock() {
     clockEl.classList.add("on");
+    try { clockEl.focus(); } catch (x) {}
     fillClock(); tick();
     clearInterval(timer);
     timer = setInterval(tick, 1000);
@@ -122,7 +123,8 @@
     var mod = e.metaKey || e.ctrlKey;
     if (!mod || e.altKey || e.shiftKey) return;
     var map = { "1": "overview", "2": "timechain", "3": "market", "4": "blocks", "5": "mempool", "6": "clock", "f": "search", "k": "search" };
-    var name = map[e.key.toLowerCase()];
+    var key = /^Digit[1-6]$/.test(e.code || "") ? e.code.slice(5) : (e.key || "").toLowerCase(); // digit keys by position, for non-US layouts
+    var name = map[key];
     if (name) { e.preventDefault(); command(name); }
   });
 

@@ -23,6 +23,7 @@
     usd0: function (n) { return n == null || isNaN(n) ? "—" : usd0.format(n); },
     usdSmall: function (n) {
       if (n == null || isNaN(n)) return "—";
+      if (n > 0 && n < 0.005) return "<$0.01";
       return n < 0.995 ? "$" + n.toFixed(2) : n < 100 ? usd.format(n) : usd0.format(n);
     },
     fixed: function (n, d) { return n == null || isNaN(n) ? "—" : new Intl.NumberFormat("en-US", { minimumFractionDigits: d, maximumFractionDigits: d }).format(n); },
@@ -39,7 +40,7 @@
     vb: function (v) { return v == null || isNaN(v) ? "—" : (v >= 1e6 ? (v / 1e6).toFixed(1) + " MvB" : nf0.format(Math.round(v)) + " vB"); },
     rate: function (r) {
       if (r == null || isNaN(r)) return "—";
-      return (r < 10 ? (Math.round(r * 10) / 10).toString() : nf0.format(Math.round(r)));
+      return r < 1 ? (Math.round(r * 100) / 100).toString() : r < 10 ? (Math.round(r * 10) / 10).toString() : nf0.format(Math.round(r));
     },
     pct: function (n, d) { return n == null || isNaN(n) ? "—" : (n >= 0 ? "+" : "") + n.toFixed(d == null ? 2 : d) + "%"; },
     hash: function (h) { // hashes per second
@@ -119,11 +120,6 @@
     }
     return "rgb(" + STOPS[0][1].join(",") + ")";
   };
-  B.feeGradient = function (r) {
-    var c = B.feeColor(r);
-    return "linear-gradient(160deg, " + c + ", " + c.replace("rgb(", "rgba(").replace(")", ", .72)") + "), #1c1c1e";
-  };
-
   B.css = function (name) { return getComputedStyle(document.documentElement).getPropertyValue(name).trim(); };
 
   // Settings stored in this browser (or the app)

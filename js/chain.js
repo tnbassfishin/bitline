@@ -19,6 +19,7 @@
 
   function normBlock(b) {
     if (!b) return b;
+    b.height = +b.height; b.timestamp = +b.timestamp;
     b.extras = b.extras || {};
     if (b.extras.medianFee == null && b.medianFee != null) b.extras.medianFee = b.medianFee;
     return b;
@@ -64,7 +65,9 @@
   }
 
   // ── WebSocket ──
+  var lastMsg = 0;
   function onMsg(e) {
+    lastMsg = Date.now();
     var m; try { m = JSON.parse(e.data); } catch (x) { return; }
     if (m.blocks) setTip(m.blocks);
     if (m.block) setTip([m.block]);
@@ -81,15 +84,22 @@
     clearTimeout(retryT);
     try { ws = new WebSocket("wss://mempool.space/api/v1/ws"); } catch (x) { retryT = setTimeout(connect, 15000); return; }
     ws.onopen = function () {
-      wsLive = true;
+      wsLive = true; lastMsg = Date.now();
       ws.send(JSON.stringify({ action: "init" }));
       ws.send(JSON.stringify({ action: "want", data: ["blocks", "stats", "mempool-blocks"] }));
       clearInterval(pingT);
-      pingT = setInterval(function () { try { ws.send(JSON.stringify({ action: "ping" })); } catch (x) {} }, 30000);
+      pingT = setInterval(function () {
+        if (Date.now() - lastMsg > 75000) { // silent connection: drop it and reconnect
+          var old = ws; old.onclose = old.onerror = old.onmessage = null;
+          try { old.close(); } catch (x) {}
+          wsLive = false; C.vbps = null; changed("vbps"); clearInterval(pingT); pollFast(); connect(); return;
+        }
+        try { ws.send(JSON.stringify({ action: "ping" })); } catch (x) {}
+      }, 30000);
     };
     ws.onmessage = onMsg;
     ws.onclose = function () {
-      wsLive = false;
+      wsLive = false; C.vbps = null; changed("vbps");
       clearInterval(pingT);
       retryT = setTimeout(connect, 8000);
     };

@@ -391,7 +391,9 @@
   B.on("ticker", function (t) { B.ticker = t; queue(); });
   B.on("chain", queue);
   B.on("day", queue);
-  B.on("stats", function (part) { queue(); if (part === "history") { queueChart(); if (B.view === "overview") renderHeat(); } });
+  B.on("stats", function (part) {
+    if (part === "history-failed") { $("ovLoad").innerHTML = "Couldn't load the price history. It will retry later."; return; }
+    queue(); if (part === "history") { queueChart(); if (B.view === "overview") renderHeat(); } });
   B.on("view", function (v) {
     if (v !== "overview") return;
     setTimeout(function () { B.thumb($("ovRange")); renderChart(); renderHeat(); render(); }, 20);

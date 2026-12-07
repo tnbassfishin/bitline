@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src https://api.kraken.com wss://ws.kraken.com https://mempool.space wss://mempool.space https://blockstream.info https://api.alternative.me https://api.blockchain.info https://api.coingecko.com; img-src 'self' data:; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
+<meta name="description" content="A live Bitcoin dashboard: price, network, every block since Genesis and the mempool.">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#f5f5f7" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#1c1c1e" media="(prefers-color-scheme: dark)">
@@ -12,8 +13,8 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>Bitline – Bitcoin live</title>
 <link rel="icon" href="logo.svg" type="image/svg+xml">
-<link rel="stylesheet" href="css/bitline.css?v=8ec0cbd">
-<script src="js/core.js?v=8ec0cbd"></script>
+<link rel="stylesheet" href="css/bitline.css?v=f2a09e7">
+<script src="js/core.js?v=f2a09e7"></script>
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -94,7 +95,7 @@
       <section class="view fill" id="v-market" aria-label="Market">
         <div class="hero">
           <div>
-            <div class="asset"><span class="coin">₿</span><span id="aName">Bitcoin</span><span class="muted">· US dollar</span></div>
+            <div class="asset"><span class="coin">₿</span><span>Bitcoin</span><span class="muted">· US dollar</span></div>
             <div class="price num" id="price">—</div>
             <div class="sub"><span class="chg num" id="chg">—</span><span class="muted">past 24 hours</span></div>
           </div>
@@ -219,7 +220,7 @@
               <div class="t-label"><svg><use href="#i-cpu"/></svg>Mining</div>
               <div class="t-big" id="hrNow">—</div>
               <div class="t-sub">network hashrate</div>
-              <div class="t-rows" style="margin-top:22px">
+              <div class="t-rows">
                 <div class="kv"><span>Difficulty</span><b id="hrDiff">—</b></div>
                 <div class="kv"><span>Block reward</span><b id="hrSub">—</b></div>
                 <div class="kv"><span>Bitcoin issued</span><b id="hrSupply">—</b></div>
@@ -274,7 +275,7 @@
       <div class="muted">Bitcoin now. Get a notification when the price crosses a level.</div>
       <div class="arow" style="margin-top:16px"><input id="alertIn" type="number" inputmode="decimal" placeholder="Price in USD" aria-label="Alert price"><button class="btn primary" id="alertAdd" type="button">Add alert</button></div>
       <div id="alertList"></div>
-      <p class="note" id="alertNote">Alerts work while this page is open in a browser tab.</p>
+      <p class="note">Alerts work while this page is open in a browser tab.</p>
     </div>
   </div>
 </div>
@@ -282,7 +283,7 @@
 <div id="toast" role="status"><i></i><span id="toastText"></span></div>
 <div class="tip" id="tip"></div>
 
-<div id="clock" role="dialog" aria-label="Block clock">
+<div id="clock" role="dialog" aria-modal="true" aria-label="Block clock" tabindex="-1">
   <div class="k-label">Latest Bitcoin block</div>
   <div class="k-block" id="kBlock">—</div>
   <div class="k-age" id="kAge">—</div>
@@ -301,13 +302,13 @@
 </div>
 
 <script src="js/vendor/lightweight-charts.standalone.production.js"></script>
-<script src="js/market.js?v=8ec0cbd"></script>
-<script src="js/chain.js?v=8ec0cbd"></script>
-<script src="js/blocks.js?v=8ec0cbd"></script>
-<script src="js/mempool.js?v=8ec0cbd"></script>
-<script src="js/stats.js?v=8ec0cbd"></script>
-<script src="js/overview.js?v=8ec0cbd"></script>
-<script src="js/timechain.js?v=8ec0cbd"></script>
-<script src="js/app.js?v=8ec0cbd"></script>
+<script src="js/market.js?v=f2a09e7"></script>
+<script src="js/chain.js?v=f2a09e7"></script>
+<script src="js/blocks.js?v=f2a09e7"></script>
+<script src="js/mempool.js?v=f2a09e7"></script>
+<script src="js/stats.js?v=f2a09e7"></script>
+<script src="js/overview.js?v=f2a09e7"></script>
+<script src="js/timechain.js?v=f2a09e7"></script>
+<script src="js/app.js?v=f2a09e7"></script>
 </body>
 </html>

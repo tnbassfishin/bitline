@@ -54,7 +54,7 @@ Bitline follows your device's light or dark mode and works on phones, with a tab
 | ⌘4 | Blocks |
 | ⌘5 | Mempool |
 | ⌘6 | Block Clock |
-| ⌘F | Search blocks and transactions |
+| ⌘F or ⌘K | Search blocks and transactions |
 | ← → | Previous or next block, in block details |
 | Esc | Close a sheet or the Block Clock |
 
@@ -78,8 +78,8 @@ Then visit http://localhost:8000. There's no build step, no account and no API k
 | --- | --- |
 | Live price, candles, order book and trades | [Kraken](https://www.kraken.com) public API |
 | Blocks, fees, mempool, difficulty, hashrate and Lightning | [mempool.space](https://mempool.space), with [blockstream.info](https://blockstream.info) as a fallback for blocks |
-| Price history back to 2010 and 24-hour transaction totals | [blockchain.info](https://www.blockchain.com/explorer/charts) |
-| Market cap, all-time high, gold price, volume and dominance | [CoinGecko](https://www.coingecko.com) |
+| Price history back to 2010 and 24-hour transaction totals | [blockchain.info](https://www.blockchain.com/explorer/charts), with Kraken as a fallback for prices |
+| Gold price, volume and dominance | [CoinGecko](https://www.coingecko.com). Market cap is price times supply, and the all-time high comes from the price history, checked against CoinGecko. |
 | Fear and greed index | [alternative.me](https://alternative.me/crypto/fear-and-greed-index/) |
 
 Charts are drawn with [Lightweight Charts](https://github.com/tradingview/lightweight-charts) by TradingView, bundled in `js/vendor/` under its Apache 2.0 license.

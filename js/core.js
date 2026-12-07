@@ -6,6 +6,7 @@
     change: null,
     tip: null
   };
+  B.routes = {}; // link handlers, e.g. B.routes.block(height), registered by each module
   B.$ = function (id) { return document.getElementById(id); };
 
   // Tiny event bus

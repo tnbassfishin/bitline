@@ -23,8 +23,8 @@
 <title>Bitline – Bitcoin live</title>
 <link rel="icon" href="logo.svg?v=2" type="image/svg+xml">
 <link rel="icon" href="apple-touch-icon.png?v=2" type="image/png" sizes="180x180">
-<link rel="stylesheet" href="css/bitline.css?v=more2">
-<script src="js/core.js?v=more2"></script>
+<link rel="stylesheet" href="css/bitline.css?v=more3">
+<script src="js/core.js?v=more3"></script>
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -206,7 +206,7 @@
             <div class="mn-found" id="mnFound" role="status" aria-live="polite"></div>
             <div class="mn-body">
               <div class="mn-clock">
-                <div class="mn-ring">
+                <div class="mn-ring" role="timer" aria-label="Time since the last block">
                   <svg viewBox="0 0 120 120" aria-hidden="true">
                     <circle class="trk" cx="60" cy="60" r="54"/>
                     <circle class="bar" id="mnArc" cx="60" cy="60" r="54" stroke-dasharray="339.292" stroke-dashoffset="339.292" transform="rotate(-90 60 60)"/>
@@ -327,8 +327,8 @@
 <!-- Expanded chart -->
 <div class="scrim" id="chartBig" role="dialog" aria-modal="true" aria-labelledby="cbTitle">
   <div class="sheet wide">
-    <div class="sheet-head"><h2 id="cbTitle">Chart</h2><div class="cb-tools"><label class="cb-cmp"><span>Compare with</span><select id="cbCmp" aria-label="Compare with another chart"></select></label><label class="toggle" style="margin:0"><input type="checkbox" id="cbLog"><span>Log scale</span></label></div><button class="btn icon" data-close type="button" aria-label="Close"><svg><use href="#i-close"/></svg></button></div>
-    <div class="sheet-body"><div class="cb-legend" id="cbLegend"></div><div id="cbPlot"></div></div>
+    <div class="sheet-head"><h2 id="cbTitle">Chart</h2><div class="cb-tools"><label class="cb-cmp"><span>Compare with</span><select id="cbCmp" aria-label="Compare with another chart"></select></label><label class="toggle" style="margin:0"><input type="checkbox" id="cbLog"><span>Log scale</span></label><button class="btn" id="cbCsv" type="button">CSV</button><button class="btn" id="cbPng" type="button">Image</button></div><button class="btn icon" data-close type="button" aria-label="Close"><svg><use href="#i-close"/></svg></button></div>
+    <div class="sheet-body"><div class="cb-legend" id="cbLegend"></div><div id="cbPlot" role="img" aria-label="Expanded chart. Use the CSV button to read the data."></div></div>
   </div>
 </div>
 
@@ -372,16 +372,16 @@
 </div>
 
 <script src="js/vendor/lightweight-charts.standalone.production.js"></script>
-<script src="js/market.js?v=more2"></script>
-<script src="js/chain.js?v=more2"></script>
-<script src="js/blocks.js?v=more2"></script>
-<script src="js/mempool.js?v=more2"></script>
-<script src="js/stats.js?v=more2"></script>
-<script src="js/alerts.js?v=more2"></script>
-<script src="js/charts.js?v=more2"></script>
-<script src="js/network.js?v=more2"></script>
-<script src="js/overview.js?v=more2"></script>
-<script src="js/timechain.js?v=more2"></script>
-<script src="js/app.js?v=more2"></script>
+<script src="js/market.js?v=more3"></script>
+<script src="js/chain.js?v=more3"></script>
+<script src="js/blocks.js?v=more3"></script>
+<script src="js/mempool.js?v=more3"></script>
+<script src="js/stats.js?v=more3"></script>
+<script src="js/alerts.js?v=more3"></script>
+<script src="js/charts.js?v=more3"></script>
+<script src="js/network.js?v=more3"></script>
+<script src="js/overview.js?v=more3"></script>
+<script src="js/timechain.js?v=more3"></script>
+<script src="js/app.js?v=more3"></script>
 </body>
 </html>

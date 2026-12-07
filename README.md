@@ -39,9 +39,9 @@
 | **Market** | Live candlesticks, volume, order book and trades from Kraken across six timeframes (1m to 1d), with RSI, MACD, a 20-period moving average, a 50-period exponential moving average and Bollinger Bands. |
 | **Blocks** | Every block of the last 24 hours on one timeline colored by fee level, and a list of recent blocks with miner, size and fees. Search by block height, block hash, transaction ID or Bitcoin address, and step block by block in the details. |
 | **Mempool** | Blocks waiting to be mined next to the newest mined ones, fees for four speeds in sat/vB and dollars, mempool size, the next difficulty adjustment, hashrate and the halving countdown. |
-| **Charts** | 17 Bitcoin charts (price, market cap, hashrate, difficulty, miner revenue, fees, transactions, block size, mempool, addresses, UTXOs, supply, Lightning) with one shared range from 1M to All, refreshed every few minutes while open. Expand any chart for a log scale or to compare it with another. Below them: mining pool share, difficulty adjustment history, the mempool by fee rate and the top Lightning nodes. |
+| **Charts** | 17 Bitcoin charts (price, market cap, hashrate, difficulty, miner revenue, fees, transactions, block size, mempool, addresses, UTXOs, supply, Lightning) with one shared range from 1M to All, refreshed every few minutes while open. Expand any chart for a log scale, to compare it with another, or to download it as CSV or an image. If blockchain.info is down, the charts that mempool.space can rebuild still load. Below them: mining pool share, difficulty adjustment history, the mempool by fee rate and the top Lightning nodes. |
 | **Block Clock** | The latest block number in giant type, full screen, with the time, price, fees and difficulty. |
-| **Alerts** | Notifications for a price crossing a level, the fastest fee rising or falling past a rate, a block height being reached, or every new block. They work while Bitline is open in a tab. |
+| **Alerts** | Notifications for a price crossing a level, the fastest fee rising or falling past a rate, a block height being reached, or every new block. You can also watch a transaction until it confirms or an address for new activity. They work while Bitline is open in a tab. |
 | **Currency** | Show amounts in USD, EUR, GBP, JPY, CAD, AUD or CHF. The Market page stays in dollars, since that is what Kraken trades. |
 | **Install** | Add it to your home screen or desktop as an app. It opens offline too, though live data needs a connection. |
 
@@ -108,7 +108,14 @@ Bitline has no accounts, no tracking and no server of its own. Your settings, pr
 | `js/market.js` | The live chart, order book, trades and price alerts |
 | `js/chain.js` | Live network data from mempool.space |
 | `js/blocks.js` | The block explorer |
-| `js/mempool.js` | The mempool and fees view |
+| `js/mempool.js` | The mempool and fees view, and the Mining now card |
+| `js/charts.js` | The Charts page and the expanded chart |
+| `js/network.js` | Mining pool share, difficulty history, fee levels and Lightning nodes |
+| `js/alerts.js` | Fee, block height, transaction and address alerts |
+| `sw.js`, `manifest.webmanifest` | Make Bitline installable and usable offline |
+| `tests/` | `npm test` runs a smoke test with mocked data. `npm run check:api` checks that the live data sources still answer as expected. |
+
+Pages can be linked to directly, for example `#/charts`, `#/block/900000`, `#/tx/<id>`, `#/address/<address>` and `#/chart/hash/1year`.
 
 ## Inspired by
 

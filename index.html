@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; manifest-src 'self'; worker-src 'self'; connect-src https://api.kraken.com wss://ws.kraken.com https://mempool.space wss://mempool.space https://blockstream.info https://api.alternative.me https://api.blockchain.info https://api.coingecko.com https://community-api.coinmetrics.io; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; manifest-src 'self'; worker-src 'self'; connect-src https://api.kraken.com wss://ws.kraken.com https://mempool.space wss://mempool.space https://blockstream.info https://api.alternative.me https://api.blockchain.info https://api.coingecko.com https://community-api.coinmetrics.io; font-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="description" content="A live Bitcoin dashboard: price, network, every block since Genesis and the mempool.">
 <link rel="canonical" href="https://tnbassfishin.github.io/bitline/">
@@ -23,8 +23,9 @@
 <title>Bitline – Bitcoin live</title>
 <link rel="icon" href="logo.svg?v=2" type="image/svg+xml">
 <link rel="icon" href="apple-touch-icon.png?v=2" type="image/png" sizes="180x180">
-<link rel="stylesheet" href="css/bitline.css?v=sec1">
-<script src="js/core.js?v=sec1"></script>
+<link rel="preload" href="fonts/archivo-latin-wdth-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="css/bitline.css?v=dial1">
+<script src="js/core.js?v=dial1"></script>
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -463,23 +464,24 @@
 </div>
 
 <script src="js/vendor/lightweight-charts.standalone.production.js"></script>
-<script src="js/market.js?v=sec1"></script>
-<script src="js/chain.js?v=sec1"></script>
-<script src="js/blocks.js?v=sec1"></script>
-<script src="js/mempool.js?v=sec1"></script>
-<script src="js/stats.js?v=sec1"></script>
-<script src="js/alerts.js?v=sec1"></script>
-<script src="js/charts.js?v=sec1"></script>
-<script src="js/network.js?v=sec1"></script>
-<script src="js/xpub.js?v=sec1"></script>
-<script src="js/tools.js?v=sec1"></script>
-<script src="js/push-config.js?v=sec1"></script>
-<script src="js/push.js?v=sec1"></script>
-<script src="js/palette.js?v=sec1"></script>
-<script src="js/history.js?v=sec1"></script>
-<script src="js/overview.js?v=sec1"></script>
-<script src="js/customize.js?v=sec1"></script>
-<script src="js/timechain.js?v=sec1"></script>
-<script src="js/app.js?v=sec1"></script>
+<script src="js/market.js?v=dial1"></script>
+<script src="js/chain.js?v=dial1"></script>
+<script src="js/blocks.js?v=dial1"></script>
+<script src="js/mempool.js?v=dial1"></script>
+<script src="js/stats.js?v=dial1"></script>
+<script src="js/alerts.js?v=dial1"></script>
+<script src="js/charts.js?v=dial1"></script>
+<script src="js/network.js?v=dial1"></script>
+<script src="js/xpub.js?v=dial1"></script>
+<script src="js/tools.js?v=dial1"></script>
+<script src="js/push-config.js?v=dial1"></script>
+<script src="js/push.js?v=dial1"></script>
+<script src="js/palette.js?v=dial1"></script>
+<script src="js/history.js?v=dial1"></script>
+<script src="js/rail.js?v=dial1"></script>
+<script src="js/overview.js?v=dial1"></script>
+<script src="js/customize.js?v=dial1"></script>
+<script src="js/timechain.js?v=dial1"></script>
+<script src="js/app.js?v=dial1"></script>
 </body>
 </html>

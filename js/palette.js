@@ -15,6 +15,7 @@
     out.push({ label: "Block Clock", hint: "Tool", run: function () { B.command("clock"); } });
     out.push({ label: "Customize Overview and accent color", hint: "Setting", run: function () { B.openCustomize(); } });
     out.push({ label: "Save or restore a backup", hint: "Setting", run: function () { B.openCustomize(); } });
+    out.push({ label: (B.load().rail === false ? "Show" : "Hide") + " the block rail", hint: "Setting", run: function () { B.setRail(B.load().rail === false); } });
     out.push({ label: "Alerts", hint: "Tool", run: function () { B.command("alerts"); } });
     out.push({ label: "Turn block sound " + ($("sndBtn") && $("sndBtn").classList.contains("off") ? "on" : "off"), hint: "Setting", run: function () { $("sndBtn").click(); } });
     [["auto", "Match device"], ["light", "Light"], ["dark", "Dark"]].forEach(function (t) { out.push({ label: "Theme: " + t[1], hint: "Appearance", run: function () { B.setTheme(t[0]); } }); });

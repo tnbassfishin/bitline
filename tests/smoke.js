@@ -197,6 +197,16 @@ const { mocks, now } = require("./mocks");
   await page.reload(); await page.waitForTimeout(1200);
   checks.push(["app still starts after a hostile restore", await page.evaluate(() => !!document.getElementById("wlForm") && !!document.querySelector(".sb-item"))]);
   await page.evaluate(() => window.Bitline.setTheme("auto"));
+  // design: self-hosted font, block rail, hero price without cents, price scale kept clear of the line
+  await page.goto(`http://localhost:${port}/index.html#/overview`); await page.waitForTimeout(1800);
+  checks.push(["Archivo font loads from this site", await page.evaluate(async () => { await document.fonts.ready; return document.fonts.check('600 14px Archivo') && [...document.fonts].some(f => f.family.includes("Archivo") && f.status === "loaded"); })]);
+  checks.push(["block rail shows the last block and ticks", await page.evaluate(() => /was found/.test(document.getElementById("railAge").textContent) && document.querySelectorAll("#railTrack .rail-b").length >= 3)]);
+  checks.push(["hero price has no cents", await page.evaluate(() => /^\$[\d,]+$/.test(document.getElementById("ovPrice").textContent))]);
+  checks.push(["price line stops before the scale labels", await page.evaluate(() => { const l = document.querySelector("#ovSvg path[stroke]"), t = document.querySelector("#ovSvg .gt"); return !!l && !!t && l.getBBox().x + l.getBBox().width < t.getBBox().x; })]);
+  checks.push(["latest block card lists the previous blocks", await page.evaluate(() => document.querySelectorAll("#ovRecent div").length === 4)]);
+  await page.evaluate(() => window.Bitline.setRail(false));
+  checks.push(["block rail can be hidden", await page.evaluate(() => document.getElementById("rail").hidden)]);
+  await page.evaluate(() => window.Bitline.setRail(true));
   // fee-cheap alert: the browser uses the same maths as the Worker
   const chk = await page.evaluate(() => {
     const row = (t, b) => ({ added: t, vsizes: Array.from({ length: 39 }, (_, i) => i === b ? 5e6 : 0) });
@@ -213,7 +223,7 @@ const { mocks, now } = require("./mocks");
   // offline: after one visit the service worker has saved the whole shell, so a cold reload works with no network
   await page.goto(`http://localhost:${port}/index.html#/overview`); await page.waitForTimeout(500);
   await page.evaluate(() => navigator.serviceWorker.ready); await page.waitForTimeout(2500);
-  checks.push(["service worker saved the shell at install", await page.evaluate(async () => { const c = await caches.open("bitline-shell-v2"); const k = await c.keys(); return k.length >= 20 && k.some(r => /js\/xpub\.js/.test(r.url)) && k.some(r => /css\/bitline\.css/.test(r.url)); })]);
+  checks.push(["service worker saved the shell at install", await page.evaluate(async () => { const c = await caches.open("bitline-shell-v3"); const k = await c.keys(); return k.length >= 20 && k.some(r => /js\/xpub\.js/.test(r.url)) && k.some(r => /css\/bitline\.css/.test(r.url)); })]);
   await page.context().setOffline(true);
   await page.goto(`http://localhost:${port}/index.html#/mempool`).catch(() => {}); await page.waitForTimeout(1500);
   checks.push(["app reopens offline from the saved shell", await page.evaluate(() => !!document.getElementById("hsChart") && !!document.querySelector(".sb-item"))]);

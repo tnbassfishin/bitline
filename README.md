@@ -151,7 +151,7 @@ Bitline is for information only. It is not financial advice.
 
 ## Look
 
-A chronometer-dial interface: one typeface (Archivo, self-hosted from `fonts/`, OFL), quiet plates, and orange only for "now" and chain state. The block rail under every page title shows recent blocks as ticks placed by real time, an orange bar for the time since the last block, and a hatched zone for the near future. Hide it from the command palette.
+An assay-ledger interface: Archivo for labels and prose, Source Serif 4 for every figure (both self-hosted from `fonts/`, OFL), ruled rows instead of boxes, warm graphite greys, and gold only for "now" and the current page. The block rail under every page title shows recent blocks as ticks placed by real time, an orange bar for the time since the last block, and a hatched zone for the near future. Hide it from the command palette.
 
 ## Third-party code
 

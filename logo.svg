@@ -1,18 +1,12 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="Bitline logo">
-  <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#2a303b"/>
-      <stop offset="1" stop-color="#171a20"/>
-    </linearGradient>
-  </defs>
-  <rect width="512" height="512" rx="115" fill="url(#bg)"/>
-  <rect x="1.5" y="1.5" width="509" height="509" rx="113.5" fill="none" stroke="#a0b4d2" stroke-opacity="0.18" stroke-width="3"/>
+  <rect width="512" height="512" rx="115" fill="#1d1b18"/>
+  <rect x="1.5" y="1.5" width="509" height="509" rx="113.5" fill="none" stroke="#d6be8c" stroke-opacity="0.25" stroke-width="3"/>
   <g stroke-linecap="round" stroke-width="10">
-    <line x1="166" y1="190" x2="166" y2="350" stroke="#6b7686"/>
-    <line x1="256" y1="150" x2="256" y2="330" stroke="#e8ecf2"/>
-    <line x1="346" y1="100" x2="346" y2="290" stroke="#f7931a"/>
+    <line x1="166" y1="190" x2="166" y2="350" stroke="#7f93a8"/>
+    <line x1="256" y1="150" x2="256" y2="330" stroke="#a8a69e"/>
+    <line x1="346" y1="100" x2="346" y2="290" stroke="#c9a24a"/>
   </g>
-  <rect x="144" y="240" width="44" height="80" rx="11" fill="#6b7686"/>
-  <rect x="234" y="190" width="44" height="90" rx="11" fill="#e8ecf2"/>
-  <rect x="324" y="130" width="44" height="100" rx="11" fill="#f7931a"/>
+  <rect x="144" y="240" width="44" height="80" rx="11" fill="#7f93a8"/>
+  <rect x="234" y="190" width="44" height="90" rx="11" fill="#a8a69e"/>
+  <rect x="324" y="130" width="44" height="100" rx="11" fill="#c9a24a"/>
 </svg>

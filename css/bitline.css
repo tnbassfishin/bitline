@@ -3,6 +3,10 @@
 
 :root {
   color-scheme: light dark;
+  --ring-1: var(--label-2);
+  --ring-2: color-mix(in srgb, var(--purple) 55%, var(--label-3));
+  --ring-3: color-mix(in srgb, var(--blue) 55%, var(--label-3));
+  --tool-on: var(--fill-2);
   --n-xl: clamp(34px, 3.8vw, 46px); --n-lg: 28px; --n-md: 20px;
   --accent-rgb: 229, 151, 74;
   --accent: #e5974a;
@@ -1112,3 +1116,41 @@ kbd { font: 600 12px var(--font); padding: 2px 7px; border-radius: 5px; backgrou
   .card, .tile { box-shadow: none !important; break-inside: avoid; border: 0; }
   a { color: #000; text-decoration: underline; }
 }
+
+/* ── Ink II: Market and Timechain join the quiet system ── */
+/* Timeframes: the common ones stay, the rest sit behind More */
+#tf:not(.more) .rare:not([aria-pressed="true"]) { display: none; }
+.tf-more { color: var(--label-2); font-weight: 600; }
+/* Indicators live in a popover; the button says how many are on */
+.ind { position: relative; display: inline-block; }
+#indN { color: var(--label-2); font-variant-numeric: tabular-nums; }
+#indBtn::before { display: none; }
+#indBtn[aria-pressed="true"] { background: var(--tool-on); color: var(--label); }
+#chips { display: none; position: absolute; top: calc(100% + 6px); left: 0; z-index: 20; flex-wrap: wrap; gap: 4px; width: max-content; max-width: min(440px, 80vw);
+  background: var(--card); border-radius: var(--radius); padding: 8px; box-shadow: var(--shadow), var(--sheet-shadow); }
+#chips.open { display: flex; }
+/* Drawing tools: icon and label, a visible armed state */
+#dtools .chip { display: inline-flex; align-items: center; gap: 6px; }
+#dtools .chip svg { width: 14px; height: 14px; flex: none; }
+#dtools .chip[aria-pressed="true"] { background: var(--tool-on); box-shadow: inset 0 -2px 0 var(--accent); }
+#dtools .chip:focus-visible, #indBtn:focus-visible { outline-offset: 1px; }
+.kb-hint { color: var(--label-3); font-size: 11px; margin: 6px 0 0 4px; }
+.kb-hint kbd { margin-left: 8px; }
+.kb-hint kbd:first-child { margin-left: 0; }
+@media (max-width: 820px) { .kb-hint { display: none; } }
+.stat.is-empty b { color: var(--label-3); }
+.stat.is-empty span::after { content: " · waiting"; color: var(--label-3); }
+#price { font-variant-numeric: tabular-nums; font-feature-settings: "tnum", "zero" 0; min-width: 8ch; }
+/* Order book and trades: ruled panels with a skeleton while empty */
+.side .panel .cols { border-bottom: 1px solid var(--sep); padding-bottom: 6px; }
+.book:empty { min-height: 132px; margin: 10px 14px; border-radius: 4px;
+  background: repeating-linear-gradient(to bottom, var(--fill) 0 7px, transparent 7px 24px); opacity: .6; }
+/* Timechain: engraved scales. Ink and two quiet tints; orange is only the now mark */
+.dial-fg.sup { stroke: var(--ring-1); }
+.dial-fg.era { stroke: var(--ring-2); }
+.dial-fg.dif { stroke: var(--ring-3); }
+.dial-tk text { font: 500 9px var(--font); fill: var(--label-3); letter-spacing: .04em; }
+.jumps .chip::before { display: none; }
+.jumps .chip { background: transparent; color: var(--label-2); box-shadow: inset 0 0 0 1px var(--sep); }
+.jumps .chip:hover { background: var(--fill); color: var(--label); }
+.jumps .chip[data-h="now"] { background: var(--tool-on); color: var(--label); box-shadow: none; }

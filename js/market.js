@@ -1,0 +1,456 @@
+/* Bitline market: live Kraken chart, order book, trades and price alerts. */
+(function () {
+  "use strict";
+  var B = window.Bitline, $ = B.$, F = B.fmt;
+  var msg = $("msg");
+
+  B.thumb = function (seg) {
+    var b = seg && seg.querySelector('button[aria-pressed="true"]');
+    if (!b || !b.offsetWidth) return;
+    seg.style.setProperty("--x", b.offsetLeft + "px");
+    seg.style.setProperty("--w", b.offsetWidth + "px");
+  };
+
+  if (!window.LightweightCharts) {
+    msg.style.display = "grid";
+    msg.textContent = "The chart couldn't load. Reload to try again.";
+    return;
+  }
+
+  var UP, DOWN, UPA, DOWNA;
+  function readColors() {
+    UP = B.css("--up") || "#30d158"; DOWN = B.css("--down") || "#ff453a";
+    UPA = "rgba(" + B.css("--up-rgb") + ","; DOWNA = "rgba(" + B.css("--down-rgb") + ",";
+  }
+  readColors();
+
+  var FONT = "-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', system-ui, sans-serif";
+  function baseOpts() {
+    return {
+      autoSize: true,
+      layout: { background: { type: "solid", color: "transparent" }, fontFamily: FONT, fontSize: 11 },
+      rightPriceScale: { borderVisible: false, minimumWidth: 76 },
+      timeScale: { borderVisible: false, timeVisible: true, secondsVisible: false },
+      crosshair: { mode: 0 }
+    };
+  }
+  var chart = LightweightCharts.createChart($("chart"), baseOpts());
+  var candles = chart.addCandlestickSeries({ borderVisible: false });
+  var volume = chart.addHistogramSeries({ priceFormat: { type: "volume" }, priceScaleId: "vol", lastValueVisible: false, priceLineVisible: false });
+  chart.priceScale("vol").applyOptions({ scaleMargins: { top: 0.84, bottom: 0 } });
+
+  var oo = baseOpts(); oo.rightPriceScale.scaleMargins = { top: 0.15, bottom: 0.1 };
+  var osc = LightweightCharts.createChart($("osc"), oo);
+  function line(color, extra) {
+    return Object.assign({ color: color, lineWidth: 1.5, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false }, extra || {});
+  }
+  var sSma = chart.addLineSeries(line("#ff9f0a", { visible: false }));
+  var sEma = chart.addLineSeries(line("#0a84ff", { visible: false }));
+  var sBbU = chart.addLineSeries(line("#8e8e93", { visible: false }));
+  var sBbM = chart.addLineSeries(line("#8e8e93", { visible: false, lineStyle: 2 }));
+  var sBbL = chart.addLineSeries(line("#8e8e93", { visible: false }));
+  var sRsi = osc.addLineSeries(line("#bf5af2", { lineWidth: 2, autoscaleInfoProvider: function () { return { priceRange: { minValue: 0, maxValue: 100 } }; } }));
+  var rsiHi = sRsi.createPriceLine({ price: 70, color: "#8e8e93", lineWidth: 1, lineStyle: 2, axisLabelVisible: false, title: "" });
+  var rsiLo = sRsi.createPriceLine({ price: 30, color: "#8e8e93", lineWidth: 1, lineStyle: 2, axisLabelVisible: false, title: "" });
+  var sHist = osc.addHistogramSeries({ priceLineVisible: false, lastValueVisible: false, visible: false });
+  var sMacd = osc.addLineSeries(line("#0a84ff", { lineWidth: 2, visible: false }));
+  var sSig = osc.addLineSeries(line("#ff9f0a", { visible: false }));
+
+  var syncing = false;
+  function link(a, b) {
+    a.timeScale().subscribeVisibleLogicalRangeChange(function (r) {
+      if (syncing || !r) return;
+      syncing = true;
+      try { b.timeScale().setVisibleLogicalRange(r); } catch (x) {}
+      syncing = false;
+    });
+  }
+  link(chart, osc); link(osc, chart);
+
+  function volColor(c) { return c.close >= c.open ? UPA + ".28)" : DOWNA + ".28)"; }
+  function applyTheme() {
+    readColors();
+    var muted = B.css("--label-2"), grid = B.css("--grid"), cross = B.css("--label-3"), lab = mq.matches ? "#48484a" : "#636366";
+    [chart, osc].forEach(function (c) {
+      c.applyOptions({
+        layout: { textColor: muted },
+        grid: { vertLines: { visible: false }, horzLines: { color: grid } },
+        crosshair: { vertLine: { color: cross, labelBackgroundColor: lab }, horzLine: { color: cross, labelBackgroundColor: lab } }
+      });
+    });
+    candles.applyOptions({ upColor: UP, downColor: DOWN, borderUpColor: UP, borderDownColor: DOWN, wickUpColor: UP, wickDownColor: DOWN });
+    rsiHi.applyOptions({ color: cross }); rsiLo.applyOptions({ color: cross });
+    if (data.length) volume.setData(data.map(function (c) { return { time: c.time, value: c.volume, color: volColor(c) }; }));
+    scheduleInd();
+  }
+  var mq = window.matchMedia("(prefers-color-scheme: dark)");
+  if (mq.addEventListener) mq.addEventListener("change", applyTheme);
+
+  var COIN = { code: "BTC", name: "Bitcoin", rest: "XBTUSD", ws: "BTC/USD" };
+  var interval = 60, ws = null, retry = null, lastPrice = null, gen = 0, flash = null;
+  var fmt2 = new Intl.NumberFormat("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  var fmt4 = new Intl.NumberFormat("en-US", { minimumFractionDigits: 4, maximumFractionDigits: 4 });
+
+  function setState(live, text) {
+    $("dot").className = "dot" + (live ? " live" : "");
+    $("state").textContent = text;
+  }
+  function push(c) {
+    candles.update(c);
+    var last = data[data.length - 1];
+    if (last && last.time === c.time) data[data.length - 1] = c;
+    else if (!last || c.time > last.time) data.push(c);
+    scheduleInd();
+    volume.update({ time: c.time, value: c.volume, color: volColor(c) });
+  }
+  function showPrice(p) {
+    var el = $("price");
+    if (lastPrice !== null && p !== lastPrice) {
+      el.style.color = p > lastPrice ? UP : DOWN;
+      clearTimeout(flash);
+      flash = setTimeout(function () { el.style.color = ""; }, 500);
+    }
+    lastPrice = p;
+    B.price = p;
+    el.textContent = F.usd(p);
+    $("kPrice").textContent = F.usd0(p);
+    $("sbPrice").textContent = F.usd0(p);
+    $("alertNow").textContent = F.usd(p);
+    $("spd").textContent = F.int(1e8 / p);
+    document.title = "₿ " + new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 }).format(p) + " · Bitline";
+    checkAlerts(p);
+    B.emit("price", p);
+  }
+
+  var data = [], indDirty = false;
+  var mode = { sma: false, ema: false, bb: false, osc: "rsi" };
+
+  function sma(v, n) {
+    var out = new Array(v.length).fill(null), s = 0;
+    for (var i = 0; i < v.length; i++) {
+      s += v[i];
+      if (i >= n) s -= v[i - n];
+      if (i >= n - 1) out[i] = s / n;
+    }
+    return out;
+  }
+  function ema(v, n) {
+    var out = new Array(v.length).fill(null), k = 2 / (n + 1);
+    var start = v.findIndex(function (x) { return x != null; });
+    if (start < 0 || v.length - start < n) return out;
+    var sum = 0, i;
+    for (i = start; i < start + n; i++) sum += v[i];
+    var p = sum / n;
+    out[start + n - 1] = p;
+    for (i = start + n; i < v.length; i++) { p = v[i] * k + p * (1 - k); out[i] = p; }
+    return out;
+  }
+  function rsi(v, n) {
+    var out = new Array(v.length).fill(null);
+    if (v.length <= n) return out;
+    var g = 0, l = 0, i, d;
+    for (i = 1; i <= n; i++) { d = v[i] - v[i - 1]; if (d > 0) g += d; else l -= d; }
+    g /= n; l /= n;
+    out[n] = l === 0 ? 100 : 100 - 100 / (1 + g / l);
+    for (i = n + 1; i < v.length; i++) {
+      d = v[i] - v[i - 1];
+      g = (g * (n - 1) + (d > 0 ? d : 0)) / n;
+      l = (l * (n - 1) + (d < 0 ? -d : 0)) / n;
+      out[i] = l === 0 ? 100 : 100 - 100 / (1 + g / l);
+    }
+    return out;
+  }
+  function pts(t, v) {
+    var o = [];
+    for (var i = 0; i < t.length; i++) if (v[i] != null) o.push({ time: t[i], value: v[i] });
+    return o;
+  }
+  function lastOf(v) { for (var i = v.length - 1; i >= 0; i--) if (v[i] != null) return v[i]; return null; }
+  function scheduleInd() {
+    if (indDirty) return;
+    indDirty = true;
+    requestAnimationFrame(renderInd);
+  }
+  function renderInd() {
+    indDirty = false;
+    if (!data.length) return;
+    var t = data.map(function (c) { return c.time; });
+    var cl = data.map(function (c) { return c.close; });
+    var i, j;
+    if (mode.sma) sSma.setData(pts(t, sma(cl, 20)));
+    if (mode.ema) sEma.setData(pts(t, ema(cl, 50)));
+    if (mode.bb) {
+      var m = sma(cl, 20), up = [], lo = [];
+      for (i = 0; i < cl.length; i++) {
+        if (m[i] == null) { up.push(null); lo.push(null); continue; }
+        var ss = 0;
+        for (j = i - 19; j <= i; j++) ss += (cl[j] - m[i]) * (cl[j] - m[i]);
+        var sd = Math.sqrt(ss / 20);
+        up.push(m[i] + 2 * sd); lo.push(m[i] - 2 * sd);
+      }
+      sBbU.setData(pts(t, up)); sBbM.setData(pts(t, m)); sBbL.setData(pts(t, lo));
+    }
+    var lab = $("osclabel");
+    if (mode.osc === "rsi") {
+      var r = rsi(cl, 14);
+      sRsi.setData(pts(t, r));
+      var lr = lastOf(r);
+      lab.textContent = "RSI 14   " + (lr == null ? "—" : lr.toFixed(2));
+    } else if (mode.osc === "macd") {
+      var f = ema(cl, 12), sl = ema(cl, 26);
+      var mac = f.map(function (x, k) { return x != null && sl[k] != null ? x - sl[k] : null; });
+      var sg = ema(mac, 9), hist = [];
+      for (i = 0; i < t.length; i++) {
+        if (mac[i] != null && sg[i] != null) {
+          var h = mac[i] - sg[i];
+          hist.push({ time: t[i], value: h, color: h >= 0 ? UPA + ".55)" : DOWNA + ".55)" });
+        }
+      }
+      sHist.setData(hist); sMacd.setData(pts(t, mac)); sSig.setData(pts(t, sg));
+      var lm = lastOf(mac), ls = lastOf(sg);
+      lab.textContent = "MACD 12 26 9   " + (lm == null ? "—" : lm.toFixed(2)) + "  signal " + (ls == null ? "—" : ls.toFixed(2));
+    }
+    // keep the indicator pane lined up with the price chart
+    try {
+      var vr = chart.timeScale().getVisibleLogicalRange();
+      if (vr) { syncing = true; osc.timeScale().setVisibleLogicalRange(vr); syncing = false; }
+    } catch (x) { syncing = false; }
+  }
+  function applyMode() {
+    sSma.applyOptions({ visible: mode.sma });
+    sEma.applyOptions({ visible: mode.ema });
+    [sBbU, sBbM, sBbL].forEach(function (x) { x.applyOptions({ visible: mode.bb }); });
+    sRsi.applyOptions({ visible: mode.osc === "rsi" });
+    [sHist, sMacd, sSig].forEach(function (x) { x.applyOptions({ visible: mode.osc === "macd" }); });
+    $("oscbox").style.display = mode.osc ? "block" : "none";
+    chart.timeScale().applyOptions({ visible: !mode.osc });
+    [].forEach.call($("chips").querySelectorAll(".chip"), function (b) {
+      var k = b.dataset.k;
+      b.setAttribute("aria-pressed", String(k === "rsi" || k === "macd" ? mode.osc === k : mode[k]));
+    });
+    scheduleInd();
+    setTimeout(function () {
+      try { var r = chart.timeScale().getVisibleLogicalRange(); if (r) osc.timeScale().setVisibleLogicalRange(r); } catch (x) {}
+    }, 80);
+  }
+  $("chips").addEventListener("click", function (e) {
+    var b = e.target.closest(".chip");
+    if (!b) return;
+    var k = b.dataset.k;
+    if (k === "rsi" || k === "macd") mode.osc = mode.osc === k ? null : k;
+    else mode[k] = !mode[k];
+    applyMode();
+    save();
+  });
+
+  function loadHistory(myGen) {
+    return B.getJSON("https://api.kraken.com/0/public/OHLC?pair=" + COIN.rest + "&interval=" + interval)
+      .then(function (j) {
+        if (myGen !== gen) return;
+        if (j.error && j.error.length) throw new Error(j.error.join(", "));
+        var key = Object.keys(j.result).filter(function (k) { return k !== "last"; })[0];
+        var rows = j.result[key].map(function (r) {
+          return { time: r[0], open: +r[1], high: +r[2], low: +r[3], close: +r[4], volume: +r[6] };
+        });
+        candles.setData(rows);
+        data = rows;
+        scheduleInd();
+        volume.setData(rows.map(function (c) { return { time: c.time, value: c.volume, color: volColor(c) }; }));
+        chart.timeScale().fitContent();
+        if (rows.length) showPrice(rows[rows.length - 1].close);
+        msg.style.display = "none";
+      });
+  }
+
+  var bids = new Map(), asks = new Map(), tradeList = [], dirty = false;
+  function schedule() {
+    if (dirty) return;
+    dirty = true;
+    requestAnimationFrame(renderAll);
+  }
+  function applyLevels(map, lv) {
+    lv.forEach(function (l) { if (l.qty === 0) map.delete(l.price); else map.set(l.price, l.qty); });
+  }
+  function trim(map, asc) {
+    if (map.size <= 25) return;
+    Array.from(map.keys()).sort(function (a, b) { return asc ? a - b : b - a; })
+      .slice(25).forEach(function (k) { map.delete(k); });
+  }
+  function onBook(m) {
+    var d = m.data[0];
+    if (m.type === "snapshot") { bids.clear(); asks.clear(); }
+    applyLevels(bids, d.bids || []);
+    applyLevels(asks, d.asks || []);
+    trim(bids, false); trim(asks, true);
+    schedule();
+  }
+  function onTrades(m) {
+    if (m.type === "snapshot") tradeList = [];
+    tradeList = m.data.concat(tradeList)
+      .sort(function (a, b) { return Date.parse(b.timestamp) - Date.parse(a.timestamp); })
+      .slice(0, 24);
+    schedule();
+  }
+  function bookRow(r, cls, max) {
+    var w = Math.min(100, r[2] / max * 100).toFixed(1);
+    var base = cls === "up" ? UPA : DOWNA;
+    return '<div class="row" style="background:linear-gradient(to left,' + base + '.13) ' + w + '%,transparent ' + w + '%)">' +
+      '<span class="' + cls + '">' + fmt2.format(r[0]) + '</span>' +
+      '<span class="r">' + fmt4.format(r[1]) + '</span>' +
+      '<span class="r">' + fmt4.format(r[2]) + '</span></div>';
+  }
+  function levels(map, asc) {
+    var cum = 0;
+    return Array.from(map.keys()).sort(function (a, b) { return asc ? a - b : b - a; }).slice(0, 25)
+      .map(function (p) { cum += map.get(p); return [p, map.get(p), cum]; });
+  }
+  function renderAll() {
+    dirty = false;
+    if (document.hidden || B.view !== "market") return;
+    var a = levels(asks, true), b = levels(bids, false);
+    var ai = Math.min(a.length, 12) - 1, bi = Math.min(b.length, 12) - 1;
+    var max = Math.max(ai >= 0 ? a[ai][2] : 0, bi >= 0 ? b[bi][2] : 0) || 1;
+    $("asks").innerHTML = a.map(function (r) { return bookRow(r, "down", max); }).join("");
+    $("bids").innerHTML = b.map(function (r) { return bookRow(r, "up", max); }).join("");
+    if (a.length && b.length) $("mid").textContent = "Spread " + fmt2.format(a[0][0] - b[0][0]) + " USD";
+    $("trades").innerHTML = tradeList.map(function (t) {
+      var cls = t.side === "buy" ? "up" : "down";
+      return '<div class="row' + (t.price * t.qty >= 50000 ? ' big' : '') + '"><span class="' + cls + '">' + fmt2.format(t.price) + '</span>' +
+        '<span class="r">' + fmt4.format(t.qty) + '</span>' +
+        '<span class="r">' + new Date(t.timestamp).toLocaleTimeString([], { hour12: false }) + '</span></div>';
+    }).join("");
+  }
+  B.on("view", function (v) { if (v === "market") { schedule(); setTimeout(function () { B.thumb($("tf")); B.thumb($("tabs")); }, 30); } });
+  document.addEventListener("visibilitychange", schedule);
+
+  function connect(myGen) {
+    ws = new WebSocket("wss://ws.kraken.com/v2");
+    ws.onopen = function () {
+      setState(true, "Live");
+      ["ohlc", "ticker", "book", "trade"].forEach(function (ch) {
+        var p = { channel: ch, symbol: [COIN.ws] };
+        if (ch === "ohlc") p.interval = interval;
+        if (ch === "book") p.depth = 25;
+        if (ch === "trade") p.snapshot = true;
+        ws.send(JSON.stringify({ method: "subscribe", params: p }));
+      });
+    };
+    ws.onmessage = function (e) {
+      if (myGen !== gen) return;
+      var m; try { m = JSON.parse(e.data); } catch (x) { return; }
+      if (!m.data || !m.data.length) return;
+      if (m.channel === "ohlc") {
+        m.data.forEach(function (d) {
+          push({ time: Math.floor(Date.parse(d.interval_begin) / 1000), open: d.open, high: d.high, low: d.low, close: d.close, volume: d.volume });
+          showPrice(d.close);
+        });
+      } else if (m.channel === "book") {
+        onBook(m);
+      } else if (m.channel === "trade") {
+        onTrades(m);
+      } else if (m.channel === "ticker") {
+        var t = m.data[0], pct = t.change_pct;
+        B.change = pct;
+        $("chg").textContent = F.pct(pct);
+        $("chg").className = "chg num " + (pct >= 0 ? "pos" : "neg");
+        $("kChg").textContent = F.pct(pct);
+        $("kChg").style.color = pct >= 0 ? UP : DOWN;
+        $("hi").textContent = F.usd(t.high);
+        $("lo").textContent = F.usd(t.low);
+        $("vol").textContent = new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 }).format(t.volume) + " BTC";
+        B.emit("ticker", t);
+      }
+    };
+    ws.onclose = function () {
+      if (myGen !== gen) return;
+      setState(false, "Reconnecting");
+      retry = setTimeout(function () { connect(myGen); }, 2000);
+    };
+    ws.onerror = function () { try { ws.close(); } catch (x) {} };
+  }
+
+  function start() {
+    gen++;
+    var myGen = gen;
+    clearTimeout(retry);
+    bids.clear(); asks.clear(); tradeList = []; data = [];
+    schedule();
+    if (ws) { ws.onclose = null; try { ws.close(); } catch (x) {} }
+    setState(false, "Connecting");
+    loadHistory(myGen).catch(function (err) {
+      msg.style.display = "grid";
+      msg.textContent = "Couldn't load price history from Kraken (" + err.message + "). Reload to try again.";
+    });
+    connect(myGen);
+  }
+
+  $("tf").addEventListener("click", function (e) {
+    var b = e.target.closest("button[data-i]");
+    if (!b) return;
+    [].forEach.call($("tf").querySelectorAll("button"), function (x) { x.setAttribute("aria-pressed", "false"); });
+    b.setAttribute("aria-pressed", "true");
+    interval = +b.dataset.i;
+    save();
+    B.thumb($("tf"));
+    lastPrice = null;
+    start();
+  });
+  $("tabs").addEventListener("click", function (e) {
+    var b = e.target.closest("button[data-t]");
+    if (!b) return;
+    $("grid").dataset.tab = b.dataset.t;
+    [].forEach.call($("tabs").querySelectorAll("button"), function (x) { x.setAttribute("aria-pressed", String(x === b)); });
+    B.thumb($("tabs"));
+  });
+
+  // ── Price alerts ──
+  var saved = B.load();
+  var alerts = Array.isArray(saved.alerts) ? saved.alerts : [];
+  function save() { B.save({ interval: interval, mode: mode, alerts: alerts }); }
+  function renderAlerts() {
+    $("alertList").innerHTML = alerts.length ? alerts.map(function (a, i) {
+      return '<div class="al"><span>' + (a.dir === "above" ? "Rises above " : "Falls below ") + F.usd(a.price) +
+        '</span><button data-i="' + i + '" type="button" aria-label="Remove alert">×</button></div>';
+    }).join("") : '<div class="al empty">No alerts yet.</div>';
+    $("alertCount").textContent = alerts.length ? String(alerts.length) : "";
+  }
+  function checkAlerts(p) {
+    var hit = false;
+    alerts = alerts.filter(function (a) {
+      if ((a.dir === "above" && p >= a.price) || (a.dir === "below" && p <= a.price)) {
+        var text = "Bitcoin " + (a.dir === "above" ? "rose above " : "fell below ") + F.usd(a.price) + ". Now " + F.usd(p) + ".";
+        B.toast(text);
+        B.notify("Bitline price alert", text);
+        hit = true;
+        return false;
+      }
+      return true;
+    });
+    if (hit) { renderAlerts(); save(); }
+  }
+  function addAlert() {
+    var v = parseFloat($("alertIn").value);
+    if (!(v > 0) || lastPrice === null) { B.toast("Wait for the price to load, then enter a price."); return; }
+    alerts.push({ coin: "BTC", price: v, dir: v > lastPrice ? "above" : "below" });
+    $("alertIn").value = "";
+    B.askNotify();
+    renderAlerts(); save();
+  }
+  $("alertAdd").addEventListener("click", addAlert);
+  $("alertIn").addEventListener("keydown", function (e) { if (e.key === "Enter") addAlert(); });
+  $("alertList").addEventListener("click", function (e) {
+    var b = e.target.closest("button[data-i]");
+    if (!b) return;
+    alerts.splice(+b.dataset.i, 1); renderAlerts(); save();
+  });
+
+  if (saved.interval) {
+    interval = saved.interval;
+    [].forEach.call($("tf").querySelectorAll("button"), function (x) { x.setAttribute("aria-pressed", String(+x.dataset.i === interval)); });
+  }
+  if (saved.mode) Object.assign(mode, saved.mode);
+  renderAlerts();
+  applyTheme();
+  applyMode();
+  start();
+})();

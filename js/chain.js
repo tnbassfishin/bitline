@@ -1,0 +1,122 @@
+/* Bitline chain: live network data from mempool.space (WebSocket with REST fallback). */
+(function () {
+  "use strict";
+  var B = window.Bitline;
+  var API = "https://mempool.space/api";
+  var C = B.chain = {
+    blocks: [],      // newest first
+    mblocks: [],     // projected blocks waiting in the mempool
+    fees: null,      // recommended fee rates
+    mempool: null,   // { count, vsize, totalFee, usage, max }
+    vbps: null,      // vbytes arriving per second
+    da: null,        // difficulty adjustment
+    hr: null,        // { hashrate, difficulty }
+    fng: null        // fear and greed { value, label }
+  };
+  var ws = null, wsLive = false, pingT = null, retryT = null, blockCache = {};
+
+  function changed(part) { B.emit("chain", part); }
+
+  function normBlock(b) {
+    if (!b) return b;
+    b.extras = b.extras || {};
+    if (b.extras.medianFee == null && b.medianFee != null) b.extras.medianFee = b.medianFee;
+    return b;
+  }
+
+  function setTip(list) {
+    list = (list || []).map(normBlock).filter(Boolean);
+    if (!list.length) return;
+    var prev = C.blocks[0];
+    var byH = {};
+    C.blocks.concat(list).forEach(function (b) { byH[b.height] = b; });
+    C.blocks = Object.keys(byH).map(function (h) { return byH[h]; })
+      .sort(function (a, b) { return b.height - a.height; }).slice(0, 40);
+    B.tip = C.blocks[0];
+    blockCache[B.tip.id] = B.tip;
+    changed("blocks");
+    if (prev && B.tip.height > prev.height) B.emit("newblock", B.tip);
+  }
+
+  function setMempool(m) { C.mempool = m; changed("mempool"); }
+
+  // ── REST ──
+  function pollFast() {
+    B.getJSON(API + "/v1/blocks").then(setTip).catch(function () {
+      return B.getJSON("https://blockstream.info/api/blocks").then(setTip);
+    }).catch(function () {});
+    if (wsLive) return;
+    B.getJSON(API + "/v1/fees/recommended").then(function (f) { C.fees = f; changed("fees"); }).catch(function () {});
+    B.getJSON(API + "/v1/fees/mempool-blocks").then(function (m) { C.mblocks = m; changed("mblocks"); }).catch(function () {});
+    B.getJSON(API + "/mempool").then(function (m) {
+      setMempool({ count: m.count, vsize: m.vsize, totalFee: m.total_fee, usage: C.mempool && C.mempool.usage, max: C.mempool && C.mempool.max });
+    }).catch(function () {});
+  }
+  function pollSlow() {
+    if (!wsLive) B.getJSON(API + "/v1/difficulty-adjustment").then(function (d) { C.da = d; changed("da"); }).catch(function () {});
+    B.getJSON(API + "/v1/mining/hashrate/3d").then(function (h) {
+      C.hr = { hashrate: h.currentHashrate, difficulty: h.currentDifficulty };
+      changed("hr");
+    }).catch(function () {});
+    B.getJSON("https://api.alternative.me/fng/").then(function (j) {
+      var x = j.data[0]; C.fng = { value: +x.value, label: x.value_classification }; changed("fng");
+    }).catch(function () {});
+  }
+
+  // ── WebSocket ──
+  function onMsg(e) {
+    var m; try { m = JSON.parse(e.data); } catch (x) { return; }
+    if (m.blocks) setTip(m.blocks);
+    if (m.block) setTip([m.block]);
+    if (m["mempool-blocks"]) { C.mblocks = m["mempool-blocks"]; changed("mblocks"); }
+    if (m.fees) { C.fees = m.fees; changed("fees"); }
+    if (m.da) { C.da = m.da; changed("da"); }
+    if (m.vBytesPerSecond != null) { C.vbps = m.vBytesPerSecond; changed("vbps"); }
+    if (m.mempoolInfo) {
+      var i = m.mempoolInfo;
+      setMempool({ count: i.size, vsize: i.bytes, totalFee: Math.round((i.total_fee || 0) * 1e8), usage: i.usage, max: i.maxmempool });
+    }
+  }
+  function connect() {
+    clearTimeout(retryT);
+    try { ws = new WebSocket("wss://mempool.space/api/v1/ws"); } catch (x) { retryT = setTimeout(connect, 15000); return; }
+    ws.onopen = function () {
+      wsLive = true;
+      ws.send(JSON.stringify({ action: "init" }));
+      ws.send(JSON.stringify({ action: "want", data: ["blocks", "stats", "mempool-blocks"] }));
+      clearInterval(pingT);
+      pingT = setInterval(function () { try { ws.send(JSON.stringify({ action: "ping" })); } catch (x) {} }, 30000);
+    };
+    ws.onmessage = onMsg;
+    ws.onclose = function () {
+      wsLive = false;
+      clearInterval(pingT);
+      retryT = setTimeout(connect, 8000);
+    };
+    ws.onerror = function () { try { ws.close(); } catch (x) {} };
+  }
+
+  // ── Lookups for the explorer ──
+  C.blockByHash = function (hash) {
+    if (blockCache[hash] && blockCache[hash].extras && blockCache[hash].extras.reward != null) return Promise.resolve(blockCache[hash]);
+    return B.getJSON(API + "/v1/block/" + hash).then(function (b) { b = normBlock(b); blockCache[hash] = b; return b; });
+  };
+  C.blockByHeight = function (h) {
+    var hit = C.blocks.filter(function (b) { return b.height === h; })[0];
+    if (hit) return C.blockByHash(hit.id);
+    return B.getText(API + "/block-height/" + h).then(function (hash) { return C.blockByHash(hash.trim()); });
+  };
+  C.blocksFrom = function (h) { // 15 blocks, newest first, starting at height h
+    return B.getJSON(API + "/v1/blocks/" + h).then(function (list) {
+      list = list.map(normBlock);
+      list.forEach(function (b) { blockCache[b.id] = blockCache[b.id] || b; });
+      return list;
+    });
+  };
+  C.tx = function (txid) { return B.getJSON(API + "/tx/" + txid); };
+
+  connect();
+  pollFast(); pollSlow();
+  setInterval(pollFast, 30000);
+  setInterval(pollSlow, 5 * 60000);
+})();

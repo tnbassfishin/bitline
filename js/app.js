@@ -1,0 +1,141 @@
+/* Bitline app shell: views, sheets, keyboard shortcuts and the block clock. */
+(function () {
+  "use strict";
+  var B = window.Bitline, C = B.chain, $ = B.$, F = B.fmt;
+  var VIEWS = {
+    overview: { title: "Overview", sub: "The whole Bitcoin network at a glance" },
+    timechain: { title: "Timechain", sub: "Travel through every block since Genesis" },
+    market: { title: "Market", sub: "Bitcoin in US dollars, live from Kraken" },
+    blocks: { title: "Blocks", sub: "Every block of the last day, and any block before it" },
+    mempool: { title: "Mempool", sub: "Transactions waiting for a block, and what it costs to get in" }
+  };
+
+  // ── Views ──
+  function go(view) {
+    if (!VIEWS[view]) view = "overview";
+    B.view = view;
+    Object.keys(VIEWS).forEach(function (v) { $("v-" + v).hidden = v !== view; });
+    [].forEach.call(document.querySelectorAll("[data-view]"), function (b) {
+      if (b.dataset.view === view) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current");
+    });
+    [].forEach.call(document.querySelectorAll(".tb-tools"), function (t) { t.hidden = t.dataset.for !== view; });
+    $("viewTitle").textContent = VIEWS[view].title;
+    $("viewSub").textContent = VIEWS[view].sub;
+    B.save({ view: view });
+    B.emit("view", view);
+  }
+  B.go = go;
+  [].forEach.call(document.querySelectorAll("[data-view]"), function (b) {
+    b.addEventListener("click", function () { go(b.dataset.view); });
+  });
+
+  // ── Sheets ──
+  var lastFocus = null;
+  B.openSheet = function (id) {
+    var s = $(id);
+    if (!s.classList.contains("on")) lastFocus = document.activeElement;
+    [].forEach.call(document.querySelectorAll(".scrim.on"), function (o) { if (o !== s) o.classList.remove("on"); });
+    s.classList.add("on");
+    var f = s.querySelector("input, [data-close]");
+    if (f) setTimeout(function () { f.focus(); }, 30);
+  };
+  B.closeSheet = function () {
+    var open = document.querySelectorAll(".scrim.on");
+    [].forEach.call(open, function (o) { o.classList.remove("on"); });
+    if (open.length && lastFocus && lastFocus.focus) lastFocus.focus();
+  };
+  [].forEach.call(document.querySelectorAll(".scrim"), function (s) {
+    s.addEventListener("mousedown", function (e) { if (e.target === s) B.closeSheet(); });
+    s.addEventListener("click", function (e) { if (e.target.closest("[data-close]")) B.closeSheet(); });
+  });
+  function openAlerts() { B.openSheet("alertPanel"); }
+  $("alertBtn").addEventListener("click", openAlerts);
+
+  // ── Block clock ──
+  var clockEl = $("clock"), timer = null, wake = null;
+  var h12 = new Intl.DateTimeFormat([], { hour: "numeric" }).resolvedOptions().hour12;
+  function pad(n) { return (n < 10 ? "0" : "") + n; }
+  function tick() {
+    var d = new Date(), h = d.getHours();
+    $("kHM").textContent = (h12 ? (h % 12 || 12) : pad(h)) + ":" + pad(d.getMinutes());
+    $("kS").textContent = pad(d.getSeconds()) + (h12 ? " " + (h < 12 ? "AM" : "PM") : "");
+    $("kDate").textContent = d.toLocaleDateString([], { weekday: "long", month: "long", day: "numeric", year: "numeric" });
+    if (B.tip) {
+      var m = Math.max(0, Math.floor((Date.now() / 1000 - B.tip.timestamp) / 60));
+      $("kAge").textContent = m < 1 ? "Found just now" : "Found " + m + (m === 1 ? " minute ago" : " minutes ago");
+    }
+  }
+  function fillClock() {
+    if (B.tip) {
+      var h = B.tip.height;
+      $("kBlock").textContent = F.int(h);
+      var nh = (Math.floor(h / 210000) + 1) * 210000, left = nh - h;
+      $("kHalv").textContent = F.int(left) + " blocks · " + new Date(Date.now() + left * 600000).toLocaleDateString([], { month: "short", year: "numeric" });
+    }
+    if (C.fees) $("kFee").textContent = F.rate(C.fees.fastestFee) + " sat/vB";
+    if (C.da) $("kDiff").textContent = F.pct(C.da.difficultyChange, 1) + " in " + F.int(C.da.remainingBlocks) + " blocks";
+    if (C.fng) $("kFng").textContent = C.fng.value + " " + C.fng.label;
+  }
+  function openClock() {
+    clockEl.classList.add("on");
+    fillClock(); tick();
+    clearInterval(timer);
+    timer = setInterval(tick, 1000);
+    B.fullscreen(clockEl, true);
+    if (navigator.wakeLock) navigator.wakeLock.request("screen").then(function (w) { wake = w; }).catch(function () {});
+  }
+  function closeClock() {
+    if (!clockEl.classList.contains("on")) return;
+    clockEl.classList.remove("on");
+    clearInterval(timer);
+    B.fullscreen(clockEl, false);
+    if (wake) { wake.release().catch(function () {}); wake = null; }
+  }
+  B.on("chain", function () { if (clockEl.classList.contains("on")) fillClock(); });
+  $("clockBtn").addEventListener("click", openClock);
+  document.addEventListener("click", function (e) { if (e.target.closest("#ovClock")) openClock(); });
+  clockEl.addEventListener("click", closeClock);
+  document.addEventListener("fullscreenchange", function () {
+    if (!document.fullscreenElement && clockEl.classList.contains("on")) closeClock();
+  });
+
+  // ── New blocks ──
+  B.on("newblock", function (b) {
+    var pool = b.extras && b.extras.pool && b.extras.pool.name;
+    B.toast("New block " + F.int(b.height) + (pool ? " mined by " + pool : "") + ".");
+  });
+  B.on("chain", function (part) { if (part === "blocks" && B.tip) $("sbBlock").textContent = F.int(B.tip.height); });
+
+  // ── Keyboard ──
+  function command(name) {
+    if (name === "clock") { openClock(); return; }
+    if (name === "alerts") { closeClock(); openAlerts(); return; }
+    if (name === "search") { closeClock(); B.closeSheet(); go("blocks"); setTimeout(B.focusSearch, 40); return; }
+    if (VIEWS[name]) { closeClock(); go(name); }
+  }
+  B.command = command;
+  document.addEventListener("keydown", function (e) {
+    if (e.key === "Escape") {
+      if (clockEl.classList.contains("on")) { closeClock(); return; }
+      if (document.querySelector(".scrim.on")) { B.closeSheet(); return; }
+    }
+    var mod = e.metaKey || e.ctrlKey;
+    if (!mod || e.altKey || e.shiftKey) return;
+    var map = { "1": "overview", "2": "timechain", "3": "market", "4": "blocks", "5": "mempool", "6": "clock", "f": "search", "k": "search" };
+    var name = map[e.key.toLowerCase()];
+    if (name) { e.preventDefault(); command(name); }
+  });
+
+  // Show Ctrl instead of ⌘ on Windows and Linux
+  [].forEach.call(document.querySelectorAll(".sb-item kbd"), function (k) {
+    if (!/Mac|iPhone|iPad/.test(navigator.platform)) k.textContent = k.textContent.replace("⌘", "Ctrl ");
+  });
+
+  // ── Start ──
+  var saved = B.load();
+  go(saved.view || "overview");
+  function thumbs() { B.thumb && (B.thumb($("tf")), B.thumb($("tabs"))); }
+  window.addEventListener("resize", thumbs);
+  setTimeout(thumbs, 300);
+  thumbs();
+})();

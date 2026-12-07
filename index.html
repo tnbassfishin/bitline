@@ -3,809 +3,311 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src https://api.kraken.com wss://ws.kraken.com https://mempool.space https://blockstream.info https://api.alternative.me; img-src data:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src https://api.kraken.com wss://ws.kraken.com https://mempool.space wss://mempool.space https://blockstream.info https://api.alternative.me https://api.blockchain.info https://api.coingecko.com; img-src 'self' data:; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#f5f5f7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#1c1c1e" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>Bitline – Bitcoin live</title>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap">
-<style>
-  :root {
-    --bg: #0d0b09; --card: #171310; --text: #ece4d8; --muted: #8f8272;
-    --line: rgba(214,170,110,.11); --grid: rgba(214,170,110,.06);
-    --seg: rgba(214,170,110,.10); --seg-on: #3a2e1f;
-    --btc: #c98a3a;
-    --up: #3fa77a; --down: #d0584f;
-    --shadow: none;
-    color-scheme: dark;
-  }
-  * { box-sizing: border-box; }
-  html { -webkit-text-size-adjust: 100%; }
-  body {
-    margin: 0; color: var(--text);
-    background: radial-gradient(1100px 520px at 50% -12%, rgba(201,138,58,.09), transparent 70%), var(--bg);
-    background-attachment: fixed;
-    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", Inter, system-ui, "Segoe UI", sans-serif;
-    -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; letter-spacing: -0.011em;
-    padding: env(safe-area-inset-top, 0) env(safe-area-inset-right, 0) env(safe-area-inset-bottom, 0) env(safe-area-inset-left, 0);
-  }
-  .wrap { max-width: 1440px; margin: 0 auto; padding: 0 24px 12px; height: 100vh; height: 100dvh; display: flex; flex-direction: column; }
-  .num { font-variant-numeric: tabular-nums; }
-
-  .top { display: flex; align-items: center; justify-content: space-between; min-height: 52px; flex: none; flex-wrap: wrap; gap: 8px 16px; padding: 4px 0; }
-  .brand { display: flex; align-items: center; gap: 10px; font-size: 17px; font-weight: 600; letter-spacing: -0.01em; }
-  .brand svg { width: 28px; height: 28px; }
-  .status { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); padding: 6px 12px; border-radius: 999px; background: var(--seg); }
-  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
-  .dot.live { background: var(--up); box-shadow: 0 0 0 4px rgba(63,167,122,.2); }
-
-  .nav-right { display: flex; align-items: center; gap: 16px; }
-  .clockbtn {
-    border: 0; background: var(--seg); color: var(--text); font: inherit; font-size: 13px; font-weight: 500;
-    padding: 6px 14px; border-radius: 999px; cursor: pointer; display: inline-flex; align-items: center; gap: 7px;
-  }
-  .clockbtn svg { width: 14px; height: 14px; }
-  .clockbtn:focus-visible { outline: 2px solid var(--btc); outline-offset: 2px; }
-  #clock {
-    position: fixed; inset: 0; z-index: 50; display: none; flex-direction: column; align-items: center; justify-content: center;
-    text-align: center; padding: 24px; background: radial-gradient(900px 520px at 50% 38%, rgba(201,138,58,.10), transparent 70%), var(--bg); color: var(--text); cursor: pointer;
-  }
-  #clock.on { display: flex; }
-  .k-label { font-size: clamp(14px, 2vw, 26px); color: var(--muted); margin-bottom: 1vh; }
-  .k-block { background: linear-gradient(180deg, #e0a652 0%, #b4752c 100%); -webkit-background-clip: text; background-clip: text; color: transparent; font-size: clamp(64px, min(19vw, 30vh), 340px); font-weight: 600; letter-spacing: -0.045em; line-height: 1; font-variant-numeric: tabular-nums; white-space: nowrap; }
-  .k-age { font-size: clamp(14px, 2vw, 26px); color: var(--muted); margin-top: 2vh; }
-  .k-item b.k-clock { font-size: clamp(24px, 3.4vw, 52px); white-space: nowrap; }
-  .k-sec { font-size: .45em; color: var(--muted); letter-spacing: -0.02em; margin-left: .2em; font-weight: 500; }
-  .k-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 3vh 6vw; margin-top: 8vh; align-items: flex-end; }
-  .k-item span { display: block; font-size: clamp(12px, 1.5vw, 18px); color: var(--muted); margin-bottom: 6px; }
-  .k-item b { font-size: clamp(22px, 3.6vw, 52px); font-weight: 600; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
-  .k-hint { position: absolute; bottom: calc(20px + env(safe-area-inset-bottom, 0px)); font-size: 12px; color: var(--muted); }
-  .pop { position: fixed; top: 64px; right: 24px; z-index: 40; width: 290px; display: none; padding: 16px; background: rgba(32,26,20,.72); -webkit-backdrop-filter: blur(28px) saturate(160%); backdrop-filter: blur(28px) saturate(160%); border: 1px solid var(--line); border-radius: 20px; box-shadow: inset 0 1px 0 rgba(255,255,255,.06), 0 24px 60px rgba(0,0,0,.6); }
-  .pop.on { display: block; }
-  .pop h2 { margin: 0 0 10px; font-size: 15px; font-weight: 600; }
-  .arow { display: flex; gap: 8px; }
-  .arow input { flex: 1; min-width: 0; border: 0; border-radius: 10px; padding: 8px 12px; background: var(--seg); color: var(--text); font: inherit; font-size: 14px; }
-  .arow input:focus-visible { outline: 2px solid var(--btc); }
-  #alertList { margin-top: 10px; font-size: 13px; }
-  .al { display: flex; justify-content: space-between; align-items: center; padding: 6px 0; border-top: 1px solid var(--line); }
-  .al button { border: 0; background: none; color: var(--muted); font: inherit; font-size: 18px; cursor: pointer; }
-  .note { margin: 10px 0 0; font-size: 12px; color: var(--muted); }
-  #toast { position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%); z-index: 60; display: none; max-width: 90vw; padding: 12px 20px; border-radius: 14px; background: var(--btc); color: #120d08; font-weight: 600; }
-  .row.big { background: rgba(201,138,58,.14); font-weight: 600; }
-  .seg.tabs { display: none; }
-  .k-row2 { margin-top: 3vh; }
-  .k-row2 .k-item b { font-size: clamp(16px, 2.2vw, 30px); }
-  ::selection { background: rgba(201,138,58,.35); }
-  * { scrollbar-width: thin; scrollbar-color: rgba(214,170,110,.25) transparent; }
-  .clockbtn, .chip { transition: background .2s ease, color .2s ease, transform .15s ease; }
-  .clockbtn:hover, .chip:hover { background: rgba(214,170,110,.18); color: var(--text); }
-  .clockbtn:active, .chip:active, .seg button:active { transform: scale(.96); }
-  #trades .row:hover { background: rgba(255,255,255,.03); }
-  @keyframes rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
-  .hero { animation: rise .7s cubic-bezier(.2,.8,.2,1) both; }
-  .grid { animation: rise .8s .08s cubic-bezier(.2,.8,.2,1) both; }
-  @media (prefers-reduced-motion: reduce) { *, *::before { animation: none !important; transition: none !important; } }
-  .hero { flex: none; display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px 40px; padding: 2px 0 16px; }
-  .btc { color: var(--btc); font-weight: 600; margin-right: 3px; }
-  .asset { font-size: 15px; font-weight: 500; color: var(--muted); }
-  .price {
-    font-size: clamp(34px, 4.6vw, 54px); font-weight: 600; letter-spacing: -0.035em; line-height: 1.05;
-    margin: 2px 0 4px; transition: color .9s ease;
-  }
-  .sub { display: flex; align-items: baseline; gap: 10px; font-size: 15px; }
-  .chg { font-weight: 500; padding: 2px 10px; border-radius: 999px; }
-  .chg.pos { background: rgba(63,167,122,.14); }
-  .chg.neg { background: rgba(208,88,79,.14); }
-  .pos { color: var(--up); } .neg { color: var(--down); }
-  .muted { color: var(--muted); }
-  .stats { display: flex; flex-wrap: wrap; gap: 8px 36px; }
-  .stat span { display: block; font-size: 13px; color: var(--muted); margin-bottom: 2px; }
-  .stat b { font-size: 16px; font-weight: 500; }
-
-  .grid { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 16px; align-items: stretch; flex: 1; min-height: 0; }
-  .card { background: linear-gradient(180deg, rgba(255,255,255,.04), rgba(255,255,255,0) 45%), var(--card); border: 1px solid var(--line); border-radius: 24px; box-shadow: inset 0 1px 0 rgba(255,255,255,.05), 0 24px 48px -24px rgba(0,0,0,.8); overflow: hidden; }
-  .chartcard { padding: 14px 14px 8px; display: flex; flex-direction: column; min-height: 0; }
-  .bar { flex: none; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; margin: 0 0 12px 6px; }
-  .seg { position: relative; flex: none; display: inline-flex; background: var(--seg); border-radius: 11px; padding: 2px; }
-  .seg::before {
-    content: ""; position: absolute; top: 2px; bottom: 2px; left: 0; width: var(--w, 0px); transform: translateX(var(--x, 0px));
-    background: var(--seg-on); border-radius: 9px; box-shadow: 0 1px 3px rgba(0,0,0,.4), inset 0 .5px 0 rgba(255,255,255,.08);
-    transition: transform .3s cubic-bezier(.32,.72,0,1), width .3s cubic-bezier(.32,.72,0,1);
-  }
-  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
-  .chip {
-    border: 0; background: var(--seg); color: var(--muted); font: inherit; font-size: 12px; font-weight: 500;
-    padding: 6px 12px; border-radius: 999px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px;
-    transition: background .15s ease, color .15s ease;
-  }
-  .chip::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--c); opacity: .45; }
-  .chip[aria-pressed="true"] { color: var(--text); background: var(--seg-on); box-shadow: 0 1px 3px rgba(0,0,0,.35); }
-  .chip[aria-pressed="true"]::before { opacity: 1; }
-  .chip:focus-visible { outline: 2px solid var(--btc); outline-offset: 1px; }
-  #oscbox { flex: none; position: relative; height: 150px; display: none; border-top: 1px solid var(--line); margin-top: 6px; }
-  #osc { position: absolute; inset: 0; }
-  #osclabel { position: absolute; z-index: 2; left: 8px; top: 6px; font-size: 12px; color: var(--muted); pointer-events: none; font-variant-numeric: tabular-nums; }
-  .seg button {
-    border: 0; background: none; color: var(--muted); font: inherit; font-size: 13px; font-weight: 500;
-    position: relative; z-index: 1; padding: 5px 14px; border-radius: 9px; cursor: pointer; transition: color .2s ease;
-  }
-  .seg button[aria-pressed="true"] { color: var(--text); }
-  .seg button:focus-visible { outline: 2px solid var(--btc); outline-offset: 1px; }
-  #chart { position: relative; flex: 1; min-height: 0; }
-  #msg { position: absolute; inset: 0; display: none; place-items: center; text-align: center; padding: 24px; color: var(--muted); font-size: 15px; }
-
-  .side { display: grid; grid-template-rows: 3fr 2fr; gap: 16px; min-height: 0; }
-  .panel { padding: 14px 0 6px; font-size: 13px; display: flex; flex-direction: column; min-height: 0; }
-  .book { flex: 1; min-height: 0; overflow: hidden; }
-  .book .row { flex: none; }
-  .asks { display: flex; flex-direction: column-reverse; }
-  .panel h2 { flex: none; margin: 0; padding: 0 20px 8px; font-size: 17px; font-weight: 600; letter-spacing: -0.01em; }
-  .cols, .row { display: grid; grid-template-columns: 1.2fr 1fr 1fr; padding: 3px 20px; line-height: 18px; font-variant-numeric: tabular-nums; }
-  .cols { flex: none; color: var(--muted); font-size: 12px; padding-bottom: 6px; }
-  .r { text-align: right; }
-  .row .up { color: var(--up); } .row .down { color: var(--down); }
-  .mid { flex: none; padding: 7px 20px; margin: 2px 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); color: var(--muted); font-size: 12px; }
-  footer { flex: none; margin-top: 10px; font-size: 11px; color: var(--muted); line-height: 1.4; }
-  footer a { color: inherit; }
-
-  @media (max-width: 900px) {
-    .wrap { height: auto; padding: 0 16px 24px; }
-    .grid { grid-template-columns: 1fr; flex: none; }
-    #chart { flex: none; height: 340px; }
-    #oscbox { height: 130px; }
-    .seg.tabs { display: inline-flex; margin-bottom: 12px; }
-    .grid[data-tab="chart"] .side { display: none; }
-    .grid[data-tab="book"] .chartcard, .grid[data-tab="book"] .ptrades { display: none; }
-    .grid[data-tab="trades"] .chartcard, .grid[data-tab="trades"] .pbook { display: none; }
-    .pop { left: 12px; right: 12px; width: auto; }
-    .side { grid-template-rows: none; }
-    .book { flex: none; max-height: 260px; }
-    .stats { gap: 8px 28px; }
-  }
-</style>
+<link rel="icon" href="logo.svg" type="image/svg+xml">
+<link rel="stylesheet" href="css/bitline.css">
+<script src="js/core.js"></script>
 </head>
 <body>
-<div class="wrap">
-  <nav class="top">
-    <div class="brand">
-      <svg viewBox="0 0 512 512" aria-hidden="true">
-        <rect width="512" height="512" rx="115" fill="#1a1410"/>
-        <g stroke-linecap="round" stroke-width="10">
-          <line x1="166" y1="190" x2="166" y2="350" stroke="#7d7060"/>
-          <line x1="256" y1="150" x2="256" y2="330" stroke="#e6dccd"/>
-          <line x1="346" y1="100" x2="346" y2="290" stroke="#c98a3a"/>
-        </g>
-        <rect x="144" y="240" width="44" height="80" rx="11" fill="#7d7060"/>
-        <rect x="234" y="190" width="44" height="90" rx="11" fill="#e6dccd"/>
-        <rect x="324" y="130" width="44" height="100" rx="11" fill="#c98a3a"/>
-      </svg>
-      Bitline
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-market" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3v14M10 2v13M15 5v12"/><rect x="3.5" y="6" width="3" height="6" rx="1" fill="currentColor"/><rect x="8.5" y="4.5" width="3" height="7" rx="1" fill="currentColor"/><rect x="13.5" y="8" width="3" height="5" rx="1" fill="currentColor"/></symbol>
+  <symbol id="i-blocks" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M10 2.2 16.8 6v8L10 17.8 3.2 14V6z"/><path d="M3.4 6.1 10 9.8l6.6-3.7M10 9.8v7.8"/></symbol>
+  <symbol id="i-mempool" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M10 2.5 17.5 6 10 9.5 2.5 6z"/><path d="M2.5 10 10 13.5 17.5 10"/><path d="M2.5 14 10 17.5 17.5 14"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="10" cy="10" r="7.5"/><path d="M10 5.5V10l3 2"/></symbol>
+  <symbol id="i-bell" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 13.5V9a5 5 0 0 1 10 0v4.5l1.5 1.5h-13z"/><path d="M8.2 17.2a2 2 0 0 0 3.6 0"/></symbol>
+  <symbol id="i-search" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="7" cy="7" r="4.8"/><path d="m10.6 10.6 3.4 3.4"/></symbol>
+  <symbol id="i-close" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="m4.5 4.5 7 7m0-7-7 7"/></symbol>
+  <symbol id="i-left" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10 3 5 8l5 5"/></symbol>
+  <symbol id="i-right" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m6 3 5 5-5 5"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><rect x="5.5" y="5.5" width="8" height="8" rx="2"/><path d="M10.5 3.5V3a1.5 1.5 0 0 0-1.5-1.5H4A1.5 1.5 0 0 0 2.5 3v5A1.5 1.5 0 0 0 4 9.5h.5"/></symbol>
+  <symbol id="i-out" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 2.5h4.5V7M13.5 2.5 7.5 8.5"/><path d="M11.5 9.5v3a1 1 0 0 1-1 1h-7a1 1 0 0 1-1-1v-7a1 1 0 0 1 1-1h3"/></symbol>
+  <symbol id="i-bolt" viewBox="0 0 20 20" fill="currentColor"><path d="M11.3 1.8 4 11h5l-1.3 7.2L15 9h-5z"/></symbol>
+  <symbol id="i-gauge" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M3.3 14.5a7.5 7.5 0 1 1 13.4 0"/><path d="m10 11 3.5-4"/></symbol>
+  <symbol id="i-cpu" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><rect x="5" y="5" width="10" height="10" rx="2"/><path d="M8 2.5V5m4-2.5V5M8 15v2.5m4-2.5v2.5M2.5 8H5m-2.5 4H5m10-4h2.5M15 12h2.5"/></symbol>
+  <symbol id="i-grid" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="2.8" y="2.8" width="6" height="6" rx="1.6"/><rect x="11.2" y="2.8" width="6" height="6" rx="1.6"/><rect x="2.8" y="11.2" width="6" height="6" rx="1.6"/><rect x="11.2" y="11.2" width="6" height="6" rx="1.6"/></symbol>
+  <symbol id="i-dial" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="10" cy="10" r="7.6"/><path d="M10 2.4a7.6 7.6 0 0 1 7.2 5.2" stroke-width="2.6"/><circle cx="10" cy="10" r="3.6"/></symbol>
+  <symbol id="i-cal" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><rect x="3" y="4" width="14" height="13" rx="2.5"/><path d="M3 8h14M7 2.5v3M13 2.5v3"/></symbol>
+  <symbol id="i-coin" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="10" cy="10" r="7.5"/><path d="M8 6.2h3a1.8 1.8 0 0 1 0 3.6H8m0 0h3.4a1.9 1.9 0 0 1 0 3.8H8V6.2M9 5v1.2M9 13.6v1.2"/></symbol>
+  <symbol id="i-gold" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M2.5 15.5 4.5 10h5l2 5.5zM8.5 15.5l2-5.5h5l2 5.5zM5.5 9.5 7.5 4h5l2 5.5"/></symbol>
+  <symbol id="i-half" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="10" cy="10" r="7.5"/><path d="M10 2.5a7.5 7.5 0 0 1 0 15z" fill="currentColor"/></symbol>
+</svg>
+
+<div class="app">
+  <aside class="sidebar">
+    <div class="sb-top">
+      <svg viewBox="0 0 512 512" aria-hidden="true"><rect width="512" height="512" rx="115" fill="#1c1c1e"/><g stroke-linecap="round" stroke-width="12"><line x1="166" y1="190" x2="166" y2="350" stroke="#8e8e93"/><line x1="256" y1="150" x2="256" y2="330" stroke="#f2f2f7"/><line x1="346" y1="100" x2="346" y2="290" stroke="#f7931a"/></g><rect x="144" y="240" width="44" height="80" rx="11" fill="#8e8e93"/><rect x="234" y="190" width="44" height="90" rx="11" fill="#f2f2f7"/><rect x="324" y="130" width="44" height="100" rx="11" fill="#f7931a"/></svg>
+      <span class="brand-name">Bitline</span>
     </div>
-    <div class="nav-right">
-      <button class="clockbtn" id="alertBtn" type="button" aria-label="Price alerts">Alerts</button>
-      <button class="clockbtn" id="clockBtn" type="button" aria-label="Open full-screen clock">
-        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 6V2h4M10 2h4v4M14 10v4h-4M6 14H2v-4"/></svg>
-        Clock
-      </button>
+    <nav class="sb-nav" aria-label="Sections">
+      <div class="sb-head">Bitcoin</div>
+      <button class="sb-item" data-view="overview" type="button"><svg><use href="#i-grid"/></svg>Overview<kbd>⌘1</kbd></button>
+      <button class="sb-item" data-view="timechain" type="button"><svg><use href="#i-dial"/></svg>Timechain<kbd>⌘2</kbd></button>
+      <button class="sb-item" data-view="market" type="button"><svg><use href="#i-market"/></svg>Market<kbd>⌘3</kbd></button>
+      <button class="sb-item" data-view="blocks" type="button"><svg><use href="#i-blocks"/></svg>Blocks<kbd>⌘4</kbd></button>
+      <button class="sb-item" data-view="mempool" type="button"><svg><use href="#i-mempool"/></svg>Mempool<kbd>⌘5</kbd></button>
+      <div class="sb-head">Tools</div>
+      <button class="sb-item" id="clockBtn" type="button"><svg><use href="#i-clock"/></svg>Block Clock<kbd>⌘6</kbd></button>
+      <button class="sb-item" id="alertBtn" type="button"><svg><use href="#i-bell"/></svg>Price Alerts<kbd id="alertCount"></kbd></button>
+    </nav>
+    <div class="sb-foot">
+      <div class="mini"><span>Bitcoin</span><b id="sbPrice">—</b></div>
+      <div class="mini"><span>Block</span><b id="sbBlock">—</b></div>
       <div class="status"><span class="dot" id="dot"></span><span id="state">Connecting</span></div>
     </div>
-  </nav>
+  </aside>
 
-  <section class="hero">
-    <div>
-    <div class="asset"><span class="btc" id="aSym">₿</span><span id="aName">Bitcoin</span></div>
-    <div class="price num" id="price">—</div>
-    <div class="sub"><span class="chg num" id="chg">—</span><span class="muted">past 24 hours</span></div>
-    </div>
-    <div class="stats">
-      <div class="stat"><span>High</span><b class="num" id="hi">—</b></div>
-      <div class="stat"><span>Low</span><b class="num" id="lo">—</b></div>
-      <div class="stat"><span>Volume</span><b class="num" id="vol">—</b></div>
-    </div>
-  </section>
+  <main class="main">
+    <header class="toolbar">
+      <h1 id="viewTitle">Market</h1>
+      <span class="sub" id="viewSub"></span>
+      <div class="tb-space"></div>
+      <div class="tb-tools" data-for="blocks">
+        <label class="search"><svg><use href="#i-search"/></svg><input id="search" type="search" placeholder="Block height, block hash or transaction" aria-label="Search blocks and transactions" spellcheck="false" autocomplete="off"></label>
+      </div>
+      <div class="tb-tools" data-for="market">
+        <div class="seg" id="tf" role="group" aria-label="Timeframe">
+          <button data-i="1" type="button">1m</button>
+          <button data-i="5" type="button">5m</button>
+          <button data-i="15" type="button">15m</button>
+          <button data-i="60" type="button" aria-pressed="true">1h</button>
+          <button data-i="240" type="button">4h</button>
+          <button data-i="1440" type="button">1d</button>
+        </div>
+      </div>
+    </header>
 
-  <div class="seg tabs" id="tabs" role="group" aria-label="View">
-    <button data-t="chart" aria-pressed="true">Chart</button>
-    <button data-t="book" aria-pressed="false">Order book</button>
-    <button data-t="trades" aria-pressed="false">Trades</button>
-  </div>
-  <div class="grid" id="grid" data-tab="chart">
-    <section class="card chartcard">
-      <div class="bar">
-      <div class="seg" id="tf" role="group" aria-label="Timeframe">
-        <button data-i="1">1m</button>
-        <button data-i="5">5m</button>
-        <button data-i="15">15m</button>
-        <button data-i="60" aria-pressed="true">1h</button>
-        <button data-i="240">4h</button>
-        <button data-i="1440">1d</button>
-      </div>
-      <div class="chips" id="chips" role="group" aria-label="Indicators">
-        <button class="chip" data-k="sma" style="--c:#d9a15a" aria-pressed="false">MA 20</button>
-        <button class="chip" data-k="ema" style="--c:#7aa2c8" aria-pressed="false">EMA 50</button>
-        <button class="chip" data-k="bb" style="--c:#8e9aa8" aria-pressed="false">Bollinger</button>
-        <button class="chip" data-k="rsi" style="--c:#c98a3a" aria-pressed="true">RSI</button>
-        <button class="chip" data-k="macd" style="--c:#7aa2c8" aria-pressed="false">MACD</button>
-      </div>
-      </div>
-      <div id="chart"><div id="msg"></div></div>
-      <div id="oscbox"><div id="osclabel"></div><div id="osc"></div></div>
-    </section>
+    <div class="views">
+      <!-- Overview (filled by js/overview.js) -->
+      <section class="view" id="v-overview" aria-label="Overview" hidden></section>
 
-    <div class="side">
-      <section class="card panel pbook">
-        <h2>Order book</h2>
-        <div class="cols"><span>Price</span><span class="r">Size</span><span class="r">Total</span></div>
-        <div class="book asks" id="asks"></div>
-        <div class="mid num" id="mid">Waiting for orders</div>
-        <div class="book" id="bids"></div>
+      <!-- Timechain (filled by js/timechain.js) -->
+      <section class="view" id="v-timechain" aria-label="Timechain" hidden></section>
+
+      <!-- Market -->
+      <section class="view fill" id="v-market" aria-label="Market">
+        <div class="hero">
+          <div>
+            <div class="asset"><span class="coin">₿</span><span id="aName">Bitcoin</span><span class="muted">· US dollar</span></div>
+            <div class="price num" id="price">—</div>
+            <div class="sub"><span class="chg num" id="chg">—</span><span class="muted">past 24 hours</span></div>
+          </div>
+          <div class="stats">
+            <div class="stat"><span>24h high</span><b id="hi">—</b></div>
+            <div class="stat"><span>24h low</span><b id="lo">—</b></div>
+            <div class="stat"><span>24h volume</span><b id="vol">—</b></div>
+            <div class="stat"><span>Sats per dollar</span><b id="spd">—</b></div>
+          </div>
+        </div>
+        <div class="seg tabs" id="tabs" role="group" aria-label="Panel">
+          <button data-t="chart" type="button" aria-pressed="true">Chart</button>
+          <button data-t="book" type="button" aria-pressed="false">Order book</button>
+          <button data-t="trades" type="button" aria-pressed="false">Trades</button>
+        </div>
+        <div class="grid" id="grid" data-tab="chart">
+          <section class="card chartcard">
+            <div class="bar">
+              <div class="chips" id="chips" role="group" aria-label="Indicators">
+                <button class="chip" data-k="sma" style="--c:#ff9f0a" type="button" aria-pressed="false">MA 20</button>
+                <button class="chip" data-k="ema" style="--c:#0a84ff" type="button" aria-pressed="false">EMA 50</button>
+                <button class="chip" data-k="bb" style="--c:#8e8e93" type="button" aria-pressed="false">Bollinger</button>
+                <button class="chip" data-k="rsi" style="--c:#bf5af2" type="button" aria-pressed="true">RSI</button>
+                <button class="chip" data-k="macd" style="--c:#0a84ff" type="button" aria-pressed="false">MACD</button>
+              </div>
+            </div>
+            <div id="chart"><div id="msg"></div></div>
+            <div id="oscbox"><div id="osclabel"></div><div id="osc"></div></div>
+          </section>
+          <div class="side">
+            <section class="card panel pbook">
+              <div class="card-head"><h2>Order book</h2><span class="muted">Kraken</span></div>
+              <div class="cols"><span>Price</span><span class="r">Size</span><span class="r">Total</span></div>
+              <div class="book asks" id="asks"></div>
+              <div class="mid num" id="mid">Waiting for orders</div>
+              <div class="book" id="bids"></div>
+            </section>
+            <section class="card panel ptrades">
+              <div class="card-head"><h2>Recent trades</h2></div>
+              <div class="cols"><span>Price</span><span class="r">Size</span><span class="r">Time</span></div>
+              <div class="book" id="trades"></div>
+            </section>
+          </div>
+        </div>
+        <div class="foot">Data from Kraken, mempool.space and alternative.me. Not financial advice. Charts by <a href="https://www.tradingview.com/" target="_blank" rel="noopener">TradingView Lightweight Charts</a>.</div>
       </section>
-      <section class="card panel ptrades">
-        <h2>Recent trades</h2>
-        <div class="cols"><span>Price</span><span class="r">Size</span><span class="r">Time</span></div>
-        <div class="book" id="trades"></div>
+
+      <!-- Blocks -->
+      <section class="view" id="v-blocks" aria-label="Blocks" hidden>
+        <div class="stack">
+          <section class="card">
+            <div class="card-head"><h2>Last 24 hours</h2><span class="muted" id="dayNote">Each bar is a block. Taller bars held more transactions.</span></div>
+            <div class="day" id="day">
+              <div class="day-bars" id="dayBars"></div>
+              <div class="day-axis" id="dayAxis"></div>
+              <span class="day-now" title="Now"></span>
+            </div>
+            <div class="day-stats">
+              <div><span>Blocks found</span><b id="dCount">—</b></div>
+              <div><span>Average time between blocks</span><b id="dAvg">—</b></div>
+              <div><span>Transactions</span><b id="dTx">—</b></div>
+              <div><span>Fees paid to miners</span><b id="dFees">—</b></div>
+            </div>
+          </section>
+          <section class="card">
+            <div class="card-head"><h2>Recent blocks</h2><span class="loading" id="blocksLoading"><span class="spinner"></span>Loading blocks</span></div>
+            <table class="table">
+              <thead><tr><th>Height</th><th>Mined</th><th class="hide-s">Miner</th><th class="r">Transactions</th><th class="r hide-s">Size</th><th class="r">Median fee</th><th class="r hide-s">Fees</th></tr></thead>
+              <tbody id="blockRows"></tbody>
+            </table>
+            <div class="table-foot"><button class="btn" id="moreBlocks" type="button">Load earlier blocks</button></div>
+          </section>
+        </div>
+      </section>
+
+      <!-- Mempool -->
+      <section class="view" id="v-mempool" aria-label="Mempool" hidden>
+        <div class="stack">
+          <section class="card">
+            <div class="card-head"><h2>Waiting and confirmed</h2><span class="muted">Left of the line: blocks waiting to be mined. Right: the newest mined blocks.</span></div>
+            <div class="strip" id="strip">
+              <div class="strip-side pending" id="stripPending"></div>
+              <div class="strip-now"><span>Now</span></div>
+              <div class="strip-side" id="stripMined"></div>
+            </div>
+          </section>
+          <section class="card">
+            <div class="card-head"><h2>Transaction fees</h2><span class="muted" id="feeNote">Cost of a typical transaction (140 vB)</span></div>
+            <div class="fees">
+              <div class="fee" style="--c:#30b0c7"><div class="f-name"><i></i>No rush</div><div class="f-rate" id="fEco">—</div><div class="f-usd" id="fEcoU">—</div></div>
+              <div class="fee" style="--c:#34c759"><div class="f-name"><i></i>Within an hour</div><div class="f-rate" id="fHour">—</div><div class="f-usd" id="fHourU">—</div></div>
+              <div class="fee" style="--c:#ff9500"><div class="f-name"><i></i>Within 30 minutes</div><div class="f-rate" id="fHalf">—</div><div class="f-usd" id="fHalfU">—</div></div>
+              <div class="fee" style="--c:#ff3b30"><div class="f-name"><i></i>Next block</div><div class="f-rate" id="fFast">—</div><div class="f-usd" id="fFastU">—</div></div>
+            </div>
+          </section>
+          <div class="tiles">
+            <section class="card tile">
+              <div class="t-label"><svg><use href="#i-mempool"/></svg>Mempool</div>
+              <div class="t-big" id="mpCount">—</div>
+              <div class="t-sub">transactions waiting</div>
+              <div class="meter"><i id="mpMeter"></i></div>
+              <div class="t-rows">
+                <div class="kv"><span>Size</span><b id="mpSize">—</b></div>
+                <div class="kv"><span>Fees waiting</span><b id="mpFees">—</b></div>
+                <div class="kv"><span>Arriving</span><b id="mpRate">—</b></div>
+                <div class="kv"><span>Blocks to clear</span><b id="mpClear">—</b></div>
+              </div>
+            </section>
+            <section class="card tile">
+              <div class="t-label"><svg><use href="#i-gauge"/></svg>Difficulty adjustment</div>
+              <div class="t-big" id="daChange">—</div>
+              <div class="t-sub" id="daWhen">—</div>
+              <div class="meter"><i id="daMeter"></i></div>
+              <div class="t-rows">
+                <div class="kv"><span>Progress</span><b id="daProg">—</b></div>
+                <div class="kv"><span>Blocks left</span><b id="daLeft">—</b></div>
+                <div class="kv"><span>Average block time</span><b id="daAvg">—</b></div>
+                <div class="kv"><span>Last change</span><b id="daPrev">—</b></div>
+              </div>
+            </section>
+            <section class="card tile">
+              <div class="t-label"><svg><use href="#i-cpu"/></svg>Mining</div>
+              <div class="t-big" id="hrNow">—</div>
+              <div class="t-sub">network hashrate</div>
+              <div class="t-rows" style="margin-top:22px">
+                <div class="kv"><span>Difficulty</span><b id="hrDiff">—</b></div>
+                <div class="kv"><span>Block reward</span><b id="hrSub">—</b></div>
+                <div class="kv"><span>Bitcoin issued</span><b id="hrSupply">—</b></div>
+                <div class="kv"><span>Fear and greed</span><b id="fng">—</b></div>
+              </div>
+            </section>
+            <section class="card tile">
+              <div class="t-label"><svg><use href="#i-half"/></svg>Next halving</div>
+              <div class="t-big" id="hvLeft">—</div>
+              <div class="t-sub" id="hvWhen">—</div>
+              <div class="meter"><i id="hvMeter"></i></div>
+              <div class="t-rows">
+                <div class="kv"><span>Halving block</span><b id="hvAt">—</b></div>
+                <div class="kv"><span>Reward after</span><b id="hvNext">—</b></div>
+                <div class="kv"><span>Through this era</span><b id="hvProg">—</b></div>
+              </div>
+            </section>
+          </div>
+        </div>
       </section>
     </div>
-  </div>
-
-  <footer>
-    US dollars. Data from Kraken, mempool.space and alternative.me. Not financial advice. Charts by <a href="https://www.tradingview.com/" target="_blank" rel="noopener">TradingView Lightweight Charts</a>.
-  </footer>
+  </main>
 </div>
 
-<div id="alertPanel" class="pop" role="dialog" aria-label="Price alerts">
-  <h2>Price alerts</h2>
-  <div class="arow"><input id="alertIn" type="number" inputmode="decimal" placeholder="Price in USD" aria-label="Alert price"><button class="clockbtn" id="alertAdd" type="button">Add</button></div>
-  <div id="alertList"></div>
-  <p class="note">Alerts work while this page is open in a browser tab.</p>
-</div>
-<div id="toast" role="status"></div>
+<nav class="tabbar" aria-label="Sections">
+  <button data-view="overview" type="button"><svg><use href="#i-grid"/></svg>Overview</button>
+  <button data-view="timechain" type="button"><svg><use href="#i-dial"/></svg>Timechain</button>
+  <button data-view="market" type="button"><svg><use href="#i-market"/></svg>Market</button>
+  <button data-view="blocks" type="button"><svg><use href="#i-blocks"/></svg>Blocks</button>
+  <button data-view="mempool" type="button"><svg><use href="#i-mempool"/></svg>Mempool</button>
+</nav>
 
-<div id="clock" role="dialog" aria-label="Full-screen clock">
+<!-- Block and transaction details -->
+<div class="scrim" id="detail" role="dialog" aria-modal="true" aria-labelledby="detailTitle">
+  <div class="sheet">
+    <div class="sheet-head">
+      <h2 id="detailTitle">Block</h2>
+      <button class="btn icon" id="dPrev" type="button" aria-label="Previous block"><svg><use href="#i-left"/></svg></button>
+      <button class="btn icon" id="dNext" type="button" aria-label="Next block"><svg><use href="#i-right"/></svg></button>
+      <button class="btn icon" data-close type="button" aria-label="Close"><svg><use href="#i-close"/></svg></button>
+    </div>
+    <div class="sheet-body" id="detailBody"></div>
+  </div>
+</div>
+
+<!-- Price alerts -->
+<div class="scrim" id="alertPanel" role="dialog" aria-modal="true" aria-labelledby="alertTitle">
+  <div class="sheet narrow">
+    <div class="sheet-head"><h2 id="alertTitle">Price alerts</h2><button class="btn icon" data-close type="button" aria-label="Close"><svg><use href="#i-close"/></svg></button></div>
+    <div class="sheet-body">
+      <div class="big-h" id="alertNow" style="font-size:30px">—</div>
+      <div class="muted">Bitcoin now. Get a notification when the price crosses a level.</div>
+      <div class="arow" style="margin-top:16px"><input id="alertIn" type="number" inputmode="decimal" placeholder="Price in USD" aria-label="Alert price"><button class="btn primary" id="alertAdd" type="button">Add alert</button></div>
+      <div id="alertList"></div>
+      <p class="note" id="alertNote">Alerts work while this page is open in a browser tab.</p>
+    </div>
+  </div>
+</div>
+
+<div id="toast" role="status"><i></i><span id="toastText"></span></div>
+<div class="tip" id="tip"></div>
+
+<div id="clock" role="dialog" aria-label="Block clock">
   <div class="k-label">Latest Bitcoin block</div>
   <div class="k-block" id="kBlock">—</div>
   <div class="k-age" id="kAge">—</div>
   <div class="k-row">
     <div class="k-item"><span id="kDate"></span><b class="k-clock"><span id="kHM">--:--</span><span class="k-sec" id="kS"></span></b></div>
-    <div class="k-item"><span id="kCoin">Bitcoin</span><b id="kPrice">—</b></div>
+    <div class="k-item"><span>Bitcoin</span><b id="kPrice">—</b></div>
     <div class="k-item"><span>Past 24 hours</span><b id="kChg">—</b></div>
   </div>
   <div class="k-row k-row2">
     <div class="k-item"><span>Next halving</span><b id="kHalv">—</b></div>
-    <div class="k-item"><span>Fastest fee</span><b id="kFee">—</b></div>
+    <div class="k-item"><span>Next-block fee</span><b id="kFee">—</b></div>
     <div class="k-item"><span>Next difficulty change</span><b id="kDiff">—</b></div>
     <div class="k-item"><span>Fear and greed</span><b id="kFng">—</b></div>
   </div>
   <div class="k-hint">Click anywhere or press Esc to close</div>
 </div>
 
-<script src="https://cdn.jsdelivr.net/npm/lightweight-charts@4.1.3/dist/lightweight-charts.standalone.production.js" integrity="sha384-JZigAjwiaZtkUbA44CWkPaT3iBb/mU5pO6QOANp+OqHd4q+1+7MG1kzp2OOP9ZfP" crossorigin="anonymous"></script>
-<script>
-(function () {
-  var $ = function (id) { return document.getElementById(id); };
-  var msg = $("msg");
-  if (!window.LightweightCharts) {
-    msg.style.display = "grid";
-    msg.textContent = "The chart library didn't load. Check your connection and reload.";
-    return;
-  }
-
-  var UP = "#3fa77a", DOWN = "#d0584f";
-  var chart = LightweightCharts.createChart($("chart"), {
-    autoSize: true,
-    layout: { background: { type: "solid", color: "transparent" }, fontFamily: "-apple-system, BlinkMacSystemFont, Inter, system-ui, sans-serif", fontSize: 12 },
-    rightPriceScale: { borderVisible: false },
-    timeScale: { borderVisible: false, timeVisible: true, secondsVisible: false },
-    crosshair: { mode: 0, vertLine: { color: "rgba(214,170,110,.35)", labelBackgroundColor: "#4a3d2c" }, horzLine: { color: "rgba(214,170,110,.35)", labelBackgroundColor: "#4a3d2c" } }
-  });
-  var candles = chart.addCandlestickSeries({
-    upColor: UP, downColor: DOWN, borderVisible: false, borderUpColor: UP, borderDownColor: DOWN, wickUpColor: UP, wickDownColor: DOWN
-  });
-  var volume = chart.addHistogramSeries({ priceFormat: { type: "volume" }, priceScaleId: "vol" });
-  chart.priceScale("vol").applyOptions({ scaleMargins: { top: 0.84, bottom: 0 } });
-  chart.applyOptions({ rightPriceScale: { minimumWidth: 72 } });
-
-  var osc = LightweightCharts.createChart($("osc"), {
-    autoSize: true,
-    layout: { background: { type: "solid", color: "transparent" }, fontFamily: "-apple-system, BlinkMacSystemFont, Inter, system-ui, sans-serif", fontSize: 12 },
-    rightPriceScale: { borderVisible: false, minimumWidth: 72, scaleMargins: { top: 0.15, bottom: 0.1 } },
-    timeScale: { borderVisible: false, timeVisible: true, secondsVisible: false },
-    crosshair: { mode: 0, vertLine: { color: "rgba(214,170,110,.35)", labelBackgroundColor: "#4a3d2c" }, horzLine: { color: "rgba(214,170,110,.35)", labelBackgroundColor: "#4a3d2c" } }
-  });
-  function line(color, extra) {
-    return Object.assign({ color: color, lineWidth: 1, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false }, extra || {});
-  }
-  var sSma = chart.addLineSeries(line("#d9a15a", { visible: false }));
-  var sEma = chart.addLineSeries(line("#7aa2c8", { visible: false }));
-  var sBbU = chart.addLineSeries(line("#8e9aa8", { visible: false }));
-  var sBbM = chart.addLineSeries(line("#8e9aa8", { visible: false, lineStyle: 2 }));
-  var sBbL = chart.addLineSeries(line("#8e9aa8", { visible: false }));
-  var sRsi = osc.addLineSeries(line("#c98a3a", { lineWidth: 2, autoscaleInfoProvider: function () { return { priceRange: { minValue: 0, maxValue: 100 } }; } }));
-  sRsi.createPriceLine({ price: 70, color: "#6e6254", lineWidth: 1, lineStyle: 2, axisLabelVisible: true, title: "" });
-  sRsi.createPriceLine({ price: 30, color: "#6e6254", lineWidth: 1, lineStyle: 2, axisLabelVisible: true, title: "" });
-  var sHist = osc.addHistogramSeries({ priceLineVisible: false, lastValueVisible: false, visible: false });
-  var sMacd = osc.addLineSeries(line("#7aa2c8", { lineWidth: 2, visible: false }));
-  var sSig = osc.addLineSeries(line("#d9a15a", { visible: false }));
-
-  var syncing = false;
-  function link(a, b) {
-    a.timeScale().subscribeVisibleLogicalRangeChange(function (r) {
-      if (syncing || !r) return;
-      syncing = true;
-      try { b.timeScale().setVisibleLogicalRange(r); } catch (x) {}
-      syncing = false;
-    });
-  }
-  link(chart, osc); link(osc, chart);
-
-  function css(name) { return getComputedStyle(document.documentElement).getPropertyValue(name).trim(); }
-  function applyTheme() {
-    [chart, osc].forEach(function (c) {
-      c.applyOptions({
-        layout: { textColor: css("--muted") },
-        grid: { vertLines: { visible: false }, horzLines: { color: css("--grid") } }
-      });
-    });
-  }
-  applyTheme();
-  var mq = window.matchMedia("(prefers-color-scheme: dark)");
-  if (mq.addEventListener) mq.addEventListener("change", applyTheme);
-
-  var COINS = {
-    BTC: { code: "BTC", name: "Bitcoin", sym: "₿", rest: "XBTUSD", ws: "BTC/USD" },
-  };
-  var COIN = COINS.BTC;
-  var interval = 60, ws = null, retry = null, lastPrice = null, gen = 0, flash = null;
-  var usd = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
-  var num = new Intl.NumberFormat("en-US", { maximumFractionDigits: 2 });
-  var fmt2 = new Intl.NumberFormat("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-  var fmt4 = new Intl.NumberFormat("en-US", { minimumFractionDigits: 4, maximumFractionDigits: 4 });
-
-  function setState(live, text) {
-    $("dot").className = "dot" + (live ? " live" : "");
-    $("state").textContent = text;
-  }
-  function volColor(c) { return c.close >= c.open ? "rgba(63,167,122,.30)" : "rgba(208,88,79,.30)"; }
-  function push(c) {
-    candles.update(c);
-    var last = data[data.length - 1];
-    if (last && last.time === c.time) data[data.length - 1] = c;
-    else if (!last || c.time > last.time) data.push(c);
-    scheduleInd();
-    volume.update({ time: c.time, value: c.volume, color: volColor(c) });
-  }
-  function showPrice(p) {
-    var el = $("price");
-    if (lastPrice !== null && p !== lastPrice) {
-      el.style.color = p > lastPrice ? UP : DOWN;
-      clearTimeout(flash);
-      flash = setTimeout(function () { el.style.color = ""; }, 500);
-    }
-    lastPrice = p;
-    el.textContent = usd.format(p);
-    $("kPrice").textContent = usd.format(p);
-    document.title = COIN.sym + " " + new Intl.NumberFormat("en-US", { maximumFractionDigits: p >= 100 ? 0 : 2 }).format(p) + " | Bitline";
-    checkAlerts(p);
-  }
-
-  var data = [], indDirty = false;
-  var mode = { sma: false, ema: false, bb: false, osc: "rsi" };
-
-  function sma(v, n) {
-    var out = new Array(v.length).fill(null), s = 0;
-    for (var i = 0; i < v.length; i++) {
-      s += v[i];
-      if (i >= n) s -= v[i - n];
-      if (i >= n - 1) out[i] = s / n;
-    }
-    return out;
-  }
-  function ema(v, n) {
-    var out = new Array(v.length).fill(null), k = 2 / (n + 1);
-    var start = v.findIndex(function (x) { return x != null; });
-    if (start < 0 || v.length - start < n) return out;
-    var sum = 0, i;
-    for (i = start; i < start + n; i++) sum += v[i];
-    var p = sum / n;
-    out[start + n - 1] = p;
-    for (i = start + n; i < v.length; i++) { p = v[i] * k + p * (1 - k); out[i] = p; }
-    return out;
-  }
-  function rsi(v, n) {
-    var out = new Array(v.length).fill(null);
-    if (v.length <= n) return out;
-    var g = 0, l = 0, i, d;
-    for (i = 1; i <= n; i++) { d = v[i] - v[i - 1]; if (d > 0) g += d; else l -= d; }
-    g /= n; l /= n;
-    out[n] = l === 0 ? 100 : 100 - 100 / (1 + g / l);
-    for (i = n + 1; i < v.length; i++) {
-      d = v[i] - v[i - 1];
-      g = (g * (n - 1) + (d > 0 ? d : 0)) / n;
-      l = (l * (n - 1) + (d < 0 ? -d : 0)) / n;
-      out[i] = l === 0 ? 100 : 100 - 100 / (1 + g / l);
-    }
-    return out;
-  }
-  function pts(t, v) {
-    var o = [];
-    for (var i = 0; i < t.length; i++) if (v[i] != null) o.push({ time: t[i], value: v[i] });
-    return o;
-  }
-  function lastOf(v) { for (var i = v.length - 1; i >= 0; i--) if (v[i] != null) return v[i]; return null; }
-  function scheduleInd() {
-    if (indDirty) return;
-    indDirty = true;
-    requestAnimationFrame(renderInd);
-  }
-  function renderInd() {
-    indDirty = false;
-    if (!data.length) return;
-    var t = data.map(function (c) { return c.time; });
-    var cl = data.map(function (c) { return c.close; });
-    var i, j;
-    if (mode.sma) sSma.setData(pts(t, sma(cl, 20)));
-    if (mode.ema) sEma.setData(pts(t, ema(cl, 50)));
-    if (mode.bb) {
-      var m = sma(cl, 20), up = [], lo = [];
-      for (i = 0; i < cl.length; i++) {
-        if (m[i] == null) { up.push(null); lo.push(null); continue; }
-        var ss = 0;
-        for (j = i - 19; j <= i; j++) ss += (cl[j] - m[i]) * (cl[j] - m[i]);
-        var sd = Math.sqrt(ss / 20);
-        up.push(m[i] + 2 * sd); lo.push(m[i] - 2 * sd);
-      }
-      sBbU.setData(pts(t, up)); sBbM.setData(pts(t, m)); sBbL.setData(pts(t, lo));
-    }
-    var lab = $("osclabel");
-    if (mode.osc === "rsi") {
-      var r = rsi(cl, 14);
-      sRsi.setData(pts(t, r));
-      var lr = lastOf(r);
-      lab.textContent = "RSI 14   " + (lr == null ? "—" : lr.toFixed(2));
-    } else if (mode.osc === "macd") {
-      var f = ema(cl, 12), sl = ema(cl, 26);
-      var mac = f.map(function (x, k) { return x != null && sl[k] != null ? x - sl[k] : null; });
-      var sg = ema(mac, 9), hist = [];
-      for (i = 0; i < t.length; i++) {
-        if (mac[i] != null && sg[i] != null) {
-          var h = mac[i] - sg[i];
-          hist.push({ time: t[i], value: h, color: h >= 0 ? "rgba(63,167,122,.55)" : "rgba(208,88,79,.55)" });
-        }
-      }
-      sHist.setData(hist); sMacd.setData(pts(t, mac)); sSig.setData(pts(t, sg));
-      var lm = lastOf(mac), ls = lastOf(sg);
-      lab.textContent = "MACD 12 26 9   " + (lm == null ? "—" : lm.toFixed(2)) + "  signal " + (ls == null ? "—" : ls.toFixed(2));
-    }
-  }
-  function applyMode() {
-    sSma.applyOptions({ visible: mode.sma });
-    sEma.applyOptions({ visible: mode.ema });
-    [sBbU, sBbM, sBbL].forEach(function (x) { x.applyOptions({ visible: mode.bb }); });
-    sRsi.applyOptions({ visible: mode.osc === "rsi" });
-    [sHist, sMacd, sSig].forEach(function (x) { x.applyOptions({ visible: mode.osc === "macd" }); });
-    $("oscbox").style.display = mode.osc ? "block" : "none";
-    chart.timeScale().applyOptions({ visible: !mode.osc });
-    [].forEach.call($("chips").querySelectorAll(".chip"), function (b) {
-      var k = b.dataset.k;
-      b.setAttribute("aria-pressed", String(k === "rsi" || k === "macd" ? mode.osc === k : mode[k]));
-    });
-    scheduleInd();
-    setTimeout(function () {
-      try { var r = chart.timeScale().getVisibleLogicalRange(); if (r) osc.timeScale().setVisibleLogicalRange(r); } catch (x) {}
-    }, 80);
-  }
-  $("chips").addEventListener("click", function (e) {
-    var b = e.target.closest(".chip");
-    if (!b) return;
-    var k = b.dataset.k;
-    if (k === "rsi" || k === "macd") mode.osc = mode.osc === k ? null : k;
-    else mode[k] = !mode[k];
-    applyMode();
-    save();
-  });
-
-  function loadHistory(myGen) {
-    return fetch("https://api.kraken.com/0/public/OHLC?pair=" + COIN.rest + "&interval=" + interval)
-      .then(function (r) { return r.json(); })
-      .then(function (j) {
-        if (myGen !== gen) return;
-        if (j.error && j.error.length) throw new Error(j.error.join(", "));
-        var key = Object.keys(j.result).filter(function (k) { return k !== "last"; })[0];
-        var rows = j.result[key].map(function (r) {
-          return { time: r[0], open: +r[1], high: +r[2], low: +r[3], close: +r[4], volume: +r[6] };
-        });
-        candles.setData(rows);
-        data = rows;
-        scheduleInd();
-        volume.setData(rows.map(function (c) { return { time: c.time, value: c.volume, color: volColor(c) }; }));
-        chart.timeScale().fitContent();
-        if (rows.length) showPrice(rows[rows.length - 1].close);
-        msg.style.display = "none";
-      });
-  }
-
-  var bids = new Map(), asks = new Map(), tradeList = [], dirty = false;
-
-  function schedule() {
-    if (dirty) return;
-    dirty = true;
-    requestAnimationFrame(renderAll);
-  }
-  function applyLevels(map, lv) {
-    lv.forEach(function (l) { if (l.qty === 0) map.delete(l.price); else map.set(l.price, l.qty); });
-  }
-  function trim(map, asc) {
-    if (map.size <= 25) return;
-    Array.from(map.keys()).sort(function (a, b) { return asc ? a - b : b - a; })
-      .slice(25).forEach(function (k) { map.delete(k); });
-  }
-  function onBook(m) {
-    var d = m.data[0];
-    if (m.type === "snapshot") { bids.clear(); asks.clear(); }
-    applyLevels(bids, d.bids || []);
-    applyLevels(asks, d.asks || []);
-    trim(bids, false); trim(asks, true);
-    schedule();
-  }
-  function onTrades(m) {
-    if (m.type === "snapshot") tradeList = [];
-    tradeList = m.data.concat(tradeList)
-      .sort(function (a, b) { return Date.parse(b.timestamp) - Date.parse(a.timestamp); })
-      .slice(0, 24);
-    schedule();
-  }
-  function bookRow(r, cls, max) {
-    var w = Math.min(100, r[2] / max * 100).toFixed(1);
-    var rgb = cls === "up" ? "63,167,122" : "208,88,79";
-    return '<div class="row" style="background:linear-gradient(to left,rgba(' + rgb + ',.14) ' + w + '%,transparent ' + w + '%)">' +
-      '<span class="' + cls + '">' + fmt2.format(r[0]) + '</span>' +
-      '<span class="r">' + fmt4.format(r[1]) + '</span>' +
-      '<span class="r">' + fmt4.format(r[2]) + '</span></div>';
-  }
-  function levels(map, asc) {
-    var cum = 0;
-    return Array.from(map.keys()).sort(function (a, b) { return asc ? a - b : b - a; }).slice(0, 25)
-      .map(function (p) { cum += map.get(p); return [p, map.get(p), cum]; });
-  }
-  function renderAll() {
-    dirty = false;
-    var a = levels(asks, true), b = levels(bids, false);
-    var ai = Math.min(a.length, 12) - 1, bi = Math.min(b.length, 12) - 1;
-    var max = Math.max(ai >= 0 ? a[ai][2] : 0, bi >= 0 ? b[bi][2] : 0) || 1;
-    $("asks").innerHTML = a.map(function (r) { return bookRow(r, "down", max); }).join("");
-    $("bids").innerHTML = b.map(function (r) { return bookRow(r, "up", max); }).join("");
-    if (a.length && b.length) $("mid").textContent = "Spread " + fmt2.format(a[0][0] - b[0][0]) + " USD";
-    $("trades").innerHTML = tradeList.map(function (t) {
-      var cls = t.side === "buy" ? "up" : "down";
-      return '<div class="row' + (t.price * t.qty >= 50000 ? ' big' : '') + '"><span class="' + cls + '">' + fmt2.format(t.price) + '</span>' +
-        '<span class="r">' + fmt4.format(t.qty) + '</span>' +
-        '<span class="r">' + new Date(t.timestamp).toLocaleTimeString([], { hour12: false }) + '</span></div>';
-    }).join("");
-  }
-
-  function connect(myGen) {
-    ws = new WebSocket("wss://ws.kraken.com/v2");
-    ws.onopen = function () {
-      setState(true, "Live");
-      ["ohlc", "ticker", "book", "trade"].forEach(function (ch) {
-        var p = { channel: ch, symbol: [COIN.ws] };
-        if (ch === "ohlc") p.interval = interval;
-        if (ch === "book") p.depth = 25;
-        if (ch === "trade") p.snapshot = true;
-        ws.send(JSON.stringify({ method: "subscribe", params: p }));
-      });
-    };
-    ws.onmessage = function (e) {
-      if (myGen !== gen) return;
-      var m; try { m = JSON.parse(e.data); } catch (x) { return; }
-      if (!m.data || !m.data.length) return;
-      if (m.channel === "ohlc") {
-        m.data.forEach(function (d) {
-          push({
-            time: Math.floor(Date.parse(d.interval_begin) / 1000),
-            open: d.open, high: d.high, low: d.low, close: d.close, volume: d.volume
-          });
-          showPrice(d.close);
-        });
-      } else if (m.channel === "book") {
-        onBook(m);
-      } else if (m.channel === "trade") {
-        onTrades(m);
-      } else if (m.channel === "ticker") {
-        var t = m.data[0], pct = t.change_pct;
-        $("chg").textContent = (pct >= 0 ? "+" : "") + pct.toFixed(2) + "%";
-        $("chg").className = "chg num " + (pct >= 0 ? "pos" : "neg");
-        $("kChg").textContent = $("chg").textContent;
-        $("kChg").style.color = pct >= 0 ? UP : DOWN;
-        $("hi").textContent = usd.format(t.high);
-        $("lo").textContent = usd.format(t.low);
-        $("vol").textContent = num.format(t.volume) + " " + COIN.code;
-      }
-    };
-    ws.onclose = function () {
-      if (myGen !== gen) return;
-      setState(false, "Reconnecting");
-      retry = setTimeout(function () { connect(myGen); }, 2000);
-    };
-    ws.onerror = function () { try { ws.close(); } catch (x) {} };
-  }
-
-  function start() {
-    gen++;
-    var myGen = gen;
-    clearTimeout(retry);
-    bids.clear(); asks.clear(); tradeList = []; data = [];
-    schedule();
-    if (ws) { ws.onclose = null; try { ws.close(); } catch (x) {} }
-    setState(false, "Connecting");
-    loadHistory(myGen).catch(function (err) {
-      msg.style.display = "grid";
-      msg.textContent = "Couldn't load price history from Kraken (" + err.message + "). Reload to try again.";
-    });
-    connect(myGen);
-  }
-
-  $("tf").addEventListener("click", function (e) {
-    var b = e.target.closest("button[data-i]");
-    if (!b) return;
-    [].forEach.call($("tf").querySelectorAll("button"), function (x) { x.setAttribute("aria-pressed", "false"); });
-    b.setAttribute("aria-pressed", "true");
-    interval = +b.dataset.i;
-    save();
-    thumb($("tf"));
-    lastPrice = null;
-    start();
-  });
-
-  var clockEl = $("clock"), timer = null, blockTimer = null, extraTimer = null, wake = null, blk = null;
-  var h12 = new Intl.DateTimeFormat([], { hour: "numeric" }).resolvedOptions().hour12;
-  function pad(n) { return (n < 10 ? "0" : "") + n; }
-  function tick() {
-    var d = new Date(), h = d.getHours();
-    $("kHM").textContent = (h12 ? (h % 12 || 12) : pad(h)) + ":" + pad(d.getMinutes());
-    $("kS").textContent = pad(d.getSeconds()) + (h12 ? " " + (h < 12 ? "AM" : "PM") : "");
-    $("kDate").textContent = d.toLocaleDateString([], { weekday: "long", month: "long", day: "numeric", year: "numeric" });
-    if (blk) {
-      var m = Math.max(0, Math.floor((Date.now() / 1000 - blk.timestamp) / 60));
-      $("kAge").textContent = m < 1 ? "Found just now" : "Found " + m + (m === 1 ? " minute ago" : " minutes ago");
-    }
-  }
-  function getBlocks() {
-    return fetch("https://mempool.space/api/v1/blocks")
-      .then(function (r) { if (!r.ok) throw new Error("bad"); return r.json(); })
-      .catch(function () {
-        return fetch("https://blockstream.info/api/blocks").then(function (r) { return r.json(); });
-      });
-  }
-  function loadBlock() {
-    getBlocks()
-      .then(function (a) {
-        if (!a || !a.length) return;
-        blk = a[0];
-        $("kBlock").textContent = new Intl.NumberFormat("en-US").format(blk.height);
-        var nh = (Math.floor(blk.height / 210000) + 1) * 210000, left = nh - blk.height;
-        $("kHalv").textContent = new Intl.NumberFormat("en-US").format(left) + " blocks, about " + new Date(Date.now() + left * 600000).toLocaleDateString([], { month: "short", year: "numeric" });
-        tick();
-      })
-      .catch(function () {});
-  }
-  function loadExtras() {
-    fetch("https://mempool.space/api/v1/fees/recommended").then(function (r) { return r.json(); })
-      .then(function (f) { $("kFee").textContent = f.fastestFee + " sat/vB"; }).catch(function () {});
-    fetch("https://mempool.space/api/v1/difficulty-adjustment").then(function (r) { return r.json(); })
-      .then(function (d) {
-        var c = d.difficultyChange;
-        $("kDiff").textContent = (c >= 0 ? "+" : "") + c.toFixed(1) + "% in " + new Intl.NumberFormat("en-US").format(d.remainingBlocks) + " blocks";
-      }).catch(function () {});
-    fetch("https://api.alternative.me/fng/").then(function (r) { return r.json(); })
-      .then(function (j) { var x = j.data[0]; $("kFng").textContent = x.value + " " + x.value_classification; }).catch(function () {});
-  }
-  function openClock() {
-    clockEl.classList.add("on");
-    tick();
-    clearInterval(timer); clearInterval(blockTimer);
-    timer = setInterval(tick, 1000);
-    loadBlock();
-    blockTimer = setInterval(loadBlock, 20000);
-    loadExtras();
-    clearInterval(extraTimer);
-    extraTimer = setInterval(loadExtras, 60000);
-    if (clockEl.requestFullscreen) clockEl.requestFullscreen().catch(function () {});
-    if (navigator.wakeLock) navigator.wakeLock.request("screen").then(function (w) { wake = w; }).catch(function () {});
-  }
-  function closeClock() {
-    clockEl.classList.remove("on");
-    clearInterval(timer); clearInterval(blockTimer); clearInterval(extraTimer);
-    if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(function () {});
-    if (wake) { wake.release().catch(function () {}); wake = null; }
-  }
-  $("clockBtn").addEventListener("click", openClock);
-  clockEl.addEventListener("click", closeClock);
-  document.addEventListener("fullscreenchange", function () {
-    if (!document.fullscreenElement && clockEl.classList.contains("on")) closeClock();
-  });
-  document.addEventListener("keydown", function (e) {
-    if (e.key === "Escape" && clockEl.classList.contains("on")) closeClock();
-  });
-
-  var saved = {};
-  try { saved = JSON.parse(localStorage.getItem("bitline") || "{}") || {}; } catch (x) {}
-  var alerts = Array.isArray(saved.alerts) ? saved.alerts : [], toastT = null;
-  function save() {
-    try { localStorage.setItem("bitline", JSON.stringify({ coin: COIN.code, interval: interval, mode: mode, alerts: alerts })); } catch (x) {}
-  }
-  function setCoin(code) {
-    COIN = COINS[code] || COINS.BTC;
-    $("aSym").textContent = COIN.sym; $("aName").textContent = COIN.name; $("kCoin").textContent = COIN.name;
-    ["price", "chg", "hi", "lo", "vol", "kPrice", "kChg"].forEach(function (id) { $(id).textContent = "—"; });
-    lastPrice = null;
-  }
-  function toast(t) {
-    var el = $("toast"); el.textContent = t; el.style.display = "block";
-    clearTimeout(toastT); toastT = setTimeout(function () { el.style.display = "none"; }, 7000);
-  }
-  function renderAlerts() {
-    $("alertList").innerHTML = alerts.map(function (a, i) {
-      return '<div class="al"><span>' + a.coin + (a.dir === "above" ? " above " : " below ") + usd.format(a.price) +
-        '</span><button data-i="' + i + '" aria-label="Remove alert">×</button></div>';
-    }).join("");
-  }
-  function checkAlerts(p) {
-    var hit = false;
-    alerts = alerts.filter(function (a) {
-      if (a.coin !== COIN.code) return true;
-      if ((a.dir === "above" && p >= a.price) || (a.dir === "below" && p <= a.price)) {
-        var msg = a.coin + " crossed " + usd.format(a.price) + " (now " + usd.format(p) + ")";
-        toast(msg);
-        try { if (window.Notification && Notification.permission === "granted") new Notification("Bitline", { body: msg }); } catch (x) {}
-        hit = true;
-        return false;
-      }
-      return true;
-    });
-    if (hit) { renderAlerts(); save(); }
-  }
-  $("alertBtn").addEventListener("click", function () { $("alertPanel").classList.toggle("on"); });
-  $("alertAdd").addEventListener("click", function () {
-    var v = parseFloat($("alertIn").value);
-    if (!(v > 0) || lastPrice === null) { toast("Wait for the price to load, then enter a price."); return; }
-    alerts.push({ coin: COIN.code, price: v, dir: v > lastPrice ? "above" : "below" });
-    $("alertIn").value = "";
-    try { if (window.Notification && Notification.permission === "default") Notification.requestPermission(); } catch (x) {}
-    renderAlerts(); save();
-  });
-  $("alertList").addEventListener("click", function (e) {
-    var b = e.target.closest("button[data-i]");
-    if (!b) return;
-    alerts.splice(+b.dataset.i, 1); renderAlerts(); save();
-  });
-  $("tabs").addEventListener("click", function (e) {
-    var b = e.target.closest("button[data-t]");
-    if (!b) return;
-    $("grid").dataset.tab = b.dataset.t;
-    [].forEach.call($("tabs").querySelectorAll("button"), function (x) { x.setAttribute("aria-pressed", String(x === b)); });
-    thumb($("tabs"));
-  });
-
-  if (saved.interval) {
-    interval = saved.interval;
-    [].forEach.call($("tf").querySelectorAll("button"), function (x) { x.setAttribute("aria-pressed", String(+x.dataset.i === interval)); });
-  }
-  if (saved.mode) Object.assign(mode, saved.mode);
-  setCoin("BTC");
-  renderAlerts();
-  function thumb(seg) {
-    var b = seg.querySelector('button[aria-pressed="true"]');
-    if (!b || !b.offsetWidth) return;
-    seg.style.setProperty("--x", b.offsetLeft + "px");
-    seg.style.setProperty("--w", b.offsetWidth + "px");
-  }
-  function thumbs() { thumb($("tf")); thumb($("tabs")); }
-  window.addEventListener("resize", thumbs);
-  if (document.fonts && document.fonts.ready) document.fonts.ready.then(thumbs);
-  setTimeout(thumbs, 400);
-  thumbs();
-  applyMode();
-  start();
-})();
-</script>
+<script src="js/vendor/lightweight-charts.standalone.production.js"></script>
+<script src="js/market.js"></script>
+<script src="js/chain.js"></script>
+<script src="js/blocks.js"></script>
+<script src="js/mempool.js"></script>
+<script src="js/stats.js"></script>
+<script src="js/overview.js"></script>
+<script src="js/timechain.js"></script>
+<script src="js/app.js"></script>
 </body>
 </html>

@@ -49,7 +49,7 @@
       stat("Net invested", money(h.net), "bought minus sold") +
       stat("Profit or loss", pl != null ? sgn(pl, money) : "—", pl != null && h.net > 0 ? F.pct(pl / h.net * 100, 1) : "", cls(pl)) +
       stat("Average buy price", h.avg ? F.usd0(h.avg) : "—", "per bitcoin") : '<div class="empty">Add what you bought or sold below to see its value, profit and average price.</div>';
-    $("pfList").innerHTML = pf.length ? '<div class="tbl-x"><table class="table"><thead><tr><th>Date</th><th>Type</th><th class="r">Amount</th><th class="r hide-s">Price</th><th class="r hide-s">Now</th><th></th></tr></thead><tbody>' +
+    $("pfList").innerHTML = pf.length ? '<div class="tbl-x"><table class="table"><thead><tr><th>Date</th><th>Type</th><th class="r">Amount</th><th class="r hide-s">Price</th><th class="r hide-s">Now</th><th><span class="sr-only">Actions</span></th></tr></thead><tbody>' +
       pf.slice().sort(function (a, b) { return b.date < a.date ? -1 : 1; }).map(function (e) {
         var now = p ? (p / e.price - 1) * 100 * (e.btc > 0 ? 1 : -1) : null;
         return '<tr><td>' + esc(e.date) + '</td><td>' + (e.btc > 0 ? "Bought" : "Sold") + '</td><td class="r">' + F.fixed(Math.abs(e.btc), 8) + ' BTC</td><td class="r hide-s">' + F.usd0(e.price) + '</td><td class="r hide-s ' + cls(now) + '">' + (now != null ? F.pct(now, 1) : "—") + '</td><td class="r"><button class="btn icon" data-del="' + esc(e.id) + '" type="button" aria-label="Remove this transaction">×</button></td></tr>';
@@ -145,7 +145,7 @@
   var wlTotal = 0;
   function wlRender() {
     var p = B.spot(), total = 0; wlTotal = 0;
-    $("wlList").innerHTML = wl.length ? '<div class="tbl-x"><table class="table"><thead><tr><th>Address</th><th class="r">Balance</th><th class="r hide-s">Value</th><th class="r hide-s">Transactions</th><th></th></tr></thead><tbody>' + wl.map(function (w, i) {
+    $("wlList").innerHTML = wl.length ? '<div class="tbl-x"><table class="table"><thead><tr><th>Address</th><th class="r">Balance</th><th class="r hide-s">Value</th><th class="r hide-s">Transactions</th><th><span class="sr-only">Actions</span></th></tr></thead><tbody>' + wl.map(function (w, i) {
       if (w.x) return wlWalletRow(w, i);
       var d = wlData[w.a], bal = d ? (d.chain_stats.funded_txo_sum - d.chain_stats.spent_txo_sum + d.mempool_stats.funded_txo_sum - d.mempool_stats.spent_txo_sum) / 1e8 : null;
       if (bal != null) total += bal;

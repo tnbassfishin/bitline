@@ -45,9 +45,9 @@
       '<section class="card dialcard">' +
         '<div class="card-head"><h2>Timechain clock</h2><span class="muted" id="tcMode">Live</span></div>' +
         '<div class="dial-wrap"><svg class="dial" id="dial" viewBox="0 0 400 400" role="img" aria-label="Timechain clock">' +
-          '<defs><linearGradient id="gSup" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffc46b"/><stop offset="1" stop-color="#f7931a"/></linearGradient>' +
-          '<linearGradient id="gEra" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#da8fff"/><stop offset="1" stop-color="#af52de"/></linearGradient>' +
-          '<linearGradient id="gDif" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#70d7ff"/><stop offset="1" stop-color="#0a84ff"/></linearGradient></defs>' +
+          '<defs><linearGradient id="gSup" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#e8b878"/><stop offset="1" stop-color="#d9994a"/></linearGradient>' +
+          '<linearGradient id="gEra" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#bda3d4"/><stop offset="1" stop-color="#a98bc7"/></linearGradient>' +
+          '<linearGradient id="gDif" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8fbfe0"/><stop offset="1" stop-color="#6a9fd4"/></linearGradient></defs>' +
           ringBg(R.sup, 14) + ringBg(R.era, 14) + ringBg(R.dif, 14) +
           ringFg("rSup", R.sup, 14, "sup") + ringFg("rEra", R.era, 14, "era") + ringFg("rDif", R.dif, 14, "dif") +
           '<g id="supTicks"></g><g id="dayRing"></g><g id="dayHand"></g>' +
@@ -56,7 +56,7 @@
           '<text x="200" y="236" class="dial-d" id="dialD">—</text>' +
           '<text x="200" y="258" class="dial-e" id="dialE"></text>' +
         '</svg>' +
-        '<div class="legend"><span><i data-s="background:#f7931a"></i>Supply issued <b id="lgSup">—</b></span><span><i data-s="background:#af52de"></i>Halving era <b id="lgEra">—</b></span><span><i data-s="background:#0a84ff"></i>Difficulty period <b id="lgDif">—</b></span><span id="lgDayWrap"><i data-s="background:var(--label-3)"></i>Blocks today, on a 24-hour clock</span></div></div>' +
+        '<div class="legend"><span><i data-s="background:#d9994a"></i>Supply issued <b id="lgSup">—</b></span><span><i data-s="background:#a98bc7"></i>Halving era <b id="lgEra">—</b></span><span><i data-s="background:#6a9fd4"></i>Difficulty period <b id="lgDif">—</b></span><span id="lgDayWrap"><i data-s="background:var(--label-3)"></i>Blocks today, on a 24-hour clock</span></div></div>' +
         '<div class="scrub">' +
           '<div class="scrub-row"><button class="btn icon" id="tcPrev" type="button" aria-label="One block back"><svg><use href="#i-left"/></svg></button>' +
           '<input type="range" id="tcSlider" min="0" max="1" value="1" step="1" aria-label="Rewind through blocks">' +

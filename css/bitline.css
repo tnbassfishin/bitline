@@ -1056,3 +1056,20 @@ kbd { font: 600 12px var(--font); padding: 2px 7px; border-radius: 5px; backgrou
 .dial-h { font-weight: 600; font-stretch: 112%; letter-spacing: -0.035em; }
 .dial-k { letter-spacing: .08em; text-transform: uppercase; font-size: 11px; }
 .dialcard .scrub, .dialcard .legend { padding-left: 4px; padding-right: 4px; }
+
+/* ── Craft pass: calmer Market controls, tighter heads ── */
+/* Dots mean "this is a line on the chart". Actions and drawing tools don't get one. */
+#dtools .chip::before, #rctl .chip::before, .mtools .chip::before { display: none; }
+#dtools .chip, #rctl .chip, .mtools .chip { background: transparent; color: var(--label-2); box-shadow: none; padding-left: 10px; padding-right: 10px; }
+#dtools .chip:hover, #rctl .chip:hover, .mtools .chip:hover { background: var(--fill); color: var(--label); }
+#dtools .chip[aria-pressed="true"], #rctl .chip[aria-pressed="true"] { background: var(--seg-on); color: var(--label); box-shadow: var(--seg-shadow); }
+.chartcard .bar { display: grid; gap: 8px; }
+.chartcard .bar .mtools { padding-top: 8px; border-top: 1px solid var(--sep); align-items: center; }
+/* Timeframe buttons stay inside the toolbar at 1400px */
+#tf button { padding-left: 8px; padding-right: 8px; }
+/* Overview: one loud head per group, quiet labels for the parts */
+.group-title { font-size: 20px; margin-top: 22px; }
+.section-title.sub { font-size: 11px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--label-2); }
+.group-title + .sec .sec-head { margin-top: -2px; }
+.toolbar .seg button { padding-left: 7px; padding-right: 7px; }
+#dtools .chip:first-child { margin-left: -4px; }

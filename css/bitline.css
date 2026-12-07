@@ -1413,9 +1413,9 @@ button.more-row:hover { background: var(--fill-2); }
     color: var(--accent-text, var(--accent)); background: var(--accent-soft); border-bottom: 1px solid var(--sep);
   }
 
-  /* 5-column fixed tab bar, zero horizontal overflow, 48px+ tap targets, top orange active bar */
+  /* 4-column fixed tab bar, zero horizontal overflow, 48px+ tap targets, top orange active bar */
   .tabbar {
-    display: grid; grid-template-columns: repeat(5, minmax(0, 1fr));
+    display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));
     justify-content: stretch; gap: 0; overflow: visible;
     padding: 0 4px env(safe-area-inset-bottom, 0px);
   }

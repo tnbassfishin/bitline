@@ -24,7 +24,7 @@
     { id: "price", t: "Price", d: "Price of one bitcoin", fmt: price, live: true, s: bc("market-price") },
     { id: "mcap", t: "Market cap", d: "All bitcoin at the current price", fmt: usd, s: bc("market-cap") },
     { id: "vol", t: "Exchange volume", d: "Traded per day", fmt: usd, s: bc("trade-volume") },
-    { id: "hash", t: "Hashrate", d: "Computing power securing the network", fmt: function (v) { return F.hash(v); }, s: bc("hash-rate", 1e12) },
+    { id: "hash", t: "Hashrate", d: "Computing power securing the network", fmt: function (v) { var u = ["H/s", "kH/s", "MH/s", "GH/s", "TH/s", "PH/s", "EH/s", "ZH/s"], i = 0; while (v >= 1000 && i < u.length - 1) { v /= 1000; i++; } return v.toFixed(v >= 100 ? 0 : v >= 10 ? 1 : 2) + " " + u[i]; }, s: bc("hash-rate", 1e12) },
     { id: "diff", t: "Difficulty", d: "How hard it is to find a block", fmt: num, s: bc("difficulty") },
     { id: "rev", t: "Miner revenue", d: "Rewards and fees per day", fmt: usd, s: bc("miners-revenue") },
     { id: "fees", t: "Transaction fees", d: "Total fees paid per day", fmt: usd, s: bc("transaction-fees-usd") },
@@ -44,9 +44,19 @@
 
   function fetchSeries(c) {
     var r = RANGES.filter(function (x) { return x[0] === range; })[0];
-    if (c.s.src === "ln") {
-      return B.getJSON("https://mempool.space/api/v1/lightning/statistics/" + r[2]).then(function (j) {
-        return (Array.isArray(j) ? j : []).map(function (p) {
+    if (c.s.src === "ln") { // short windows sometimes come back empty, so fall back to a longer one and trim
+      var DAYS = { "30days": 30, "90days": 90, "180days": 180, "1year": 365, "2years": 730 }[range];
+      var lv = { "30days": "3m", "90days": "3m", "180days": "6m", "1year": "1y", "2years": "2y" }[range] || "3y";
+      var get = function (iv) { return B.getJSON("https://mempool.space/api/v1/lightning/statistics/" + iv); };
+      var order = [lv, "1y", "2y", "3y"].filter(function (x, i, arr) { return arr.indexOf(x) === i; });
+      var from = DAYS ? Date.now() / 1000 - DAYS * 86400 : 0;
+      return order.reduce(function (p, iv) {
+        return p.then(function (got) {
+          if (got && got.length > 1) return got;
+          return get(iv).then(function (j) { return (Array.isArray(j) ? j : []).filter(function (q) { return +q.added >= from; }); }).catch(function () { return got; });
+        });
+      }, Promise.resolve(null)).then(function (j) {
+        return (j || []).map(function (p) {
           var v = c.s.key === "nodes" ? (p.node_count != null ? +p.node_count : (+p.tor_nodes || 0) + (+p.clearnet_nodes || 0) + (+p.unannounced_nodes || 0) + (+p.clearnet_tor_nodes || 0)) : +p[c.s.key];
           return [+p.added, v * c.s.mul];
         });
@@ -58,13 +68,33 @@
       if (v.length < 2) throw new Error("empty");
       return v;
     }).catch(function (e) {
-      if (c.id !== "hash" && c.id !== "diff") throw e;
+      if (!ALT[c.id]) throw e;
       var iv = { "30days": "1m", "90days": "3m", "180days": "6m", "1year": "1y", "2years": "2y", "5years": "3y", "10years": "3y", all: "3y" }[range];
-      return B.getJSON("https://mempool.space/api/v1/mining/hashrate/" + iv).then(function (j) {
-        return c.id === "hash" ? (j.hashrates || []).map(function (p) { return [p.timestamp, p.avgHashrate]; }) : (j.difficulty || []).map(function (p) { return [p.time, p.difficulty]; });
-      });
+      return ALT[c.id](iv);
     });
   }
+
+  // When blockchain.info is down or limited, rebuild what we can from mempool.space
+  var memo = {};
+  function ms(path, iv) {
+    var k = path + iv, hit = memo[k];
+    if (hit && Date.now() - hit.t < 60e3) return hit.p;
+    var p = B.getJSON("https://mempool.space/api/v1/mining/" + path + "/" + iv);
+    memo[k] = { t: Date.now(), p: p };
+    p.catch(function () { delete memo[k]; });
+    return p;
+  }
+  var BLOCKS_DAY = 144;
+  var ALT = {
+    hash: function (iv) { return ms("hashrate", iv).then(function (j) { return (j.hashrates || []).map(function (p) { return [p.timestamp, p.avgHashrate]; }); }); },
+    diff: function (iv) { return ms("hashrate", iv).then(function (j) { return (j.difficulty || []).map(function (p) { return [p.time, p.difficulty]; }); }); },
+    price: function (iv) { return ms("blocks/rewards", iv).then(function (j) { return j.map(function (p) { return [p.timestamp, p.USD]; }); }); },
+    mcap: function (iv) { return ms("blocks/rewards", iv).then(function (j) { return j.map(function (p) { return [p.timestamp, p.USD * B.supply(p.avgHeight) / 1e8]; }); }); },
+    supply: function (iv) { return ms("blocks/rewards", iv).then(function (j) { return j.map(function (p) { return [p.timestamp, B.supply(p.avgHeight) / 1e8]; }); }); },
+    rev: function (iv) { return ms("blocks/rewards", iv).then(function (j) { return j.map(function (p) { return [p.timestamp, p.avgRewards / 1e8 * p.USD * BLOCKS_DAY]; }); }); },
+    fees: function (iv) { return ms("blocks/fees", iv).then(function (j) { return j.map(function (p) { return [p.timestamp, p.avgFees / 1e8 * p.USD * BLOCKS_DAY]; }); }); },
+    size: function (iv) { return ms("blocks/sizes-weights", iv).then(function (j) { return (j.sizes || []).map(function (p) { return [p.timestamp, p.avgSize / 1e6]; }); }); }
+  };
   function clean(pts) {
     var out = [], last = -1;
     pts.sort(function (a, b) { return a[0] - b[0]; }).forEach(function (p) {
@@ -99,6 +129,7 @@
       st.chg.textContent = new Date(p.time * 1000).toLocaleDateString([], { month: "short", day: "numeric", year: "numeric" });
       st.chg.className = "";
     });
+    st.plot = plot; plot.setAttribute("role", "img");
     cards[c.id] = st;
     return st;
   }
@@ -109,6 +140,7 @@
     var ch = first ? (last / first - 1) * 100 : null;
     st.chg.textContent = ch == null ? "" : F.pct(ch, Math.abs(ch) >= 1000 ? 0 : 1);
     st.chg.className = ch == null ? "" : ch >= 0 ? "pos" : "neg";
+    if (st.plot) st.plot.setAttribute("aria-label", st.c.t + " chart. Latest " + st.val.textContent + (ch == null ? "" : ", " + st.chg.textContent + " over the selected range") + ".");
   }
   function paint(st) {
     var up = st.data.length > 1 && st.data[st.data.length - 1].value >= st.data[0].value;
@@ -222,7 +254,7 @@
     if (cache[key]) go(cache[key].v); else fetchSeries(c).then(function (v) { cache[key] = { t: Date.now(), v: v }; if (cmpId === c.id) go(v); }).catch(function () { B.toast("Couldn't load that chart."); });
   }
   function expand(id) {
-    bigId = id; cmpId = "";
+    bigId = id; cmpId = ""; B.setHash("chart/" + id + "/" + range);
     var st = cards[id], b = ensureBig();
     $("cbTitle").textContent = st.c.t + " · " + RANGES.filter(function (r) { return r[0] === range; })[0][1];
     $("cbCmp").innerHTML = '<option value="">None</option>' + CHARTS.filter(function (c) { return c.id !== id; }).map(function (c) { return '<option value="' + c.id + '">' + esc(c.t) + '</option>'; }).join("");
@@ -231,6 +263,29 @@
     b.main.setData(st.data); paintBig(); showCmp(); legend();
     setTimeout(function () { b.chart.timeScale().fitContent(); }, 50);
   }
+  B.routes.chart = function (id, r) {
+    var c = CHARTS.filter(function (x) { return x.id === id; })[0];
+    if (!c) return;
+    if (r && r !== range && RANGES.some(function (x) { return x[0] === r; })) {
+      range = r; B.save({ chRange: range });
+      [].forEach.call(seg.querySelectorAll("button"), function (x) { x.setAttribute("aria-pressed", String(x.dataset.r === range)); });
+    }
+    B.go("charts", true);
+    load(c).then(function () { if (cards[id].data.length) expand(id); });
+  };
+  function download(name, blob) {
+    var a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name;
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 2000);
+  }
+  $("cbCsv").addEventListener("click", function () {
+    var st = cards[bigId]; if (!st) return;
+    var rows = ["date,value"].concat(st.data.map(function (p) { return new Date(p.time * 1000).toISOString() + "," + p.value; }));
+    download("bitline-" + bigId + "-" + range + ".csv", new Blob([rows.join("\n")], { type: "text/csv" }));
+  });
+  $("cbPng").addEventListener("click", function () {
+    if (!big) return;
+    big.chart.takeScreenshot().toBlob(function (b) { if (b) download("bitline-" + bigId + "-" + range + ".png", b); });
+  });
   $("cbLog").addEventListener("change", paintBig);
   $("cbCmp").addEventListener("change", function () { cmpId = this.value; showCmp(); });
 

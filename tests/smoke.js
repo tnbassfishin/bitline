@@ -11,6 +11,9 @@ const mocks = [
   [/kraken\.com\/0\/public\/OHLC/, () => ({ error: [], result: { XXBTZUSD: Array.from({ length: 300 }, (_, i) => [now - (300 - i) * 3600, "60000", "60100", "59900", String(60000 + i * 3), "60000", "5", 10]), last: 1 } })],
   [/kraken\.com\/0\/public\/Ticker/, () => ({ error: [], result: { XXBTZUSD: { c: ["60000", "1"] }, XXBTZEUR: { c: ["55000", "1"] } } })],
   [/api\.blockchain\.info\/charts\//, () => ({ values: daily(200) })],
+  [/mempool\.space\/api\/v1\/mining\/blocks\/rewards/, () => daily(120).map((p, i) => ({ avgHeight: 900000 + i * 144, timestamp: p.x, avgRewards: 3.2e8, USD: p.y }))],
+  [/mempool\.space\/api\/v1\/mining\/blocks\/fees/, () => daily(120).map((p, i) => ({ avgHeight: 900000 + i * 144, timestamp: p.x, avgFees: 2e6, USD: p.y }))],
+  [/mempool\.space\/api\/v1\/mining\/blocks\/sizes-weights/, () => ({ sizes: daily(120).map((p, i) => ({ avgHeight: 900000 + i * 144, timestamp: p.x, avgSize: 1.5e6 })), weights: [] })],
   [/api\.blockchain\.info\/stats/, () => ({})],
   [/mempool\.space\/api\/v1\/blocks/, () => Array.from({ length: 15 }, (_, i) => block(979100 - i))],
   [/mempool\.space\/api\/v1\/lightning\/statistics/, () => Array.from({ length: 50 }, (_, i) => ({ added: now - (50 - i) * 86400, total_capacity: 4e11, channel_count: 5e4, tor_nodes: 7e3, clearnet_nodes: 4e3, unannounced_nodes: 2e3, clearnet_tor_nodes: 1e3 }))],
@@ -63,6 +66,31 @@ const mocks = [
   await page.keyboard.press("Control+4"); await page.waitForTimeout(400);
   await page.fill("#search", "bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq"); await page.press("#search", "Enter"); await page.waitForTimeout(800);
   checks.push(["address lookup", (await page.textContent("#detailBody")).includes("Total received")]);
+  // links: a shared URL opens the right page, chart and sheet
+  await page.goto(`http://localhost:${port}/index.html#/mempool`); await page.waitForTimeout(800);
+  checks.push(["link opens a page", await page.evaluate(() => Bitline.view === "mempool")]);
+  await page.goto(`http://localhost:${port}/index.html#/chart/hash/1year`); await page.waitForTimeout(3500);
+  checks.push(["link opens an expanded chart", await page.evaluate(() => Bitline.view === "charts" && document.getElementById("chartBig").classList.contains("on"))]);
+  const [dl] = await Promise.all([page.waitForEvent("download"), page.click("#cbCsv")]);
+  checks.push(["chart CSV downloads", /\.csv$/.test(dl.suggestedFilename())]);
+  await page.keyboard.press("Escape"); await page.waitForTimeout(300);
+  checks.push(["closing a sheet resets the link", (await page.evaluate(() => location.hash)) === "#/charts"]);
+  await page.goto(`http://localhost:${port}/index.html#/address/bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq`); await page.waitForTimeout(1500);
+  checks.push(["link opens an address", (await page.textContent("#detailBody")).includes("Total received")]);
+  await page.click("[data-watch-addr]"); await page.waitForTimeout(500);
+  checks.push(["address can be watched", await page.evaluate(() => (JSON.parse(localStorage.getItem("bitline") || "{}").netAlerts || []).length > 0)]);
+  // with blockchain.info down, the charts that have a mempool.space fallback still load
+  const down = await browser.newPage({ viewport: { width: 1400, height: 1000 } });
+  await down.addInitScript(() => { window.WebSocket = function () { this.close = () => {}; this.send = () => {}; }; });
+  await down.route(/^https?:\/\/(?!localhost|127\.0\.0\.1)/, route => {
+    const u = route.request().url();
+    const m = /blockchain\.info/.test(u) ? null : mocks.find(x => x[0].test(u));
+    if (!m) return route.abort();
+    route.fulfill({ contentType: "application/json", headers: { "access-control-allow-origin": "*" }, body: JSON.stringify(m[1]()) });
+  });
+  await down.goto(`http://localhost:${port}/index.html#/charts`); await down.waitForTimeout(5000);
+  const loaded = await down.locator(".cc:not(.net) .cc-msg[style*='none']").count();
+  checks.push(["8+ charts load without blockchain.info (" + loaded + ")", loaded >= 8]);
   await browser.close(); server.close();
   let bad = errors.length;
   checks.forEach(([n, ok]) => { console.log((ok ? "ok   " : "FAIL ") + n); if (!ok) bad++; });

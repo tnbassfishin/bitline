@@ -803,3 +803,8 @@ button.cube:hover, button.cube:hover { background: linear-gradient(to top, var(-
 .fb { flex: 1; height: 100%; display: flex; align-items: flex-end; }
 .fb u { display: block; width: 100%; border-radius: 3px 3px 0 0; text-decoration: none; }
 @media (max-width: 640px) { .bar-row { grid-template-columns: 80px 1fr 48px; } .bar-row .bc { display: none; } }
+@media (max-width: 640px) {
+  #chartBig .sheet-head { flex-wrap: wrap; row-gap: 8px; }
+  #chartBig .cb-tools { order: 3; width: 100%; margin: 0; flex-wrap: wrap; gap: 10px 14px; }
+  #cbPlot { height: 52vh; }
+}

@@ -177,7 +177,7 @@
   }
 
   function showBlock(b) {
-    shown = b;
+    shown = b; B.setHash("block/" + b.height);
     var x = b.extras || {}, tip = B.tip ? B.tip.height : b.height;
     $("detailTitle").textContent = "Block";
     var conf = tip - b.height + 1;
@@ -205,7 +205,7 @@
   }
 
   function showTx(t) {
-    shown = null;
+    shown = null; B.setHash("tx/" + t.txid);
     $("detailTitle").textContent = "Transaction";
     $("dPrev").hidden = $("dNext").hidden = true;
     var vsize = t.weight ? t.weight / 4 : t.size;
@@ -224,14 +224,14 @@
       field("Outputs", F.int((t.vout || []).length)) +
       '</div>' +
       '<div class="hash"><code class="selectable">' + esc(t.txid) + '</code><button class="btn icon" type="button" data-copy="' + esc(t.txid) + '" aria-label="Copy transaction ID"><svg><use href="#i-copy"/></svg></button></div>' +
-      '<div class="sheet-actions">' + (st.confirmed ? '<button class="btn" type="button" data-goto="' + st.block_height + '">Open block ' + F.int(st.block_height) + '</button>' : "") +
+      '<div class="sheet-actions">' + (st.confirmed ? '<button class="btn" type="button" data-goto="' + st.block_height + '">Open block ' + F.int(st.block_height) + '</button>' : '<button class="btn" type="button" data-watch-tx="' + esc(t.txid) + '">Notify when confirmed</button>') +
       '<span class="tb-space"></span><a class="btn" href="https://mempool.space/tx/' + esc(t.txid) + '" target="_blank" rel="noopener">View on mempool.space<svg><use href="#i-out"/></svg></a></div>';
     $("detailBody").innerHTML = html;
     B.openSheet("detail");
   }
 
   function showAddress(a, st, txs) {
-    shown = null;
+    shown = null; B.setHash("address/" + a);
     $("detailTitle").textContent = "Address";
     $("dPrev").hidden = $("dNext").hidden = true;
     var c = st.chain_stats, m = st.mempool_stats;
@@ -251,7 +251,7 @@
       field("Transactions", F.int(c.tx_count + m.tx_count)) + field("Unspent outputs", F.int(c.funded_txo_count - c.spent_txo_count)) + '</div>' +
       '<div class="hash"><code class="selectable">' + esc(a) + '</code><button class="btn icon" type="button" data-copy="' + esc(a) + '" aria-label="Copy address"><svg><use href="#i-copy"/></svg></button></div>' +
       (rows ? '<div class="sec-head" style="margin-top:14px"><h2 class="section-title">Latest transactions</h2></div><div class="atxs">' + rows + '</div>' : "") +
-      '<div class="sheet-actions"><span class="tb-space"></span><a class="btn" href="https://mempool.space/address/' + esc(a) + '" target="_blank" rel="noopener">View on mempool.space<svg><use href="#i-out"/></svg></a></div>';
+      '<div class="sheet-actions"><button class="btn" type="button" data-watch-addr="' + esc(a) + '">Notify on new activity</button><span class="tb-space"></span><a class="btn" href="https://mempool.space/address/' + esc(a) + '" target="_blank" rel="noopener">View on mempool.space<svg><use href="#i-out"/></svg></a></div>';
     B.openSheet("detail");
   }
   function openAddress(a) {
@@ -268,6 +268,9 @@
     C.blockByHeight(h).then(showBlock).catch(function () { fail("Couldn't find block " + F.int(h) + "."); });
   }
   B.openHeight = openHeight;
+  B.routes.block = function (h) { if (/^\d{1,8}$/.test(h)) openHeight(+h); };
+  B.routes.tx = function (id) { if (/^[0-9a-fA-F]{64}$/.test(id)) { showLoading("Transaction"); C.tx(id.toLowerCase()).then(showTx).catch(function () { fail("Couldn't load that transaction."); }); } };
+  B.routes.address = function (a) { openAddress(a); };
   B.openBlock = function (b) {
     if (b && b.id) { showLoading("Block"); C.blockByHash(b.id).then(showBlock).catch(function () { showBlock(b); }); }
   };
@@ -275,6 +278,10 @@
   $("detailBody").addEventListener("click", function (e) {
     var c = e.target.closest("[data-copy]");
     if (c) { B.copy(c.dataset.copy); return; }
+    var wt = e.target.closest("[data-watch-tx]");
+    if (wt) { B.watch.tx(wt.dataset.watchTx); return; }
+    var wa = e.target.closest("[data-watch-addr]");
+    if (wa) { B.watch.addr(wa.dataset.watchAddr); return; }
     var tx = e.target.closest("[data-tx]");
     if (tx) { showLoading("Transaction"); C.tx(tx.dataset.tx).then(showTx).catch(function () { fail("Couldn't load that transaction."); }); return; }
     var g = e.target.closest("[data-goto]");

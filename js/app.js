@@ -12,9 +12,10 @@
   };
 
   // ── Views ──
-  function go(view) {
+  function go(view, fromHash) {
     if (!VIEWS[view]) view = "overview";
     B.view = view;
+    if (!fromHash && location.hash !== "#/" + view) { try { history.pushState(null, "", "#/" + view); } catch (e) {} }
     Object.keys(VIEWS).forEach(function (v) { $("v-" + v).hidden = v !== view; });
     [].forEach.call(document.querySelectorAll("[data-view]"), function (b) {
       if (b.dataset.view === view) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current");
@@ -26,6 +27,17 @@
     B.emit("view", view);
   }
   B.go = go;
+
+  // ── Links: #/charts, #/block/900000, #/tx/<id>, #/address/<a>, #/chart/hash/1year ──
+  B.setHash = function (path) { try { history.replaceState(null, "", "#/" + path); } catch (e) {} };
+  function route() {
+    var parts = location.hash.replace(/^#\/?/, "").split("/").map(decodeURIComponent), head = parts[0];
+    if (!head) return false;
+    if (VIEWS[head]) { closeClock(); B.closeSheet(true); go(head, true); return true; }
+    if (B.routes[head] && parts[1]) { B.routes[head](parts[1], parts[2]); return true; }
+    return false;
+  }
+  window.addEventListener("popstate", route);
   [].forEach.call(document.querySelectorAll("[data-view]"), function (b) {
     b.addEventListener("click", function () { go(b.dataset.view); });
   });
@@ -40,8 +52,9 @@
     var f = s.querySelector("input, [data-close]");
     if (f) setTimeout(function () { f.focus(); }, 30);
   };
-  B.closeSheet = function () {
+  B.closeSheet = function (keepHash) {
     var open = document.querySelectorAll(".scrim.on");
+    if (open.length && keepHash !== true && B.view) B.setHash(B.view);
     [].forEach.call(open, function (o) { o.classList.remove("on"); });
     if (open.length && lastFocus && lastFocus.focus) lastFocus.focus();
   };
@@ -148,7 +161,11 @@
 
   // ── Start ──
   var saved = B.load();
-  go(saved.view || "overview");
+  go(saved.view || "overview", true);
+  var first = location.hash.replace(/^#\/?/, "").split("/")[0];
+  if (VIEWS[first]) go(first, true);
+  else if (first && B.routes[first]) { go(saved.view || "overview", true); route(); }
+  else B.setHash(B.view);
   function thumbs() { B.thumb && (B.thumb($("tf")), B.thumb($("tabs"))); }
   window.addEventListener("resize", thumbs);
   setTimeout(thumbs, 300);

@@ -1,0 +1,42 @@
+/* Bitline command palette (⌘K): jump to a page or chart, search the chain, change a setting. */
+(function () {
+  "use strict";
+  var B = window.Bitline, $ = B.$, esc = B.esc;
+  var items = [], shown = [], sel = 0;
+
+  function build(q) {
+    var out = [], t = q.trim(), raw = t.replace(/[,\s]/g, "");
+    if (/^\d{1,8}$/.test(raw)) out.push({ label: "Open block " + Number(raw).toLocaleString(), hint: "Search", run: function () { B.go("blocks"); B.search(raw); } });
+    else if (/^[0-9a-fA-F]{64}$/.test(raw)) out.push({ label: "Look up " + raw.slice(0, 12) + "…", hint: "Block or transaction", run: function () { B.go("blocks"); B.search(raw); } });
+    else if (/^(bc1|BC1)[0-9a-zA-Z]{11,87}$/.test(raw) || /^[13][a-km-zA-HJ-NP-Z1-9]{25,34}$/.test(raw)) out.push({ label: "Look up address " + raw.slice(0, 12) + "…", hint: "Address", run: function () { B.go("blocks"); B.search(raw); } });
+    var pages = [["overview", "Overview"], ["timechain", "Timechain"], ["market", "Market"], ["blocks", "Blocks"], ["mempool", "Mempool"], ["charts", "Charts"], ["portfolio", "Portfolio"], ["calc", "Calculators"]];
+    pages.forEach(function (p) { out.push({ label: p[1], hint: "Page", run: function () { B.go(p[0]); } }); });
+    (B.chartList || []).forEach(function (c) { out.push({ label: c.title + " chart", hint: "Chart", run: function () { B.routes.chart(c.id); } }); });
+    out.push({ label: "Block Clock", hint: "Tool", run: function () { B.command("clock"); } });
+    out.push({ label: "Alerts", hint: "Tool", run: function () { B.command("alerts"); } });
+    out.push({ label: "Turn block sound " + ($("sndBtn") && $("sndBtn").classList.contains("off") ? "on" : "off"), hint: "Setting", run: function () { $("sndBtn").click(); } });
+    (B.currencies || []).forEach(function (c) { out.push({ label: "Show amounts in " + c, hint: "Currency", run: function () { B.setCurrency(c); } }); });
+    if (!t) return out.filter(function (x) { return x.hint === "Page" || x.hint === "Tool"; });
+    var words = t.toLowerCase().split(/\s+/);
+    return out.filter(function (x) { var l = (x.label + " " + x.hint).toLowerCase(); return words.every(function (w) { return l.indexOf(w) >= 0; }); })
+      .sort(function (a, b) { return (b.label.toLowerCase().indexOf(words[0]) === 0) - (a.label.toLowerCase().indexOf(words[0]) === 0); });
+  }
+  function paint() {
+    $("palList").innerHTML = shown.length ? shown.map(function (x, i) {
+      return '<div class="pal-row" role="option" id="pal' + i + '" aria-selected="' + (i === sel) + '" data-i="' + i + '"><span>' + esc(x.label) + '</span><em>' + esc(x.hint) + '</em></div>';
+    }).join("") : '<div class="pal-empty">Nothing matches. Try a block number, a page name or a chart name.</div>';
+    $("palIn").setAttribute("aria-activedescendant", shown.length ? "pal" + sel : "");
+    var el = $("pal" + sel); if (el && el.scrollIntoView) el.scrollIntoView({ block: "nearest" });
+  }
+  function update() { shown = build($("palIn").value).slice(0, 30); sel = 0; paint(); }
+  function run(i) { var x = shown[i]; if (!x) return; B.closeSheet(); setTimeout(x.run, 30); }
+
+  B.openPalette = function () { $("palIn").value = ""; update(); B.openSheet("palette"); setTimeout(function () { $("palIn").focus(); }, 40); };
+  $("palIn").addEventListener("input", update);
+  $("palIn").addEventListener("keydown", function (e) {
+    if (e.key === "ArrowDown") { e.preventDefault(); sel = Math.min(shown.length - 1, sel + 1); paint(); }
+    else if (e.key === "ArrowUp") { e.preventDefault(); sel = Math.max(0, sel - 1); paint(); }
+    else if (e.key === "Enter") { e.preventDefault(); run(sel); }
+  });
+  $("palList").addEventListener("click", function (e) { var r = e.target.closest("[data-i]"); if (r) run(+r.dataset.i); });
+})();

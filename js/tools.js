@@ -1,0 +1,217 @@
+/* Bitline tools: portfolio (kept only in this browser) and calculators: what-if, fees, mining and a share card. */
+(function () {
+  "use strict";
+  var B = window.Bitline, C = B.chain, S = B.stats, $ = B.$, F = B.fmt, esc = B.esc;
+  function num(id) { var v = parseFloat(String(($(id) || {}).value || "").replace(/,/g, "")); return isNaN(v) ? NaN : v; }
+  function today() { return new Date().toISOString().slice(0, 10); }
+  function ts(d) { return Date.parse(d + "T12:00:00Z") / 1000; }
+  function money(usd) { return F.usd(usd); }              // converted to the display currency
+  function cls(n) { return n > 0 ? "pos" : n < 0 ? "neg" : ""; }
+  function sgn(n, f) { return (n > 0 ? "+" : n < 0 ? "−" : "") + f(Math.abs(n)); }
+  function lineChart(series, w, h) { // series: [{pts:[[t,v]], color, area}] → svg string
+    var all = [].concat.apply([], series.map(function (s) { return s.pts; }));
+    if (all.length < 2) return "";
+    var t0 = Math.min.apply(null, all.map(function (p) { return p[0]; })), t1 = Math.max.apply(null, all.map(function (p) { return p[0]; }));
+    var v1 = Math.max.apply(null, all.map(function (p) { return p[1]; })) * 1.05 || 1;
+    function X(t) { return (t - t0) / (t1 - t0 || 1) * w; } function Y(v) { return h - v / v1 * h; }
+    return '<svg viewBox="0 0 ' + w + ' ' + h + '" preserveAspectRatio="none" class="tl-svg" aria-hidden="true">' + series.map(function (s) {
+      var d = s.pts.map(function (p, i) { return (i ? "L" : "M") + X(p[0]).toFixed(1) + " " + Y(p[1]).toFixed(1); }).join("");
+      return (s.area ? '<path d="' + d + "L" + w + " " + h + "L0 " + h + 'Z" fill="' + s.color + '" opacity=".14"/>' : "") + '<path d="' + d + '" fill="none" stroke="' + s.color + '" stroke-width="2" vector-effect="non-scaling-stroke" stroke-linejoin="round"/>';
+    }).join("") + '</svg>';
+  }
+  function field(id, label, extra) { return '<label class="fld"><span>' + label + '</span>' + extra.replace("ID", id) + '</label>'; }
+  function stat(label, value, sub, c) { return '<div class="stat2"><span>' + label + '</span><b class="' + (c || "") + '">' + value + '</b>' + (sub ? '<em>' + sub + '</em>' : "") + '</div>'; }
+
+  /* ───────────── Portfolio ───────────── */
+  var pf = Array.isArray(B.load().portfolio) ? B.load().portfolio : [];
+  function pfSave() { B.save({ portfolio: pf }); }
+  var vp = $("v-portfolio");
+  vp.innerHTML = '<div class="stack"><section class="card"><div class="card-head"><h2>Your holdings</h2><span class="muted">Stored only in this browser. Nothing is sent anywhere.</span></div><div class="stat-row" id="pfStats"></div></section>' +
+    '<section class="card"><div class="card-head"><h2>Add a transaction</h2><span class="muted" id="pfHint"></span></div><form class="form" id="pfForm" autocomplete="off">' +
+    field("pfType", "Type", '<select id="ID"><option value="buy">Bought</option><option value="sell">Sold</option></select>') +
+    field("pfDate", "Date", '<input id="ID" type="date" max="' + today() + '" value="' + today() + '">') +
+    field("pfAmt", "Amount", '<input id="ID" type="text" inputmode="decimal" placeholder="0.01" aria-describedby="pfHint">') +
+    field("pfUnit", "Unit", '<select id="ID"><option value="btc">BTC</option><option value="sat">sats</option></select>') +
+    field("pfPrice", "Price per bitcoin (USD)", '<input id="ID" type="text" inputmode="decimal" placeholder="Filled in from history">') +
+    '<button class="btn primary" type="submit">Add</button></form></section>' +
+    '<section class="card"><div class="card-head"><h2>Transactions</h2><div class="pf-tools"><button class="btn" id="pfExport" type="button">Export</button><label class="btn" for="pfImport">Import</label><input id="pfImport" type="file" accept="application/json" hidden></div></div><div id="pfList"></div></section></div>';
+
+  function holdings() {
+    var btc = 0, spent = 0, bought = 0, boughtBtc = 0;
+    pf.forEach(function (e) { btc += e.btc; if (e.btc > 0) { bought += e.btc * e.price; boughtBtc += e.btc; } spent += e.btc * e.price; });
+    return { btc: btc, net: spent, avg: boughtBtc ? bought / boughtBtc : null };
+  }
+  function pfRender() {
+    var h = holdings(), p = B.spot(), val = p ? h.btc * p : null, pl = val != null ? val - h.net : null;
+    $("pfStats").innerHTML = pf.length ? stat("Holdings", +h.btc.toFixed(8) + " BTC", F.int(Math.round(h.btc * 1e8)) + " sats") +
+      stat("Value today", val != null ? money(val) : "—", p ? "at " + F.usd0(p) + " per bitcoin" : "") +
+      stat("Net invested", money(h.net), "bought minus sold") +
+      stat("Profit or loss", pl != null ? sgn(pl, money) : "—", pl != null && h.net > 0 ? F.pct(pl / h.net * 100, 1) : "", cls(pl)) +
+      stat("Average buy price", h.avg ? F.usd0(h.avg) : "—", "per bitcoin") : '<div class="empty">Add what you bought or sold below to see its value, profit and average price.</div>';
+    $("pfList").innerHTML = pf.length ? '<div class="tbl-x"><table class="table"><thead><tr><th>Date</th><th>Type</th><th class="r">Amount</th><th class="r hide-s">Price</th><th class="r hide-s">Now</th><th></th></tr></thead><tbody>' +
+      pf.slice().sort(function (a, b) { return b.date < a.date ? -1 : 1; }).map(function (e) {
+        var now = p ? (p / e.price - 1) * 100 * (e.btc > 0 ? 1 : -1) : null;
+        return '<tr><td>' + esc(e.date) + '</td><td>' + (e.btc > 0 ? "Bought" : "Sold") + '</td><td class="r">' + F.fixed(Math.abs(e.btc), 8) + ' BTC</td><td class="r hide-s">' + F.usd0(e.price) + '</td><td class="r hide-s ' + cls(now) + '">' + (now != null ? F.pct(now, 1) : "—") + '</td><td class="r"><button class="btn icon" data-del="' + esc(e.id) + '" type="button" aria-label="Remove this transaction">×</button></td></tr>';
+      }).join("") + '</tbody></table></div>' : "";
+    $("pfHint").textContent = "Prices are in US dollars, as that is what history is recorded in.";
+  }
+  function fillPrice() {
+    var d = $("pfDate").value, p = d && S.priceAt && S.priceAt(ts(d));
+    if (d === today() && B.spot()) p = B.spot();
+    $("pfPrice").placeholder = p ? "Around " + F.usd0(p) + " that day" : "Price in USD";
+    return p;
+  }
+  $("pfDate").addEventListener("change", fillPrice);
+  $("pfForm").addEventListener("submit", function (e) {
+    e.preventDefault();
+    var amt = num("pfAmt"), price = num("pfPrice"), d = $("pfDate").value;
+    if (!(amt > 0)) { B.toast("Enter an amount."); return; }
+    if (!(price > 0)) price = fillPrice();
+    if (!(price > 0)) { B.toast("Enter the price you paid per bitcoin."); return; }
+    var btc = $("pfUnit").value === "sat" ? amt / 1e8 : amt;
+    pf.push({ id: String(Date.now()) + Math.floor(Math.random() * 1e3), date: d || today(), btc: $("pfType").value === "sell" ? -btc : btc, price: price });
+    pfSave(); $("pfAmt").value = ""; $("pfPrice").value = ""; pfRender();
+  });
+  $("pfList").addEventListener("click", function (e) {
+    var b = e.target.closest("[data-del]"); if (!b) return;
+    pf = pf.filter(function (x) { return x.id !== b.dataset.del; }); pfSave(); pfRender();
+  });
+  $("pfExport").addEventListener("click", function () {
+    var a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([JSON.stringify(pf, null, 2)], { type: "application/json" }));
+    a.download = "bitline-portfolio.json"; document.body.appendChild(a); a.click(); a.remove();
+  });
+  $("pfImport").addEventListener("change", function () {
+    var f = this.files[0]; if (!f) return;
+    f.text().then(function (t) {
+      var j = JSON.parse(t);
+      if (!Array.isArray(j) || !j.every(function (x) { return x && x.btc && x.price > 0 && /^\d{4}-\d\d-\d\d$/.test(x.date); })) throw 0;
+      pf = j.map(function (x, i) { return { id: String(x.id || Date.now() + i), date: x.date, btc: +x.btc, price: +x.price }; }); pfSave(); pfRender(); B.toast("Imported " + pf.length + " transactions.");
+    }).catch(function () { B.toast("That file isn't a Bitline portfolio."); });
+    this.value = "";
+  });
+
+  /* ───────────── Calculators ───────────── */
+  var vc = $("v-calc");
+  vc.innerHTML = '<div class="stack">' +
+    '<section class="card"><div class="card-head"><h2>What if you had bought</h2><span class="muted">Uses daily prices in US dollars</span></div><form class="form" id="wiForm" autocomplete="off">' +
+    field("wiMode", "How", '<select id="ID"><option value="dca">A little at a time</option><option value="lump">All at once</option></select>') +
+    field("wiAmt", "Amount in USD", '<input id="ID" type="text" inputmode="decimal" value="50">') +
+    field("wiEvery", "How often", '<select id="ID"><option value="7">Every week</option><option value="14">Every 2 weeks</option><option value="30">Every month</option><option value="1">Every day</option></select>') +
+    field("wiStart", "Starting", '<input id="ID" type="date" value="2018-01-01" max="' + today() + '">') +
+    '</form><div class="stat-row" id="wiOut"></div><div class="tl" id="wiChart"></div><p class="note" style="padding:0 18px 14px">A look at the past. It doesn\'t predict the future, and ignores fees and taxes.</p></section>' +
+    '<section class="card"><div class="card-head"><h2>What a transaction costs</h2><span class="muted" id="feNote">Fees right now</span></div><form class="form" id="feForm" autocomplete="off">' +
+    field("feKind", "Transaction", '<select id="ID"><option value="141">Send, 1 input, 2 outputs (SegWit)</option><option value="154">Send, Taproot</option><option value="226">Send, legacy address</option><option value="400">Consolidate several coins</option><option value="custom">My own size</option></select>') +
+    field("feSize", "Size in vB", '<input id="ID" type="text" inputmode="numeric" value="141">') +
+    '</form><div class="stat-row" id="feOut"></div><h3 class="sub-title">Cheapest times, last 24 hours</h3><div id="feHours" class="fh"></div></section>' +
+    '<section class="card"><div class="card-head"><h2>Mining profit</h2><span class="muted">An estimate from today\'s network</span></div><form class="form" id="mnForm" autocomplete="off">' +
+    field("mnHash", "Your hashrate (TH/s)", '<input id="ID" type="text" inputmode="decimal" value="200">') +
+    field("mnPower", "Power (watts)", '<input id="ID" type="text" inputmode="decimal" value="3500">') +
+    field("mnPrice", "Electricity per kWh (<span id=\'mnCur\'>USD</span>)", '<input id="ID" type="text" inputmode="decimal" value="0.08">') +
+    field("mnPool", "Pool fee (%)", '<input id="ID" type="text" inputmode="decimal" value="2">') +
+    '</form><div class="stat-row" id="mnOut"></div><p class="note" style="padding:0 18px 14px">Ignores hardware cost, difficulty changes and price swings.</p></section>' +
+    '<section class="card"><div class="card-head"><h2>Share card</h2><span class="muted">A picture of today, ready to post</span></div><div class="shr"><canvas id="shCanvas" width="1200" height="630" aria-label="Preview of the share card"></canvas><div class="shr-actions"><button class="btn primary" id="shSave" type="button">Download image</button><button class="btn" id="shShare" type="button" hidden>Share</button></div></div></section></div>';
+
+  /* What if */
+  function whatIf() {
+    var h = S.history; if (!h || h.length < 100) { $("wiOut").innerHTML = '<div class="empty">Waiting for the price history…</div>'; return; }
+    var amt = num("wiAmt"), start = ts($("wiStart").value), every = +$("wiEvery").value, lump = $("wiMode").value === "lump";
+    $("wiEvery").closest(".fld").style.display = lump ? "none" : "";
+    if (!(amt > 0) || !(start > 0)) { $("wiOut").innerHTML = '<div class="empty">Enter an amount and a start date.</div>'; return; }
+    if (start < h[0][0]) start = h[0][0];
+    var stepS = every * 86400, now = h[h.length - 1][0], btc = 0, inv = 0, pts = [], inv_pts = [], next = start, i = 0;
+    for (var t = start; t <= now; t += 86400 * (lump ? 1 : 1)) {
+      if (t >= next && (!lump || inv === 0)) { var pr = S.priceAt(t); if (pr) { btc += amt / pr; inv += amt; } next += lump ? 1e12 : stepS; }
+      var p = S.priceAt(t); if (p && inv) { pts.push([t, btc * p]); inv_pts.push([t, inv]); }
+    }
+    if (!inv) { $("wiOut").innerHTML = '<div class="empty">No prices that early.</div>'; return; }
+    var cur = B.spot() || h[h.length - 1][1], val = btc * cur, gain = val - inv;
+    pts.push([now, val]); inv_pts.push([now, inv]);
+    $("wiOut").innerHTML = stat("Put in", F.usdRaw0(inv), lump ? "once" : F.int(Math.round(inv / amt)) + " purchases") + stat("Bitcoin stacked", F.fixed(btc, 6) + " BTC", F.int(Math.round(btc * 1e8)) + " sats") +
+      stat("Worth today", F.usdRaw0(val), B.cur.code !== "USD" ? "about " + F.usd0(val) : "") + stat("Result", sgn(gain, F.usdRaw0), F.pct(gain / inv * 100, 0), cls(gain)) + stat("Average price", F.usdRaw0(inv / btc), "per bitcoin");
+    $("wiChart").innerHTML = lineChart([{ pts: pts, color: "var(--up)", area: true }, { pts: inv_pts, color: "var(--label-3)" }], 800, 160) + '<div class="tl-key"><span><i style="background:var(--up)"></i>Value</span><span><i style="background:var(--label-3)"></i>Put in</span></div>';
+  }
+  ["wiMode", "wiAmt", "wiEvery", "wiStart"].forEach(function (id) { $(id).addEventListener("input", whatIf); $(id).addEventListener("change", whatIf); });
+
+  /* Fee helper */
+  function feeCalc() {
+    var kind = $("feKind").value; if (kind !== "custom") $("feSize").value = kind;
+    var size = num("feSize"), f = C.fees, p = B.spot();
+    if (!f) { $("feOut").innerHTML = '<div class="empty">Waiting for fee rates…</div>'; return; }
+    if (!(size > 0)) { $("feOut").innerHTML = '<div class="empty">Enter a size.</div>'; return; }
+    $("feOut").innerHTML = [["Next block", f.fastestFee], ["Within 30 minutes", f.halfHourFee], ["Within an hour", f.hourFee], ["No rush", f.economyFee]].map(function (r) {
+      var sats = r[1] * size;
+      return stat(r[0], F.int(Math.ceil(sats)) + " sats", (p ? F.usdSmall(sats / 1e8 * p) + " · " : "") + F.rate(r[1]) + " sat/vB");
+    }).join("");
+  }
+  function hours() {
+    var day = B.day ? B.day() : { blocks: [] }, by = {};
+    day.blocks.forEach(function (b) { var x = b.extras || {}; if (x.medianFee == null) return; var h = new Date(b.timestamp * 1000).getHours(); (by[h] = by[h] || []).push(x.medianFee); });
+    var keys = Object.keys(by); if (keys.length < 6) { $("feHours").innerHTML = '<div class="empty">Open the Blocks page once to load the last day of blocks.</div>'; return; }
+    var avg = {}; keys.forEach(function (k) { avg[k] = by[k].reduce(function (a, b) { return a + b; }, 0) / by[k].length; });
+    var max = Math.max.apply(null, keys.map(function (k) { return avg[k]; })) || 1, best = keys.sort(function (a, b) { return avg[a] - avg[b]; })[0];
+    var h12 = new Intl.DateTimeFormat([], { hour: "numeric" }).resolvedOptions().hour12;
+    $("feHours").innerHTML = '<div class="fbars" style="margin:10px 18px 0">' + Array.from({ length: 24 }, function (_, h) {
+      var v = avg[h]; return '<div class="fb' + (String(h) === best ? " best" : "") + '" title="' + esc((h12 ? ((h % 12) || 12) + (h < 12 ? " AM" : " PM") : h + ":00") + (v != null ? ": " + F.rate(v) + " sat/vB median" : ": no data")) + '"><u style="height:' + (v != null ? Math.max(2, v / max * 100) : 0) + '%;background:' + (v != null ? B.feeColor(v) : "transparent") + '"></u></div>';
+    }).join("") + '</div><div class="hist-foot" style="margin:6px 18px 12px"><span>12 AM</span><span>Cheapest so far: around ' + esc(h12 ? ((best % 12) || 12) + (best < 12 ? " AM" : " PM") : best + ":00") + ' (' + F.rate(avg[best]) + ' sat/vB)</span><span>11 PM</span></div>';
+  }
+  $("feKind").addEventListener("change", feeCalc); $("feSize").addEventListener("input", function () { $("feKind").value = "custom"; feeCalc(); });
+
+  /* Mining profit */
+  function mining() {
+    var th = num("mnHash"), w = num("mnPower"), kwhLocal = num("mnPrice"), fee = num("mnPool") || 0;
+    $("mnCur").textContent = B.cur.code;
+    if (!C.hr || !B.tip || !B.spot()) { $("mnOut").innerHTML = '<div class="empty">Waiting for network data…</div>'; return; }
+    if (!(th > 0) || !(w >= 0) || !(kwhLocal >= 0)) { $("mnOut").innerHTML = '<div class="empty">Enter your hashrate, power and electricity price.</div>'; return; }
+    var blocks = C.blocks.slice(0, 40), avgFees = blocks.reduce(function (s, b) { return s + ((b.extras && b.extras.totalFees) || 0); }, 0) / (blocks.length || 1);
+    var reward = (B.subsidy(B.tip.height + 1) + avgFees) / 1e8, share = th * 1e12 / C.hr.hashrate, p = B.spot();
+    var btcDay = share * 144 * reward * (1 - fee / 100), revDay = btcDay * p, kwhUsd = kwhLocal / B.cur.rate, cost = w / 1000 * 24 * kwhUsd, profit = revDay - cost;
+    var breakKwh = w > 0 ? revDay / (w / 1000 * 24) * B.cur.rate : null, breakBtc = btcDay > 0 ? cost / btcDay : null;
+    $("mnOut").innerHTML = stat("Bitcoin per day", F.fixed(btcDay, 6), F.int(Math.round(btcDay * 1e8)) + " sats") + stat("Revenue per day", money(revDay), money(revDay * 30) + " a month") +
+      stat("Electricity per day", money(cost), money(cost * 30) + " a month") + stat("Profit per day", sgn(profit, money), sgn(profit * 30, money) + " a month", cls(profit)) +
+      stat("Break-even power price", breakKwh != null ? B.fmt.sym() + F.fixed(breakKwh, 3) + " /kWh" : "—", "above this you lose money") + stat("Break-even bitcoin price", breakBtc ? F.usd0(breakBtc) : "—", "at today's difficulty");
+  }
+  ["mnHash", "mnPower", "mnPrice", "mnPool"].forEach(function (id) { $(id).addEventListener("input", mining); });
+
+  /* Share card */
+  function drawCard() {
+    var cv = $("shCanvas"), g = cv.getContext("2d"), p = B.spot(), tip = B.tip, f = C.fees;
+    var gr = g.createLinearGradient(0, 0, 1200, 630); gr.addColorStop(0, "#1e232b"); gr.addColorStop(1, "#14171c"); g.fillStyle = gr; g.fillRect(0, 0, 1200, 630);
+    g.strokeStyle = "rgba(160,180,210,.18)"; g.lineWidth = 2; g.strokeRect(24, 24, 1152, 582);
+    g.fillStyle = "#f7931a"; g.font = "700 38px system-ui, sans-serif"; g.fillText("₿  Bitline", 70, 100);
+    g.fillStyle = "#8f98a8"; g.font = "400 26px system-ui, sans-serif"; g.fillText(new Date().toLocaleDateString([], { weekday: "long", month: "long", day: "numeric", year: "numeric" }), 70, 140);
+    g.fillStyle = "#f1f3f6"; g.font = "700 120px ui-rounded, system-ui, sans-serif"; g.fillText(p ? F.usd0(p) : "—", 70, 300);
+    if (B.change != null) { g.fillStyle = B.change >= 0 ? "#30d158" : "#ff453a"; g.font = "600 40px system-ui, sans-serif"; g.fillText(F.pct(B.change, 2) + "  past 24 hours", 74, 360); }
+    var items = [["Block", tip ? F.int(tip.height) : "—"], ["Fastest fee", f ? F.rate(f.fastestFee) + " sat/vB" : "—"], ["Hashrate", C.hr ? F.hash(C.hr.hashrate) : "—"], ["Sats per dollar", p ? F.int(1e8 / (p * B.cur.rate)) : "—"]];
+    items.forEach(function (it, i) {
+      var x = 70 + i * 285; g.fillStyle = "#8f98a8"; g.font = "400 24px system-ui, sans-serif"; g.fillText(it[0], x, 470);
+      g.fillStyle = "#f1f3f6"; g.font = "600 40px ui-monospace, Menlo, monospace"; g.fillText(it[1], x, 520);
+    });
+    g.fillStyle = "#5c6573"; g.font = "400 22px system-ui, sans-serif"; g.fillText("Not financial advice", 70, 584);
+  }
+  $("shSave").addEventListener("click", function () {
+    drawCard(); $("shCanvas").toBlob(function (b) {
+      var a = document.createElement("a"); a.href = URL.createObjectURL(b); a.download = "bitline-" + today() + ".png"; document.body.appendChild(a); a.click(); a.remove();
+    });
+  });
+  if (navigator.canShare) {
+    $("shShare").hidden = false;
+    $("shShare").addEventListener("click", function () {
+      drawCard(); $("shCanvas").toBlob(function (b) {
+        var file = new File([b], "bitline.png", { type: "image/png" });
+        if (navigator.canShare({ files: [file] })) navigator.share({ files: [file], title: "Bitcoin today" }).catch(function () {});
+        else B.toast("Sharing isn't available here. Use Download.");
+      });
+    });
+  }
+
+  function renderCalc() { whatIf(); feeCalc(); hours(); mining(); drawCard(); }
+  B.on("view", function (v) {
+    if (v === "portfolio") { fillPrice(); pfRender(); }
+    if (v === "calc") renderCalc();
+  });
+  B.on("price", function () { if (B.view === "portfolio") pfRender(); });
+  B.on("currency", function () { if (B.view === "portfolio") pfRender(); if (B.view === "calc") renderCalc(); });
+  B.on("stats", function (p) { if (p === "history") { if (B.view === "calc") whatIf(); if (B.view === "portfolio") { fillPrice(); pfRender(); } } });
+  B.on("day", function () { if (B.view === "calc") hours(); });
+  B.on("chain", function (p) { if (B.view !== "calc") return; if (p === "fees") feeCalc(); if (p === "hr" || p === "blocks") mining(); if (p === "blocks") { hours(); drawCard(); } });
+})();

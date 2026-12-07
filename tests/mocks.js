@@ -1,0 +1,29 @@
+/* Fake answers for every outside data source, so tests and screenshots need no network. */
+const now = Math.floor(Date.now() / 1000);
+const daily = n => Array.from({ length: n }, (_, i) => ({ x: now - (n - i) * 86400, y: 30000 + i * 20 + Math.sin(i / 9) * 900 }));
+const block = h => ({ id: h.toString(16).padStart(64, "0"), height: h, timestamp: now - (979100 - h) * 600, tx_count: 2500, size: 1.6e6, weight: 3.9e6, difficulty: 1.4e14, extras: { medianFee: 3, feeRange: [1, 2, 3, 5, 9, 20, 80], totalFees: 2e7, reward: 3.145e8, pool: { name: "Foundry USA" } } });
+const mocks = [
+  [/kraken\.com\/0\/public\/OHLC/, () => ({ error: [], result: { XXBTZUSD: Array.from({ length: 300 }, (_, i) => [now - (300 - i) * 3600, "60000", "60100", "59900", String(60000 + i * 3), "60000", "5", 10]), last: 1 } })],
+  [/kraken\.com\/0\/public\/Ticker/, () => ({ error: [], result: { XXBTZUSD: { c: ["60000", "1"] }, XXBTZEUR: { c: ["55000", "1"] } } })],
+  [/api\.blockchain\.info\/charts\//, () => ({ values: daily(200) })],
+  [/mempool\.space\/api\/v1\/mining\/blocks\/rewards/, () => daily(120).map((p, i) => ({ avgHeight: 900000 + i * 144, timestamp: p.x, avgRewards: 3.2e8, USD: p.y }))],
+  [/mempool\.space\/api\/v1\/mining\/blocks\/fees/, () => daily(120).map((p, i) => ({ avgHeight: 900000 + i * 144, timestamp: p.x, avgFees: 2e6, USD: p.y }))],
+  [/mempool\.space\/api\/v1\/mining\/blocks\/sizes-weights/, () => ({ sizes: daily(120).map((p, i) => ({ avgHeight: 900000 + i * 144, timestamp: p.x, avgSize: 1.5e6 })), weights: [] })],
+  [/api\.blockchain\.info\/stats/, () => ({})],
+  [/mempool\.space\/api\/v1\/blocks/, () => Array.from({ length: 15 }, (_, i) => block(979100 - i))],
+  [/mempool\.space\/api\/v1\/lightning\/statistics/, () => Array.from({ length: 50 }, (_, i) => ({ added: now - (50 - i) * 86400, total_capacity: 4e11, channel_count: 5e4, tor_nodes: 7e3, clearnet_nodes: 4e3, unannounced_nodes: 2e3, clearnet_tor_nodes: 1e3 }))],
+  [/mempool\.space\/api\/v1\/mining\/pools/, () => ({ blockCount: 1000, pools: [{ name: "Foundry USA", blockCount: 300 }, { name: "AntPool", blockCount: 200 }] })],
+  [/mempool\.space\/api\/v1\/mining\/difficulty-adjustments/, () => Array.from({ length: 30 }, (_, i) => [now - i * 1e6, 979000 - i * 2016, 1.4e14, 1 + Math.sin(i) / 20])],
+  [/mempool\.space\/api\/v1\/mining\/hashrate/, () => ({ hashrates: [{ timestamp: now - 86400, avgHashrate: 9e20 }, { timestamp: now, avgHashrate: 9.5e20 }], difficulty: [], currentHashrate: 9.5e20, currentDifficulty: 1.4e14 })],
+  [/mempool\.space\/api\/v1\/lightning\/nodes/, () => [{ alias: "ACINQ", channels: 1700, capacity: 3e10 }]],
+  [/mempool\.space\/api\/mempool/, () => ({ count: 50000, vsize: 3e7, total_fee: 5e6, fee_histogram: [[1, 5e5], [5, 3e5], [20, 1e5]] })],
+  [/mempool\.space\/api\/v1\/fees\/mempool-blocks/, () => [{ blockSize: 1.4e6, blockVSize: 1e6, nTx: 2800, totalFees: 3e7, medianFee: 4, feeRange: [1, 2, 4, 9, 30] }]],
+  [/mempool\.space\/api\/v1\/fees\/recommended/, () => ({ fastestFee: 5, halfHourFee: 4, hourFee: 3, economyFee: 1, minimumFee: 1 })],
+  [/mempool\.space\/api\/v1\/difficulty-adjustment/, () => ({ progressPercent: 40, difficultyChange: 1.5, estimatedRetargetDate: Date.now() + 8e8, remainingBlocks: 1200, timeAvg: 600000, previousRetarget: 2 })],
+  [/mempool\.space\/api\/address\/.*\/txs/, () => []],
+  [/mempool\.space\/api\/address\//, () => ({ chain_stats: { funded_txo_sum: 5e5, spent_txo_sum: 1e5, funded_txo_count: 2, spent_txo_count: 1, tx_count: 3 }, mempool_stats: { funded_txo_sum: 0, spent_txo_sum: 0, funded_txo_count: 0, spent_txo_count: 0, tx_count: 0 } })],
+  [/coingecko\.com\/api\/v3\/global/, () => ({ data: { market_cap_percentage: { btc: 55 } } })],
+  [/coingecko\.com\/api\/v3\/coins/, () => ({ market_data: { current_price: { usd: 60000 }, market_cap: { usd: 1.2e12 }, total_volume: { usd: 3e10 }, ath: { usd: 73000 }, ath_date: { usd: "2024-03-14T00:00:00Z" }, high_24h: { usd: 61000 }, low_24h: { usd: 59000 } } })],
+  [/alternative\.me/, () => ({ data: [{ value: "60", value_classification: "Greed" }] })]
+];
+module.exports = { mocks, now };

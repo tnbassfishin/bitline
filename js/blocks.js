@@ -321,6 +321,7 @@
     if (/^(bc1|BC1)[0-9a-zA-Z]{11,87}$/.test(q) || /^[13][a-km-zA-HJ-NP-Z1-9]{25,34}$/.test(q)) { openAddress(q); return; }
     B.toast("Enter a block height, a block hash, a transaction ID or an address.");
   }
+  B.search = search;
   $("search").addEventListener("keydown", function (e) {
     if (e.key === "Enter") { search(e.target.value); }
     if (e.key === "Escape") { e.target.value = ""; e.target.blur(); }

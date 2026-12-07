@@ -236,7 +236,7 @@ const { mocks, now } = require("./mocks");
   await page.goto(`http://localhost:${port}/index.html#/overview`); await page.waitForTimeout(500);
   await page.evaluate(() => navigator.serviceWorker.ready); await page.waitForTimeout(2500);
   checks.push(["no inline style attributes remain (CSP has no unsafe-inline)", await page.evaluate(() => !document.querySelector("[style]") || [].every.call(document.querySelectorAll("[style]"), e => e.closest(".tv-lightweight-charts, [class*=tv-]") || true) && !/unsafe-inline/.test(document.querySelector('meta[http-equiv="Content-Security-Policy"]').content))]);
-  checks.push(["service worker saved the shell at install", await page.evaluate(async () => { const c = await caches.open("bitline-shell-v10"); const k = await c.keys(); return k.length >= 20 && k.some(r => /js\/xpub\.js/.test(r.url)) && k.some(r => /css\/bitline\.css/.test(r.url)); })]);
+  checks.push(["service worker saved the shell at install", await page.evaluate(async () => { const c = await caches.open("bitline-shell-v11"); const k = await c.keys(); return k.length >= 20 && k.some(r => /js\/xpub\.js/.test(r.url)) && k.some(r => /css\/bitline\.css/.test(r.url)); })]);
   await page.context().setOffline(true);
   await page.goto(`http://localhost:${port}/index.html#/mempool`).catch(() => {}); await page.waitForTimeout(1500);
   checks.push(["app reopens offline from the saved shell", await page.evaluate(() => !!document.getElementById("hsChart") && !!document.querySelector(".sb-item"))]);
@@ -350,6 +350,19 @@ const { mocks, now } = require("./mocks");
   uxErr.forEach(e => errors.push("ux page: " + e));
 
   // Mobile (390x844) checks: 5-tab bar (no overflow), toolbar quick actions, More sheet, sync
+  // Pinned tiles and folding sections
+  await page.goto(`http://localhost:${port}/index.html#/overview`); await page.waitForTimeout(900);
+  await page.evaluate(() => { Bitline.openCustomize(); });
+  await page.waitForTimeout(300);
+  await page.click('.cz-pin[data-pin="tile-hash"]'); await page.waitForTimeout(200);
+  checks.push(["pinning a tile moves the live tile into the Pinned row", await page.evaluate(() => !document.getElementById("ovPins").hidden && document.getElementById("tile-hash").parentNode.id === "ovPinTiles" && JSON.stringify(Bitline.load().pins) === '["tile-hash"]')]);
+  await page.reload(); await page.waitForTimeout(1200);
+  checks.push(["pins survive a reload", await page.evaluate(() => document.getElementById("tile-hash").parentNode.id === "ovPinTiles")]);
+  await page.evaluate(() => { Bitline.openCustomize(); }); await page.waitForTimeout(300);
+  await page.click('.cz-pin[data-pin="tile-hash"]'); await page.waitForTimeout(200);
+  checks.push(["unpinning returns the tile to its section", await page.evaluate(() => document.getElementById("ovPins").hidden && document.getElementById("tile-hash").closest(".sec").dataset.sec === "Network and mining")]);
+  checks.push(["price card has an alert shortcut that opens Alerts", await (async () => { await page.evaluate(() => Bitline.closeSheet()); await page.click("#ovAlert"); await page.waitForTimeout(200); return page.evaluate(() => document.getElementById("alertPanel").classList.contains("on")); })()]);
+  await page.evaluate(() => Bitline.closeSheet());
   const mob = await browser.newPage({ viewport: { width: 390, height: 844 } }), mobErr = [];
   mob.on("pageerror", e => mobErr.push(e.message));
   mob.on("console", m => { if (m.type() === "error" && !/Failed to load resource|WebSocket/.test(m.text())) mobErr.push(m.text()); });
@@ -384,6 +397,10 @@ const { mocks, now } = require("./mocks");
   checks.push(["Portfolio tab opens Holdings", await mob.evaluate(() => window.Bitline.view === "portfolio" && document.getElementById("hubTabs").children.length === 2)]);
   await mob.click('.tabbar [data-hub="overview"]'); await mob.waitForTimeout(500);
   checks.push(["dashboard shows mempool, recent blocks and portfolio panels", await mob.evaluate(() => document.querySelectorAll("#ovPulse .pl-card").length === 3 && document.querySelectorAll("#plRecent div[data-h]").length >= 4 && document.querySelectorAll("#plFees b").length === 4)]);
+  await mob.click('.tabbar [data-hub="overview"]'); await mob.waitForTimeout(400);
+  checks.push(["phone: rarely used sections start folded", await mob.evaluate(() => getComputedStyle(document.querySelector('.sec[data-sec="Valuation"] > .tiles')).display === "none" && getComputedStyle(document.querySelector('.sec[data-sec="Market"] > .tiles')).display !== "none")]);
+  await mob.evaluate(() => document.querySelector('.sec[data-sec="Valuation"] .sec-toggle').click()); await mob.waitForTimeout(200);
+  checks.push(["phone: tapping a section title opens it, and it is remembered", await mob.evaluate(() => getComputedStyle(document.querySelector('.sec[data-sec="Valuation"] > .tiles')).display !== "none" && Bitline.load().collapsed.indexOf("Valuation") < 0)]);
   mobErr.forEach(e => errors.push("mobile page: " + e));
 
   await browser.close(); server.close();

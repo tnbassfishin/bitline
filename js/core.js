@@ -263,6 +263,8 @@
     drawings: function (x) { return Array.isArray(x) ? x.filter(drawing).slice(0, 500).map(cleanDraw) : undefined; },
     layouts: chartLayouts,
     mode: chartMode,
+    collapsed: function (x) { return Array.isArray(x) ? x.filter(function (v) { return typeof v === "string" && v.length <= 40; }).slice(0, 12) : undefined; },
+    pins: function (x) { return Array.isArray(x) ? x.filter(function (v) { return typeof v === "string" && /^tile-[a-z0-9]+$/i.test(v); }).slice(0, 12) : undefined; },
     hubView: function (x) {
       if (!isObj(x)) return undefined;
       var ok = { overview: 1, market: 1, charts: 1, blocks: 1, mempool: 1, timechain: 1, portfolio: 1, calc: 1 }, out = {};

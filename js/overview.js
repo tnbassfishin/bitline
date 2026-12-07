@@ -65,7 +65,7 @@
     '<div class="hero-row">' +
       '<section class="card pricecard">' +
         '<div class="pc-top"><div><div class="asset"><span class="coin">₿</span>Bitcoin<span class="muted" id="ovCurName">· US dollar</span></div>' +
-        '<div class="price num" id="ovPrice">—</div><div class="pc-sub"><span class="chg" id="ovChg">—</span><span class="muted" id="ovChgLabel">past 24 hours</span></div></div>' +
+        '<div class="price num" id="ovPrice">—</div><div class="pc-sub"><span class="chg" id="ovChg">—</span><span class="muted" id="ovChgLabel">past 24 hours</span><button class="pc-alert" id="ovAlert" type="button"><svg><use href="#i-bell"/></svg>Set alert</button></div></div>' +
         '<div class="seg" id="ovRange" role="group" aria-label="Chart range">'+RANGES.map(function(r){return '<button type="button" data-r="'+r[0]+'">'+r[1]+'</button>';}).join("")+'</div></div>' +
         '<div class="pc-chart" id="ovChart"><svg id="ovSvg" preserveAspectRatio="none"></svg><div class="pc-read" id="ovRead"></div><div class="loading pc-load" id="ovLoad"><span class="spinner"></span>Loading price history</div></div>' +
         '<div class="pc-changes" id="ovChanges"></div>' +
@@ -92,11 +92,12 @@
       '<section class="card pl-card clickable" tabindex="0" role="button" data-link="view:portfolio" aria-label="Open your portfolio"><div class="pl-head"><h2 class="t-label"><svg><use href="#i-wallet"/></svg>Portfolio</h2><span class="pl-go">Open</span></div>' +
         '<div id="plPort"></div></section>' +
     '</div>' +
+    '<div class="sec ov-pins" id="ovPins" data-sec="Pinned" hidden><div class="sec-head"><h2 class="section-title">Pinned</h2><span class="muted">Your favorites. Change them in Customize.</span></div><div class="tiles" id="ovPinTiles"></div></div>' +
     '<nav class="ov-jumps" id="ovJumps" aria-label="Jump to section">' + JUMPS.map(function (j) { return '<button type="button" data-jump="' + esc(j[0]) + '">' + esc(j[1]) + '</button>'; }).join("") + '</nav>' +
     ORDER.map(function (t) { return SECTIONS.filter(function (s) { return s.title === t; })[0]; }).map(function (s) {
       var g = GROUP[s.title], head = g !== lastGroup ? '<h2 class="group-title">' + esc(g) + '</h2>' : "";
       lastGroup = g;
-      return head + '<div class="sec" data-sec="' + esc(s.title) + '"><div class="sec-head"><h3 class="section-title sub">' + esc(s.title) + '</h3>' + (s.note ? '<span class="muted">' + esc(s.note) + '</span>' : '') + '</div>' +
+      return head + '<div class="sec" data-sec="' + esc(s.title) + '"><div class="sec-head"><h3 class="section-title sub"><button class="sec-toggle" type="button" aria-expanded="true">' + esc(s.title) + '<svg><use href="#i-chev"/></svg></button></h3>' + (s.note ? '<span class="muted">' + esc(s.note) + '</span>' : '') + '</div>' +
         '<div class="tiles">' + s.tiles.map(tileHTML).join("") + '</div></div>';
     }).join("") +
     '<div class="sec" data-sec="Converter"><div class="sec-head"><h2 class="section-title">Converter</h2><div class="calc-presets" id="cPresets" role="group" aria-label="Quick amounts"></div></div>' +
@@ -250,6 +251,44 @@
     B.thumb($("ovRange")); B.save({ ovRange: range });
     renderChart();
   });
+
+
+  // ── Sections fold up on phones; the choice is remembered ──
+  var DEFAULT_FOLDED = ["Valuation", "Supply", "Lightning"];
+  function folded() { var c = B.load().collapsed; return Array.isArray(c) ? c : DEFAULT_FOLDED; }
+  function paintFolds() {
+    var f = folded();
+    [].forEach.call(root.querySelectorAll(".sec[data-sec]"), function (sec) {
+      var b = sec.querySelector(".sec-toggle"); if (!b) return;
+      var off = f.indexOf(sec.dataset.sec) >= 0;
+      sec.classList.toggle("folded", off);
+      b.setAttribute("aria-expanded", String(!off));
+    });
+  }
+  root.addEventListener("click", function (e) {
+    var b = e.target.closest(".sec-toggle"); if (!b) return;
+    var name = b.closest(".sec").dataset.sec, f = folded().slice(), i = f.indexOf(name);
+    if (i >= 0) f.splice(i, 1); else f.push(name);
+    B.save({ collapsed: f }); paintFolds();
+  });
+  // Jumping to a section opens it
+  $("ovJumps").addEventListener("click", function (e) {
+    var b = e.target.closest("button[data-jump]"); if (!b) return;
+    var f = folded();
+    if (f.indexOf(b.dataset.jump) >= 0) { B.save({ collapsed: f.filter(function (x) { return x !== b.dataset.jump; }) }); paintFolds(); }
+  }, true);
+  paintFolds();
+
+  // Price alert shortcut
+  $("ovAlert").addEventListener("click", function () { B.openSheet("alertPanel"); });
+
+  // Placeholders until the first data lands, then a plain explanation for anything still empty
+  root.classList.add("booting");
+  (function () {
+    var t0 = Date.now(), iv = setInterval(function () {
+      if (B.lastOk || Date.now() - t0 > 9000) { root.classList.remove("booting"); clearInterval(iv); }
+    }, 400);
+  })();
 
   // ── Section jump bar, clickable blocks and clickable tiles ──
   function syncJumps() {

@@ -47,7 +47,7 @@
     '<div class="stack">' +
     '<div class="hero-row">' +
       '<section class="card pricecard">' +
-        '<div class="pc-top"><div><div class="asset"><span class="coin">₿</span>Bitcoin<span class="muted">· US dollar</span></div>' +
+        '<div class="pc-top"><div><div class="asset"><span class="coin">₿</span>Bitcoin<span class="muted" id="ovCurName">· US dollar</span></div>' +
         '<div class="price num" id="ovPrice">—</div><div class="pc-sub"><span class="chg" id="ovChg">—</span><span class="muted" id="ovChgLabel">past 24 hours</span></div></div>' +
         '<div class="seg" id="ovRange" role="group" aria-label="Chart range">'+RANGES.map(function(r){return '<button type="button" data-r="'+r[0]+'">'+r[1]+'</button>';}).join("")+'</div></div>' +
         '<div class="pc-chart" id="ovChart"><svg id="ovSvg" preserveAspectRatio="none"></svg><div class="pc-read" id="ovRead"></div><div class="loading pc-load" id="ovLoad"><span class="spinner"></span>Loading price history</div></div>' +
@@ -73,7 +73,7 @@
     '<div class="sec"><div class="sec-head"><h2 class="section-title">Converter</h2></div>' +
       '<section class="card calc"><label><span>Bitcoin</span><input id="cBtc" type="text" inputmode="decimal" value="1" spellcheck="false"><em>BTC</em></label>' +
       '<label><span>Satoshis</span><input id="cSat" type="text" inputmode="numeric" spellcheck="false"><em>sats</em></label>' +
-      '<label><span>US dollars</span><input id="cUsd" type="text" inputmode="decimal" spellcheck="false"><em>USD</em></label></section></div>' +
+      '<label><span id="cUsdName">US dollars</span><input id="cUsd" type="text" inputmode="decimal" spellcheck="false"><em id="cUsdCode">USD</em></label></section></div>' +
     '<div class="sec"><div class="sec-head"><h2 class="section-title">Monthly returns</h2><span class="muted">Change in the Bitcoin price each month, from month-end to month-end</span></div>' +
       '<section class="card heat-wrap"><table class="heat" id="heat"></table></section></div>' +
     '</div>';
@@ -98,10 +98,10 @@
   function pctSpan(p, d) { return p == null ? "—" : '<span class="' + (p >= 0 ? "pos" : "neg") + '">' + F.pct(p, d == null ? 1 : d) + '</span>'; }
   function usdShort(n) {
     if (n == null || isNaN(n)) return "—";
-    var a = Math.abs(n);
-    if (a >= 1e12) return "$" + (n / 1e12).toFixed(2) + "<small>T</small>";
-    if (a >= 1e9) return "$" + (n / 1e9).toFixed(2) + "<small>B</small>";
-    if (a >= 1e6) return "$" + (n / 1e6).toFixed(2) + "<small>M</small>";
+    var a = Math.abs(n * B.cur.rate), c = n * B.cur.rate, y = F.sym();
+    if (a >= 1e12) return y + (c / 1e12).toFixed(2) + "<small>T</small>";
+    if (a >= 1e9) return y + (c / 1e9).toFixed(2) + "<small>B</small>";
+    if (a >= 1e6) return y + (c / 1e6).toFixed(2) + "<small>M</small>";
     return F.usd0(n);
   }
 
@@ -155,7 +155,7 @@
     var out = "", steps = log ? [] : niceTicks(min, max, 4);
     if (log) for (var e = Math.ceil(min); e <= Math.floor(max); e++) steps.push(e);
     steps.forEach(function (v) {
-      var y = Y(v).toFixed(1), lab = log ? "$" + F.int(Math.pow(10, v)) : "$" + F.int(v);
+      var y = Y(v).toFixed(1), lab = log ? F.sym() + F.int(Math.pow(10, v) * B.cur.rate) : F.sym() + F.int(v * B.cur.rate);
       out += '<line x1="0" x2="' + W + '" y1="' + y + '" y2="' + y + '" class="gl"/><text x="' + (W - 4) + '" y="' + (y - 4) + '" class="gt">' + lab + '</text>';
     });
     return out;
@@ -256,7 +256,7 @@
   var lastEdited = "cBtc";
   function parse(v) { return parseFloat(String(v).replace(/[,$\s]/g, "")); }
   function convert(from) {
-    var p = B.spot();
+    var p = B.spot(); if (p) p *= B.cur.rate; // price in the display currency
     var btc = from === "cBtc" ? parse($("cBtc").value) : from === "cSat" ? parse($("cSat").value) / 1e8 : p ? parse($("cUsd").value) / p : NaN;
     if (isNaN(btc)) return;
     if (from !== "cBtc") $("cBtc").value = btc ? +btc.toFixed(8) : "0";
@@ -347,7 +347,7 @@
       if (p) set("rev", usdShort(revSats / 1e8 * p), F.fixed(revSats / 1e8, 1) + " BTC" + (day.complete ? "" : " so far"));
       if (p && C.hr && day.complete) {
         var hp = revSats / 1e8 * p / (C.hr.hashrate / 1e15);
-        set("hp", small("$" + F.fixed(hp, 2), "/PH/day"), "what 1 PH/s of mining earned in the past day");
+        set("hp", small(F.sym() + F.fixed(hp * B.cur.rate, 2), "/PH/day"), "what 1 PH/s of mining earned in the past day");
       }
     }
 
@@ -407,6 +407,12 @@
   function queueChart() { if (chartQueued || B.view !== "overview") return; chartQueued = true; requestAnimationFrame(function () { chartQueued = false; renderChart(); }); }
   var lastChartPrice = 0;
   B.on("price", function (p) { queue(); if (Math.abs(p - lastChartPrice) / p > 0.001) { lastChartPrice = p; queueChart(); } });
+  var CURNAMES = { USD: "US dollars", EUR: "Euros", GBP: "British pounds", JPY: "Japanese yen", CAD: "Canadian dollars", AUD: "Australian dollars", CHF: "Swiss francs" };
+  B.on("currency", function (c) {
+    $("ovCurName").textContent = "· " + (CURNAMES[c] || c).replace(/s$/, "").replace("British pound", "British pound");
+    $("cUsdName").textContent = CURNAMES[c] || c; $("cUsdCode").textContent = c;
+    lastEdited = "cBtc"; convert("cBtc"); queue(); queueChart();
+  });
   B.on("ticker", function (t) { B.ticker = t; queue(); });
   B.on("chain", queue);
   B.on("day", queue);

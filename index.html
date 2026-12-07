@@ -3,10 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src https://api.kraken.com wss://ws.kraken.com https://mempool.space wss://mempool.space https://blockstream.info https://api.alternative.me https://api.blockchain.info https://api.coingecko.com; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; manifest-src 'self'; worker-src 'self'; connect-src https://api.kraken.com wss://ws.kraken.com https://mempool.space wss://mempool.space https://blockstream.info https://api.alternative.me https://api.blockchain.info https://api.coingecko.com; img-src 'self' data:; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="description" content="A live Bitcoin dashboard: price, network, every block since Genesis and the mempool.">
 <link rel="canonical" href="https://tnbassfishin.github.io/bitline/">
+<link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="apple-touch-icon.png?v=2">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Bitline: live Bitcoin dashboard">
@@ -22,8 +23,8 @@
 <title>Bitline – Bitcoin live</title>
 <link rel="icon" href="logo.svg?v=2" type="image/svg+xml">
 <link rel="icon" href="apple-touch-icon.png?v=2" type="image/png" sizes="180x180">
-<link rel="stylesheet" href="css/bitline.css?v=charts2">
-<script src="js/core.js?v=charts2"></script>
+<link rel="stylesheet" href="css/bitline.css?v=more1">
+<script src="js/core.js?v=more1"></script>
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -66,11 +67,12 @@
       <button class="sb-item" data-view="charts" type="button"><svg><use href="#i-chart"/></svg>Charts<kbd>⌘7</kbd></button>
       <div class="sb-head">Tools</div>
       <button class="sb-item" id="clockBtn" type="button"><svg><use href="#i-clock"/></svg>Block Clock<kbd>⌘6</kbd></button>
-      <button class="sb-item" id="alertBtn" type="button"><svg><use href="#i-bell"/></svg>Price Alerts<kbd id="alertCount"></kbd></button>
+      <button class="sb-item" id="alertBtn" type="button"><svg><use href="#i-bell"/></svg>Alerts<kbd id="alertCount"></kbd></button>
     </nav>
     <div class="sb-foot">
       <div class="mini"><span>Bitcoin</span><b id="sbPrice">—</b></div>
       <div class="mini"><span>Block</span><b id="sbBlock">—</b></div>
+      <label class="mini cursel"><span>Currency</span><select id="curSel" aria-label="Display currency"></select></label>
       <div class="status"><span class="dot" id="dot"></span><span id="state">Connecting</span></div>
     </div>
   </aside>
@@ -81,7 +83,7 @@
       <span class="sub" id="viewSub"></span>
       <div class="tb-space"></div>
       <div class="tb-tools" data-for="blocks">
-        <label class="search"><svg><use href="#i-search"/></svg><input id="search" type="search" placeholder="Block height, block hash or transaction" aria-label="Search blocks and transactions" spellcheck="false" autocomplete="off"></label>
+        <label class="search"><svg><use href="#i-search"/></svg><input id="search" type="search" placeholder="Block height, hash, transaction or address" aria-label="Search blocks, transactions and addresses" spellcheck="false" autocomplete="off"></label>
       </div>
       <div class="tb-tools" data-for="charts"><span class="muted" id="chStamp"></span><div class="seg" id="chRange" role="group" aria-label="Time range"></div></div>
       <div class="tb-tools" data-for="market">
@@ -188,7 +190,7 @@
 
       <!-- Mempool -->
       <!-- Charts (filled by js/charts.js) -->
-      <section class="view" id="v-charts" aria-label="Charts" hidden><div class="chart-grid" id="chartGrid"></div></section>
+      <section class="view" id="v-charts" aria-label="Charts" hidden><div class="chart-grid" id="chartGrid"></div><div class="sec-head" style="margin:22px 2px 10px"><h2 class="section-title">Mining and network</h2><span class="muted" id="netStamp"></span></div><div class="chart-grid" id="netGrid"></div></section>
 
       <section class="view" id="v-mempool" aria-label="Mempool" hidden>
         <div class="stack">
@@ -322,16 +324,28 @@
   </div>
 </div>
 
+<!-- Expanded chart -->
+<div class="scrim" id="chartBig" role="dialog" aria-modal="true" aria-labelledby="cbTitle">
+  <div class="sheet wide">
+    <div class="sheet-head"><h2 id="cbTitle">Chart</h2><div class="cb-tools"><label class="cb-cmp"><span>Compare with</span><select id="cbCmp" aria-label="Compare with another chart"></select></label><label class="toggle" style="margin:0"><input type="checkbox" id="cbLog"><span>Log scale</span></label></div><button class="btn icon" data-close type="button" aria-label="Close"><svg><use href="#i-close"/></svg></button></div>
+    <div class="sheet-body"><div class="cb-legend" id="cbLegend"></div><div id="cbPlot"></div></div>
+  </div>
+</div>
+
 <!-- Price alerts -->
 <div class="scrim" id="alertPanel" role="dialog" aria-modal="true" aria-labelledby="alertTitle">
   <div class="sheet narrow">
-    <div class="sheet-head"><h2 id="alertTitle">Price alerts</h2><button class="btn icon" data-close type="button" aria-label="Close"><svg><use href="#i-close"/></svg></button></div>
+    <div class="sheet-head"><h2 id="alertTitle">Alerts</h2><button class="btn icon" data-close type="button" aria-label="Close"><svg><use href="#i-close"/></svg></button></div>
     <div class="sheet-body">
       <div class="big-h" id="alertNow" style="font-size:30px">—</div>
       <div class="muted">Bitcoin now. Get a notification when the price crosses a level.</div>
       <div class="arow" style="margin-top:16px"><input id="alertIn" type="number" inputmode="decimal" placeholder="Price in USD" aria-label="Alert price"><button class="btn primary" id="alertAdd" type="button">Add alert</button></div>
       <div id="alertList"></div>
-      <p class="note">Alerts work while this page is open in a browser tab.</p>
+      <div class="sec-head" style="margin-top:22px"><h2 class="section-title">Network alerts</h2></div>
+      <div class="arow"><select id="naKind" aria-label="Alert type"><option value="feeBelow">Fee falls below</option><option value="feeAbove">Fee rises above</option><option value="height">Block height reached</option></select><input id="naIn" type="number" inputmode="decimal" placeholder="sat/vB" aria-label="Alert value"><button class="btn primary" id="naAdd" type="button">Add</button></div>
+      <div id="naList"></div>
+      <label class="toggle"><input type="checkbox" id="naBlocks"><span>Notify me for every new block</span></label>
+      <p class="note">Alerts work while Bitline is open in a browser tab. A static page can't wake your browser when it is closed.</p>
     </div>
   </div>
 </div>
@@ -358,14 +372,16 @@
 </div>
 
 <script src="js/vendor/lightweight-charts.standalone.production.js"></script>
-<script src="js/market.js?v=charts2"></script>
-<script src="js/chain.js?v=charts2"></script>
-<script src="js/blocks.js?v=charts2"></script>
-<script src="js/mempool.js?v=charts2"></script>
-<script src="js/stats.js?v=charts2"></script>
-<script src="js/charts.js?v=charts2"></script>
-<script src="js/overview.js?v=charts2"></script>
-<script src="js/timechain.js?v=charts2"></script>
-<script src="js/app.js?v=charts2"></script>
+<script src="js/market.js?v=more1"></script>
+<script src="js/chain.js?v=more1"></script>
+<script src="js/blocks.js?v=more1"></script>
+<script src="js/mempool.js?v=more1"></script>
+<script src="js/stats.js?v=more1"></script>
+<script src="js/alerts.js?v=more1"></script>
+<script src="js/charts.js?v=more1"></script>
+<script src="js/network.js?v=more1"></script>
+<script src="js/overview.js?v=more1"></script>
+<script src="js/timechain.js?v=more1"></script>
+<script src="js/app.js?v=more1"></script>
 </body>
 </html>

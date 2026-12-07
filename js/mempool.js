@@ -348,6 +348,7 @@
     if (part === "hr" || part === "fng" || part === "blocks") renderMining();
   });
   B.on("price", function () { if (B.view === "mempool") { renderFees(); renderMiningNow(); } });
+  B.on("currency", function () { if (B.view === "mempool") { renderFees(); renderMiningNow(); } });
   document.addEventListener("visibilitychange", startLoop);
   B.on("view", function (v) { if (v === "mempool") renderAll(); });
   setInterval(function () { if (B.view === "mempool" && !document.hidden) renderStrip(); }, 30000);

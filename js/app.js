@@ -134,6 +134,18 @@
     if (!/Mac|iPhone|iPad/.test(navigator.platform)) k.textContent = k.textContent.replace("⌘", "Ctrl ");
   });
 
+  // ── Currency ──
+  var cs = $("curSel");
+  cs.innerHTML = B.currencies.map(function (c) { return '<option value="' + c + '">' + c + '</option>'; }).join("");
+  cs.value = B.curPref || "USD";
+  cs.addEventListener("change", function () { B.setCurrency(cs.value); });
+  B.on("currency", function (c) { cs.value = B.curPref; });
+
+  // ── Installable app ──
+  if ("serviceWorker" in navigator && location.protocol === "https:") {
+    window.addEventListener("load", function () { navigator.serviceWorker.register("sw.js").catch(function () {}); });
+  }
+
   // ── Start ──
   var saved = B.load();
   go(saved.view || "overview");

@@ -15,22 +15,22 @@
     for (var i = 0; i < u.length; i++) if (a >= u[i][0]) { return pre + (n / u[i][0]).toFixed(a / u[i][0] >= 100 ? 0 : 2) + u[i][1] + suf; }
     return pre + (a >= 100 ? n.toFixed(0) : n.toFixed(2)) + suf;
   }
-  var usd = function (v) { return compact(v, "$", ""); };
+  var usd = function (v) { return compact(v * B.cur.rate, F.sym(), ""); };
   var num = function (v) { return compact(v, "", ""); };
-  var price = function (v) { return "$" + F.int(Math.round(v)); };
+  var price = function (v) { return F.sym() + F.int(Math.round(v * B.cur.rate)); };
   var bc = function (name, mul) { return { src: "bc", name: name, mul: mul || 1 }; };
 
   var CHARTS = [
-    { id: "price", t: "Price", d: "US dollars per bitcoin", fmt: price, live: true, s: bc("market-price") },
+    { id: "price", t: "Price", d: "Price of one bitcoin", fmt: price, live: true, s: bc("market-price") },
     { id: "mcap", t: "Market cap", d: "All bitcoin at the current price", fmt: usd, s: bc("market-cap") },
-    { id: "vol", t: "Exchange volume", d: "Traded per day, USD", fmt: usd, s: bc("trade-volume") },
+    { id: "vol", t: "Exchange volume", d: "Traded per day", fmt: usd, s: bc("trade-volume") },
     { id: "hash", t: "Hashrate", d: "Computing power securing the network", fmt: function (v) { return F.hash(v); }, s: bc("hash-rate", 1e12) },
     { id: "diff", t: "Difficulty", d: "How hard it is to find a block", fmt: num, s: bc("difficulty") },
-    { id: "rev", t: "Miner revenue", d: "Rewards and fees per day, USD", fmt: usd, s: bc("miners-revenue") },
-    { id: "fees", t: "Transaction fees", d: "Total fees paid per day, USD", fmt: usd, s: bc("transaction-fees-usd") },
-    { id: "cpt", t: "Cost per transaction", d: "Miner revenue divided by transactions, USD", fmt: function (v) { return "$" + v.toFixed(2); }, s: bc("cost-per-transaction") },
+    { id: "rev", t: "Miner revenue", d: "Rewards and fees per day", fmt: usd, s: bc("miners-revenue") },
+    { id: "fees", t: "Transaction fees", d: "Total fees paid per day", fmt: usd, s: bc("transaction-fees-usd") },
+    { id: "cpt", t: "Cost per transaction", d: "Miner revenue divided by transactions", fmt: function (v) { return F.sym() + (v * B.cur.rate).toFixed(2); }, s: bc("cost-per-transaction") },
     { id: "ntx", t: "Transactions", d: "Confirmed per day", fmt: num, s: bc("n-transactions") },
-    { id: "txv", t: "Transaction volume", d: "Value moved per day, USD", fmt: usd, s: bc("estimated-transaction-volume-usd") },
+    { id: "txv", t: "Transaction volume", d: "Value moved per day", fmt: usd, s: bc("estimated-transaction-volume-usd") },
     { id: "size", t: "Average block size", d: "Megabytes", fmt: function (v) { return v.toFixed(2) + " MB"; }, s: bc("avg-block-size") },
     { id: "mps", t: "Mempool size", d: "Bytes waiting to confirm", fmt: function (v) { return F.bytes(Math.round(v)); }, s: bc("mempool-size") },
     { id: "addr", t: "Active addresses", d: "Unique addresses used per day", fmt: num, s: bc("n-unique-addresses") },
@@ -54,7 +54,15 @@
     }
     var url = "https://api.blockchain.info/charts/" + c.s.name + "?timespan=" + r[0] + "&sampled=true&format=json&cors=true";
     return B.getJSON(url).then(function (j) {
-      return (j.values || []).map(function (p) { return [p.x, p.y * c.s.mul]; });
+      var v = (j.values || []).map(function (p) { return [p.x, p.y * c.s.mul]; });
+      if (v.length < 2) throw new Error("empty");
+      return v;
+    }).catch(function (e) {
+      if (c.id !== "hash" && c.id !== "diff") throw e;
+      var iv = { "30days": "1m", "90days": "3m", "180days": "6m", "1year": "1y", "2years": "2y", "5years": "3y", "10years": "3y", all: "3y" }[range];
+      return B.getJSON("https://mempool.space/api/v1/mining/hashrate/" + iv).then(function (j) {
+        return c.id === "hash" ? (j.hashrates || []).map(function (p) { return [p.timestamp, p.avgHashrate]; }) : (j.difficulty || []).map(function (p) { return [p.time, p.difficulty]; });
+      });
     });
   }
   function clean(pts) {
@@ -71,6 +79,8 @@
     el.innerHTML = '<div class="cc-head"><div><h3>' + esc(c.t) + '</h3><span class="cc-sub">' + esc(c.d) + '</span></div>' +
       '<div class="cc-val"><b>—</b><span>—</span></div></div><div class="cc-plot"></div><div class="cc-msg"><span class="spinner"></span>Loading</div>';
     root.appendChild(el);
+    el.querySelector(".cc-head").insertAdjacentHTML("beforeend", '<button class="cc-exp" type="button" aria-label="Expand ' + esc(c.t) + '"><svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.5 2.5h4v4M13.5 2.5 9 7M6.5 13.5h-4v-4M2.5 13.5 7 9"/></svg></button>');
+    el.querySelector(".cc-exp").addEventListener("click", function () { expand(c.id); });
     var plot = el.querySelector(".cc-plot");
     var chart = LightweightCharts.createChart(plot, {
       autoSize: true,
@@ -175,5 +185,60 @@
   document.addEventListener("visibilitychange", function () { if (!document.hidden && B.view === "charts") run(false); });
   var mq = window.matchMedia("(prefers-color-scheme: dark)");
   if (mq.addEventListener) mq.addEventListener("change", function () { Object.keys(cards).forEach(function (k) { paint(cards[k]); }); });
+  // ── Expanded chart: bigger, log scale, and compare with a second series ──
+  var big = null, bigId = null, cmpId = "";
+  function ensureBig() {
+    if (big) return big;
+    var chart = LightweightCharts.createChart($("cbPlot"), {
+      autoSize: true, layout: { background: { type: "solid", color: "transparent" }, fontSize: 11 },
+      rightPriceScale: { borderVisible: false, minimumWidth: 70 }, leftPriceScale: { borderVisible: false, visible: false, minimumWidth: 70 },
+      timeScale: { borderVisible: false }, crosshair: { mode: 0 }
+    });
+    big = { chart: chart, main: chart.addAreaSeries({ lineWidth: 2, priceLineVisible: false }), cmp: chart.addLineSeries({ lineWidth: 2, priceScaleId: "left", color: "#f7931a", priceLineVisible: false, visible: false }) };
+    return big;
+  }
+  function paintBig() {
+    var st = cards[bigId], b = ensureBig();
+    var up = st.data.length > 1 && st.data[st.data.length - 1].value >= st.data[0].value;
+    b.main.applyOptions({ lineColor: B.css(up ? "--up" : "--down"), topColor: "rgba(" + B.css(up ? "--up-rgb" : "--down-rgb") + ",.28)", bottomColor: "rgba(" + B.css(up ? "--up-rgb" : "--down-rgb") + ",0)", priceFormat: { type: "custom", formatter: st.c.fmt, minMove: 0.0001 } });
+    b.chart.applyOptions({
+      layout: { textColor: B.css("--label-2") },
+      grid: { vertLines: { visible: false }, horzLines: { color: B.css("--grid") } },
+      rightPriceScale: { mode: $("cbLog").checked ? 1 : 0 }, leftPriceScale: { mode: $("cbLog").checked ? 1 : 0, visible: !!cmpId }
+    });
+  }
+  function legend() {
+    var a = cards[bigId].c, c = cmpId && CHARTS.filter(function (x) { return x.id === cmpId; })[0];
+    $("cbLegend").innerHTML = '<span><i style="background:var(--up)"></i>' + esc(a.t) + ' (right axis)</span>' + (c ? '<span><i style="background:#f7931a"></i>' + esc(c.t) + ' (left axis)</span>' : "");
+  }
+  function showCmp() {
+    var b = ensureBig();
+    if (!cmpId) { b.cmp.applyOptions({ visible: false }); paintBig(); legend(); return; }
+    var c = CHARTS.filter(function (x) { return x.id === cmpId; })[0], key = cmpId + "|" + range;
+    function go(v) {
+      b.cmp.setData(clean(v)); b.cmp.applyOptions({ visible: true, priceFormat: { type: "custom", formatter: c.fmt, minMove: 0.0001 } });
+      paintBig(); legend(); b.chart.timeScale().fitContent();
+    }
+    if (cache[key]) go(cache[key].v); else fetchSeries(c).then(function (v) { cache[key] = { t: Date.now(), v: v }; if (cmpId === c.id) go(v); }).catch(function () { B.toast("Couldn't load that chart."); });
+  }
+  function expand(id) {
+    bigId = id; cmpId = "";
+    var st = cards[id], b = ensureBig();
+    $("cbTitle").textContent = st.c.t + " · " + RANGES.filter(function (r) { return r[0] === range; })[0][1];
+    $("cbCmp").innerHTML = '<option value="">None</option>' + CHARTS.filter(function (c) { return c.id !== id; }).map(function (c) { return '<option value="' + c.id + '">' + esc(c.t) + '</option>'; }).join("");
+    $("cbLog").checked = false;
+    B.openSheet("chartBig");
+    b.main.setData(st.data); paintBig(); showCmp(); legend();
+    setTimeout(function () { b.chart.timeScale().fitContent(); }, 50);
+  }
+  $("cbLog").addEventListener("change", paintBig);
+  $("cbCmp").addEventListener("change", function () { cmpId = this.value; showCmp(); });
+
+  B.on("currency", function () {
+    Object.keys(cards).forEach(function (k) {
+      var st = cards[k]; st.series.applyOptions({ priceFormat: { type: "custom", formatter: st.c.fmt, minMove: 0.0001 } });
+      st.chart.applyOptions({ localization: { priceFormatter: st.c.fmt } }); showLatest(st);
+    });
+  });
   CHARTS.forEach(build);
 })();

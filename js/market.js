@@ -96,6 +96,8 @@
     $("state").textContent = text;
   }
   function push(c) {
+    var tail = data[data.length - 1];
+    if (tail && c.time < tail.time) return; // a snapshot older than what we already have
     candles.update(c);
     var last = data[data.length - 1];
     if (last && last.time === c.time) data[data.length - 1] = c;
@@ -112,15 +114,17 @@
     }
     lastPrice = p;
     B.price = p;
-    el.textContent = F.usd(p);
+    el.textContent = F.usdRaw(p);
     $("kPrice").textContent = F.usd0(p);
     $("sbPrice").textContent = F.usd0(p);
-    $("alertNow").textContent = F.usd(p);
+    $("alertNow").textContent = F.usdRaw(p);
     $("spd").textContent = F.int(1e8 / p);
     document.title = "₿ " + new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 }).format(p) + " · Bitline";
     checkAlerts(p);
     B.emit("price", p);
   }
+
+  B.on("currency", function () { if (B.price) { $("kPrice").textContent = F.usd0(B.price); $("sbPrice").textContent = F.usd0(B.price); } });
 
   var data = [], indDirty = false;
   var mode = { sma: false, ema: false, bb: false, osc: "rsi" };
@@ -355,8 +359,8 @@
         $("chg").className = "chg num " + (pct >= 0 ? "pos" : "neg");
         $("kChg").textContent = F.pct(pct);
         $("kChg").style.color = pct >= 0 ? UP : DOWN;
-        $("hi").textContent = F.usd(t.high);
-        $("lo").textContent = F.usd(t.low);
+        $("hi").textContent = F.usdRaw(t.high);
+        $("lo").textContent = F.usdRaw(t.low);
         $("vol").textContent = new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 }).format(t.volume) + " BTC";
         B.emit("ticker", t);
       }
@@ -409,16 +413,16 @@
   function save() { B.save({ interval: interval, mode: mode, alerts: alerts }); }
   function renderAlerts() {
     $("alertList").innerHTML = alerts.length ? alerts.map(function (a, i) {
-      return '<div class="al"><span>' + (a.dir === "above" ? "Rises above " : "Falls below ") + F.usd(a.price) +
+      return '<div class="al"><span>' + (a.dir === "above" ? "Rises above " : "Falls below ") + F.usdRaw(a.price) +
         '</span><button data-i="' + i + '" type="button" aria-label="Remove alert">×</button></div>';
     }).join("") : '<div class="al empty">No alerts yet.</div>';
-    $("alertCount").textContent = alerts.length ? String(alerts.length) : "";
+    B.priceAlerts = alerts.length; B.emit("alertcount");
   }
   function checkAlerts(p) {
     var hit = false;
     alerts = alerts.filter(function (a) {
       if ((a.dir === "above" && p >= a.price) || (a.dir === "below" && p <= a.price)) {
-        var text = "Bitcoin " + (a.dir === "above" ? "rose above " : "fell below ") + F.usd(a.price) + ". Now " + F.usd(p) + ".";
+        var text = "Bitcoin " + (a.dir === "above" ? "rose above " : "fell below ") + F.usdRaw(a.price) + ". Now " + F.usdRaw(p) + ".";
         B.toast(text);
         B.notify("Bitline price alert", text);
         hit = true;

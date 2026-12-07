@@ -15,16 +15,45 @@
 
   // Formatting
   var nf0 = new Intl.NumberFormat("en-US");
-  var usd = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
-  var usd0 = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 });
+  // Display currency: amounts are held in USD and converted when shown
+  var SYMS = { USD: "$", EUR: "€", GBP: "£", JPY: "¥", CAD: "CA$", AUD: "A$", CHF: "CHF " };
+  B.currencies = Object.keys(SYMS);
+  B.cur = { code: "USD", rate: 1 };
+  var usdN = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
+  var usdN0 = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 });
+  var curN, curN0;
+  function mkCur() {
+    var c = B.cur.code;
+    curN = new Intl.NumberFormat("en-US", { style: "currency", currency: c });
+    curN0 = new Intl.NumberFormat("en-US", { style: "currency", currency: c, maximumFractionDigits: 0 });
+  }
+  mkCur();
+  B.fx = {}; // currency code -> units per US dollar
+  B.curPref = "USD";
+  B.applyCurrency = function () { // use the chosen currency once its exchange rate is known
+    var code = B.curPref, ok = code === "USD" || B.fx[code];
+    var next = ok ? code : "USD", rate = ok && code !== "USD" ? B.fx[code] : 1;
+    if (next === B.cur.code && rate === B.cur.rate) return;
+    B.cur.code = next; B.cur.rate = rate; mkCur(); B.emit("currency", next);
+  };
+  B.setCurrency = function (code) {
+    if (!SYMS[code]) code = "USD";
+    B.curPref = code; B.save({ cur: code }); B.applyCurrency();
+  };
   B.fmt = {
+    sym: function () { return SYMS[B.cur.code]; },
+    cur: function (n) { return n * B.cur.rate; },
+    usdRaw: function (n) { return n == null || isNaN(n) ? "—" : usdN.format(n); },
+    usdRaw0: function (n) { return n == null || isNaN(n) ? "—" : usdN0.format(n); },
     int: function (n) { return n == null || isNaN(n) ? "—" : nf0.format(Math.round(n)); },
-    usd: function (n) { return n == null || isNaN(n) ? "—" : usd.format(n); },
-    usd0: function (n) { return n == null || isNaN(n) ? "—" : usd0.format(n); },
+    usd: function (n) { return n == null || isNaN(n) ? "—" : curN.format(n * B.cur.rate); },
+    usd0: function (n) { return n == null || isNaN(n) ? "—" : curN0.format(n * B.cur.rate); },
     usdSmall: function (n) {
       if (n == null || isNaN(n)) return "—";
-      if (n > 0 && n < 0.005) return "<$0.01";
-      return n < 0.995 ? "$" + n.toFixed(2) : n < 100 ? usd.format(n) : usd0.format(n);
+      n *= B.cur.rate;
+      var big = B.cur.code === "JPY" ? 1 : 0.005;
+      if (n > 0 && n < big) return "<" + SYMS[B.cur.code] + (B.cur.code === "JPY" ? "1" : "0.01");
+      return n < 0.995 ? SYMS[B.cur.code] + n.toFixed(2) : n < 100 ? curN.format(n) : curN0.format(n);
     },
     fixed: function (n, d) { return n == null || isNaN(n) ? "—" : new Intl.NumberFormat("en-US", { minimumFractionDigits: d, maximumFractionDigits: d }).format(n); },
     btc: function (sats, d) {
@@ -92,10 +121,17 @@
     });
   };
 
+  // One quiet retry for rate limits, server errors and dropped connections
   B.getJSON = function (url, opts) {
-    return fetch(url, opts).then(function (r) {
-      if (!r.ok) throw new Error("HTTP " + r.status);
-      return r.json();
+    function once() {
+      return fetch(url, opts).then(function (r) {
+        if (!r.ok) { var e = new Error("HTTP " + r.status); e.status = r.status; throw e; }
+        return r.json();
+      });
+    }
+    return once().catch(function (e) {
+      if (e.status && e.status < 429 && e.status !== 408) throw e; // 4xx other than 408/429: retrying won't help
+      return new Promise(function (res) { setTimeout(res, 1500); }).then(once);
     });
   };
   B.getText = function (url) {

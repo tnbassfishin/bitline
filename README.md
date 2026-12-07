@@ -114,6 +114,10 @@ Bitline has no accounts, no tracking and no server of its own. Your settings, pr
 
 Please report security problems privately. See [SECURITY.md](SECURITY.md).
 
+## License
+
+Bitline is released under the [MIT License](LICENSE). The bundled charting library keeps its own Apache 2.0 license in `js/vendor/`.
+
 ## Disclaimer
 
 Bitline is for information only. It is not financial advice.

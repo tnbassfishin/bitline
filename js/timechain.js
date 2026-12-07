@@ -199,7 +199,7 @@
     $("dialD").textContent = (exact ? "" : "about ") + new Date(t * 1000).toLocaleDateString([], { month: "short", day: "numeric", year: "numeric" });
     $("atWhen").innerHTML = esc(new Date(t * 1000).toLocaleDateString([], { month: "short", day: "numeric", year: "numeric" })) + (exact ? "" : "<small>estimated</small>");
     $("atAgo").textContent = (exact ? "At " + F.time(t) + " · " : "") + F.ago(t);
-    var p = Date.now() / 1000 - t < 2 * DAY && B.price ? B.price : S.priceAt(t);
+    var p = Date.now() / 1000 - t < 2 * DAY && B.spot() ? B.spot() : S.priceAt(t);
     $("atPrice").textContent = p ? F.usd(p) : h < 70000 ? "No market price yet" : "—";
   }
 

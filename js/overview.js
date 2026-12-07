@@ -109,7 +109,7 @@
     $("ovLoad").hidden = true;
     var now = Date.now() / 1000;
     var pts = range === "all" ? h.slice() : h.filter(function (p) { return p[0] >= now - (+range) * 86400; });
-    if (B.price && pts.length) pts.push([now, B.price]);
+    if (B.spot() && pts.length) pts.push([now, B.spot()]);
     if (range === "all") pts = pts.filter(function (p, i) { return i % 3 === 0 || i === pts.length - 1; });
     chartPts = pts;
     var W = svg.clientWidth || 600, H = svg.clientHeight || 200, log = range === "all";
@@ -179,7 +179,7 @@
   });
 
   function renderChanges() {
-    var p = B.price || (S.history && S.history[S.history.length - 1][1]);
+    var p = B.spot() || (S.history && S.history[S.history.length - 1][1]);
     if (!p || !S.history) return;
     var ytdStart = Date.UTC(new Date().getUTCFullYear(), 0, 1) / 1000;
     var ytdBase = S.priceAt(ytdStart);
@@ -220,7 +220,7 @@
       var cells = "";
       for (var mo = 0; mo < 12; mo++) cells += cell(m.monthly[y][mo]);
       var yc = m.yearClose[y], prev = m.yearClose[y - 1];
-      if (y === new Date().getUTCFullYear() && B.price) yc = B.price;
+      if (y === new Date().getUTCFullYear() && B.spot()) yc = B.spot();
       return "<tr><th>" + y + "</th>" + cells + cell(prev ? yc / prev - 1 : null, true) + "</tr>";
     }).join("");
     $("heat").innerHTML = head + "<tbody>" + rows + "</tbody>";
@@ -237,7 +237,7 @@
   var lastEdited = "cBtc";
   function parse(v) { return parseFloat(String(v).replace(/[,$\s]/g, "")); }
   function convert(from) {
-    var p = B.price;
+    var p = B.spot();
     var btc = from === "cBtc" ? parse($("cBtc").value) : from === "cSat" ? parse($("cSat").value) / 1e8 : p ? parse($("cUsd").value) / p : NaN;
     if (isNaN(btc)) return;
     if (from !== "cBtc") $("cBtc").value = btc ? +btc.toFixed(8) : "0";
@@ -251,7 +251,7 @@
 
   // ── Fill every widget ──
   function render() {
-    var p = B.price, g = S.gecko, tip = B.tip, day = B.day ? B.day() : { blocks: [] };
+    var p = B.spot(), g = S.gecko, tip = B.tip, day = B.day ? B.day() : { blocks: [] };
     var h = tip && tip.height;
 
     // Price card

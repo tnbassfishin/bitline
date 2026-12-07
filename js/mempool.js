@@ -6,7 +6,7 @@
   var lastTip = null, centered = false;
 
   function sat(rate) { return F.rate(rate) + "<small>sat/vB</small>"; }
-  function usdFor(rate) { return B.price && rate != null ? "≈ " + F.usdSmall(rate * TYPICAL_VB / 1e8 * B.price) : "—"; }
+  function usdFor(rate) { return B.spot() && rate != null ? "≈ " + F.usdSmall(rate * TYPICAL_VB / 1e8 * B.spot()) : "—"; }
 
   function cubeInner(fee, range, totalFees, nTx) {
     return '<b class="c-fee">~' + F.rate(fee) + ' sat/vB</b>' +

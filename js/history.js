@@ -64,6 +64,12 @@
     chart.timeScale().fitContent();
     var l = data[data.length - 1];
     $("hsRead").innerHTML = l ? '<b>' + esc(fmtOf()(l.value)) + '</b> now' + (data.length > 1 ? ' · low ' + esc(fmtOf()(Math.min.apply(null, data.map(function (d) { return d.value; })))) + ' · high ' + esc(fmtOf()(Math.max.apply(null, data.map(function (d) { return d.value; })))) : "") : "";
+    // Is now a good time? Compare the latest fee with the rest of the chosen range.
+    if (l && data.length > 8 && (metric === "fee1" || metric === "fee3")) {
+      var cheaper = data.filter(function (d) { return d.value > l.value; }).length, pct = Math.round(cheaper / data.length * 100), span = { "2h": "2 hours", "24h": "24 hours", "1w": "week" }[range];
+      var tip = pct >= 75 ? "Cheap right now: fees were higher " + pct + "% of the last " + span + "." : pct <= 25 ? "Expensive right now: fees were lower " + (100 - pct) + "% of the last " + span + ". If it can wait, waiting may save money." : "About typical for the last " + span + ".";
+      $("hsRead").innerHTML += '<br><span class="muted">' + esc(tip) + '</span>';
+    }
     $("hsMsg").style.display = "none";
   }
   function load(force) {

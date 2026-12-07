@@ -876,3 +876,17 @@ label.btn { cursor: pointer; display: inline-flex; align-items: center; }
 .k-last b { font-variant-numeric: tabular-nums; }
 .k-last em { font-style: normal; }
 .k-row3 .k-item b { font-size: clamp(18px, 2.6vw, 36px); }
+
+/* Phone pass */
+.mn-target b { color: var(--accent-text, var(--accent)); }
+@media (max-width: 760px) {
+  .toolbar { overflow: hidden; }
+  .tb-tools[data-for="market"] { flex-direction: column; align-items: stretch; width: 100%; min-width: 0; gap: 6px; padding-bottom: 8px; }
+  #tf, #mr { max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+  #tf::-webkit-scrollbar, #mr::-webkit-scrollbar { display: none; }
+  .chartcard .bar .chips, .mtools, .mtools .chips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; max-width: 100%; }
+  .chartcard .bar .chips::-webkit-scrollbar, .mtools::-webkit-scrollbar, .mtools .chips::-webkit-scrollbar { display: none; }
+  .chartcard .bar { flex-direction: column; align-items: stretch; margin-left: 0; }
+  .chip, .mtools select { flex: none; }
+  .mtools { width: auto; }
+}

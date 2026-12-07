@@ -23,6 +23,7 @@ const mocks = [
   [/mempool\.space\/api\/v1\/fees\/recommended/, () => ({ fastestFee: 5, halfHourFee: 4, hourFee: 3, economyFee: 1, minimumFee: 1 })],
   [/mempool\.space\/api\/v1\/difficulty-adjustment/, () => ({ progressPercent: 40, difficultyChange: 1.5, estimatedRetargetDate: Date.now() + 8e8, remainingBlocks: 1200, timeAvg: 600000, previousRetarget: 2 })],
   [/mempool\.space\/api\/address\/.*\/txs/, () => []],
+  [/mempool\.space\/api\/address\/(?!bc1qar0srrr7)bc1q[0-9a-z]*/, u => ({ chain_stats: { funded_txo_sum: /bc1qcr8te4kr609gcawutmrza0j4xv80jy8z306fyu|bc1qnjg0jd8228aq7egyzacy8cys3knf9xvrerkf9g$/.test(u) ? 1e6 : 0, spent_txo_sum: 0, funded_txo_count: 1, spent_txo_count: 0, tx_count: /bc1qcr8te4kr609gcawutmrza0j4xv80jy8z306fyu|bc1qnjg0jd8228aq7egyzacy8cys3knf9xvrerkf9g$/.test(u) ? 1 : 0 }, mempool_stats: { funded_txo_sum: 0, spent_txo_sum: 0, funded_txo_count: 0, spent_txo_count: 0, tx_count: 0 } }), 1],
   [/mempool\.space\/api\/address\//, () => ({ chain_stats: { funded_txo_sum: 5e5, spent_txo_sum: 1e5, funded_txo_count: 2, spent_txo_count: 1, tx_count: 3 }, mempool_stats: { funded_txo_sum: 0, spent_txo_sum: 0, funded_txo_count: 0, spent_txo_count: 0, tx_count: 0 } })],
   [/coingecko\.com\/api\/v3\/global/, () => ({ data: { market_cap_percentage: { btc: 55 } } })],
   [/coingecko\.com\/api\/v3\/coins/, () => ({ market_data: { current_price: { usd: 60000 }, market_cap: { usd: 1.2e12 }, total_volume: { usd: 3e10 }, ath: { usd: 73000 }, ath_date: { usd: "2024-03-14T00:00:00Z" }, high_24h: { usd: 61000 }, low_24h: { usd: 59000 } } })],

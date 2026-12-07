@@ -164,6 +164,7 @@
   B.openKeys = function () {
     var rows = [["1", "Overview"], ["2", "Timechain"], ["3", "Market"], ["4", "Blocks"], ["5", "Mempool"], ["6", "Block Clock"], ["7", "Charts"], ["8", "Portfolio"], ["9", "Calculators"], ["F", "Search the chain"], ["K", "Command palette"]];
     $("kyList").innerHTML = rows.map(function (r) { return '<div class="kv"><span>' + B.esc(r[1]) + '</span><b><kbd>' + MOD + r[0] + '</kbd></b></div>'; }).join("") +
+      '<div class="kv"><span>Market: indicators</span><b><kbd>I</kbd></b></div>' +
       '<div class="kv"><span>This list</span><b><kbd>?</kbd></b></div><div class="kv"><span>Close a sheet</span><b><kbd>Esc</kbd></b></div>';
     B.openSheet("keys");
   };

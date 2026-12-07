@@ -24,8 +24,8 @@
 <link rel="icon" href="logo.svg?v=2" type="image/svg+xml">
 <link rel="icon" href="apple-touch-icon.png?v=2" type="image/png" sizes="180x180">
 <link rel="preload" href="fonts/archivo-latin-wdth-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="css/bitline.css?v=ink1">
-<script src="js/core.js?v=ink1"></script>
+<link rel="stylesheet" href="css/bitline.css?v=ink2">
+<script src="js/core.js?v=ink2"></script>
 </head>
 <body>
 <svg width="0" height="0" data-s="position:absolute" aria-hidden="true">
@@ -51,6 +51,11 @@
   <symbol id="i-cal" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><rect x="3" y="4" width="14" height="13" rx="2.5"/><path d="M3 8h14M7 2.5v3M13 2.5v3"/></symbol>
   <symbol id="i-coin" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="10" cy="10" r="7.5"/><path d="M8 6.2h3a1.8 1.8 0 0 1 0 3.6H8m0 0h3.4a1.9 1.9 0 0 1 0 3.8H8V6.2M9 5v1.2M9 13.6v1.2"/></symbol>
   <symbol id="i-gold" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M2.5 15.5 4.5 10h5l2 5.5zM8.5 15.5l2-5.5h5l2 5.5zM5.5 9.5 7.5 4h5l2 5.5"/></symbol>
+  <symbol id="i-t-h" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M3 10h14M3 7v6M17 7v6"/></symbol>
+  <symbol id="i-t-tl" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="3.8" cy="16" r="1.5"/><circle cx="16.2" cy="4" r="1.5"/><path d="M5.2 14.8 14.8 5.2"/></symbol>
+  <symbol id="i-t-fib" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M3 4h14M3 8.7h14M3 12h14M3 16h14"/></symbol>
+  <symbol id="i-t-alert" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"><path d="M5 14V9a5 5 0 0 1 10 0v5l1.5 1.5h-13zM8.5 17.5h3"/></symbol>
+  <symbol id="i-t-replay" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 10a6.5 6.5 0 1 0 2-4.7M3.5 3.5v3h3"/></symbol>
   <symbol id="i-half" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="10" cy="10" r="7.5"/><path d="M10 2.5a7.5 7.5 0 0 1 0 15z" fill="currentColor"/></symbol>
 </svg>
 
@@ -104,27 +109,28 @@
           <button data-r="all" type="button">All</button>
         </div>
         <div class="seg" id="tf" role="group" aria-label="Timeframe">
-          <button data-i="1" type="button">1m</button>
-          <button data-i="2" type="button">2m</button>
-          <button data-i="3" type="button">3m</button>
+          <button class="rare" data-i="1" type="button">1m</button>
+          <button class="rare" data-i="2" type="button">2m</button>
+          <button class="rare" data-i="3" type="button">3m</button>
           <button data-i="5" type="button">5m</button>
-          <button data-i="10" type="button">10m</button>
+          <button class="rare" data-i="10" type="button">10m</button>
           <button data-i="15" type="button">15m</button>
           <button data-i="30" type="button">30m</button>
-          <button data-i="45" type="button">45m</button>
+          <button class="rare" data-i="45" type="button">45m</button>
           <button data-i="60" type="button" aria-pressed="true">1h</button>
           <button data-i="120" type="button">2h</button>
-          <button data-i="180" type="button">3h</button>
+          <button class="rare" data-i="180" type="button">3h</button>
           <button data-i="240" type="button">4h</button>
-          <button data-i="360" type="button">6h</button>
-          <button data-i="720" type="button">12h</button>
+          <button class="rare" data-i="360" type="button">6h</button>
+          <button class="rare" data-i="720" type="button">12h</button>
           <button data-i="1440" type="button">1D</button>
           <button data-i="10080" type="button">1W</button>
-          <button data-i="21600" type="button">15D</button>
+          <button class="rare" data-i="21600" type="button">15D</button>
           <button data-i="43200" type="button">1M</button>
-          <button data-i="129600" type="button">3M</button>
-          <button data-i="259200" type="button">6M</button>
-          <button data-i="525600" type="button">12M</button>
+          <button class="rare" data-i="129600" type="button">3M</button>
+          <button class="rare" data-i="259200" type="button">6M</button>
+          <button class="rare" data-i="525600" type="button">12M</button>
+          <button id="tfMore" class="tf-more" type="button" aria-expanded="false" aria-controls="tf">More</button>
         </div>
       </div>
     </header>
@@ -159,6 +165,7 @@
         <div class="grid" id="grid" data-tab="chart">
           <section class="card chartcard">
             <div class="bar">
+              <div class="ind"><button class="chip" id="indBtn" type="button" aria-expanded="false" aria-controls="chips">Indicators<span id="indN"></span></button>
               <div class="chips" id="chips" role="group" aria-label="Indicators">
                 <button class="chip" data-k="sma" data-s="--c:#e0a050" type="button" aria-pressed="false">MA 20</button>
                 <button class="chip" data-k="ema" data-s="--c:#6a9fd4" type="button" aria-pressed="false">EMA 50</button>
@@ -171,18 +178,18 @@
                 <button class="chip" data-k="atr" data-s="--c:#e0a050" type="button" aria-pressed="false">ATR</button>
                 <button class="chip" data-k="ichi" data-s="--c:#6a9fd4" type="button" aria-pressed="false">Ichimoku</button>
                 <button class="chip" data-k="obv" data-s="--c:#55b87b" type="button" aria-pressed="false">OBV</button>
-              </div>
+              </div></div>
               <div class="mtools">
                 <select id="ctype" aria-label="Chart type"><option value="candle">Candles</option><option value="hollow">Hollow candles</option><option value="ha">Heikin Ashi</option><option value="renko">Renko</option><option value="bars">Bars</option><option value="line">Line</option><option value="area">Area</option><option value="baseline">Baseline</option></select>
                 <select id="ccmp" aria-label="Compare with another coin"><option value="">Compare…</option><option value="ETHUSD">Ethereum</option><option value="SOLUSD">Solana</option><option value="XRPUSD">XRP</option><option value="LTCUSD">Litecoin</option><option value="ADAUSD">Cardano</option><option value="DOGEUSD">Dogecoin</option></select>
                 <select id="cscale" aria-label="Price scale"><option value="normal">Linear</option><option value="log">Log</option><option value="percent">Percent</option></select>
                 <select id="clay" aria-label="Saved layouts"><option value="">Layouts</option></select><button class="chip" id="lSave" data-s="--c:#8e8e93" type="button">Save layout</button><button class="chip" id="lDel" data-s="--c:#8e8e93" type="button">Delete layout</button>
                 <span class="chips" id="dtools" role="group" aria-label="Drawing tools">
-                  <button class="chip" data-tool="h" data-s="--c:#e0a050" type="button" aria-pressed="false">Line</button>
-                  <button class="chip" data-tool="tl" data-s="--c:#6a9fd4" type="button" aria-pressed="false">Trend</button>
-                  <button class="chip" data-tool="fib" data-s="--c:#55b87b" type="button" aria-pressed="false">Fib</button>
-                  <button class="chip" data-tool="alert" data-s="--c:#e0a050" type="button" aria-pressed="false">Alert</button>
-                  <button class="chip" data-tool="replay" data-s="--c:#a98bc7" type="button" aria-pressed="false">Replay</button>
+                  <button class="chip" data-tool="h" data-s="--c:#e0a050" type="button" aria-pressed="false"><svg aria-hidden="true"><use href="#i-t-h"/></svg>Line</button>
+                  <button class="chip" data-tool="tl" data-s="--c:#6a9fd4" type="button" aria-pressed="false"><svg aria-hidden="true"><use href="#i-t-tl"/></svg>Trend</button>
+                  <button class="chip" data-tool="fib" data-s="--c:#55b87b" type="button" aria-pressed="false"><svg aria-hidden="true"><use href="#i-t-fib"/></svg>Fib</button>
+                  <button class="chip" data-tool="alert" data-s="--c:#e0a050" type="button" aria-pressed="false"><svg aria-hidden="true"><use href="#i-t-alert"/></svg>Alert</button>
+                  <button class="chip" data-tool="replay" data-s="--c:#a98bc7" type="button" aria-pressed="false"><svg aria-hidden="true"><use href="#i-t-replay"/></svg>Replay</button>
                   <button class="chip" id="dClear" data-s="--c:#8e8e93" type="button">Clear</button>
                   <button class="chip" id="dShare" data-s="--c:#8e8e93" type="button">Share</button>
                   <button class="chip" id="dShot" data-s="--c:#8e8e93" type="button">Image</button>
@@ -195,6 +202,7 @@
             <div id="legend" class="legend" aria-hidden="true"></div>
             <div id="chart"><div id="msg"></div></div>
             <div id="oscbox"><div id="osclabel"></div><div id="osc"></div></div>
+            <div class="kb-hint" aria-hidden="true"><kbd>I</kbd> indicators <kbd>Esc</kbd> cancel a tool</div>
           </section>
           <div class="side">
             <section class="card panel pbook">
@@ -473,24 +481,24 @@
 </div>
 
 <script src="js/vendor/lightweight-charts.standalone.production.js"></script>
-<script src="js/market.js?v=ink1"></script>
-<script src="js/chain.js?v=ink1"></script>
-<script src="js/blocks.js?v=ink1"></script>
-<script src="js/mempool.js?v=ink1"></script>
-<script src="js/stats.js?v=ink1"></script>
-<script src="js/alerts.js?v=ink1"></script>
-<script src="js/charts.js?v=ink1"></script>
-<script src="js/network.js?v=ink1"></script>
-<script src="js/xpub.js?v=ink1"></script>
-<script src="js/tools.js?v=ink1"></script>
-<script src="js/push-config.js?v=ink1"></script>
-<script src="js/push.js?v=ink1"></script>
-<script src="js/palette.js?v=ink1"></script>
-<script src="js/history.js?v=ink1"></script>
-<script src="js/rail.js?v=ink1"></script>
-<script src="js/overview.js?v=ink1"></script>
-<script src="js/customize.js?v=ink1"></script>
-<script src="js/timechain.js?v=ink1"></script>
-<script src="js/app.js?v=ink1"></script>
+<script src="js/market.js?v=ink2"></script>
+<script src="js/chain.js?v=ink2"></script>
+<script src="js/blocks.js?v=ink2"></script>
+<script src="js/mempool.js?v=ink2"></script>
+<script src="js/stats.js?v=ink2"></script>
+<script src="js/alerts.js?v=ink2"></script>
+<script src="js/charts.js?v=ink2"></script>
+<script src="js/network.js?v=ink2"></script>
+<script src="js/xpub.js?v=ink2"></script>
+<script src="js/tools.js?v=ink2"></script>
+<script src="js/push-config.js?v=ink2"></script>
+<script src="js/push.js?v=ink2"></script>
+<script src="js/palette.js?v=ink2"></script>
+<script src="js/history.js?v=ink2"></script>
+<script src="js/rail.js?v=ink2"></script>
+<script src="js/overview.js?v=ink2"></script>
+<script src="js/customize.js?v=ink2"></script>
+<script src="js/timechain.js?v=ink2"></script>
+<script src="js/app.js?v=ink2"></script>
 </body>
 </html>

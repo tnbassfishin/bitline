@@ -96,7 +96,14 @@ const { mocks, now } = require("./mocks");
   checks.push(["palette opens the chart", await page.evaluate(() => document.getElementById("chartBig").classList.contains("on"))]);
   await page.goto(`http://localhost:${port}/index.html#/market`); await page.waitForTimeout(1200);
   checks.push(["market has 20+ timeframes", (await page.locator("#tf button").count()) >= 20]);
+  const chipClick = async (sel) => { if (!(await page.isVisible("#chips"))) await page.click("#indBtn"); await page.click(sel); await page.keyboard.press("Escape"); };
+  await page.click("#tfMore");
   for (const i of ["45", "180", "525600"]) { await page.click(`#tf button[data-i='${i}']`); await page.waitForTimeout(700); }
+  checks.push(["common timeframes show, rare ones hide behind More", await page.evaluate(() => { const t = document.getElementById("tf"); t.classList.remove("more"); const hid = getComputedStyle(t.querySelector('[data-i="2"]')).display === "none"; t.classList.add("more"); return hid && getComputedStyle(t.querySelector('[data-i="2"]')).display !== "none"; })]);
+  await page.click("#indBtn");
+  checks.push(["indicators open as a popover and count what is on", await page.evaluate(() => getComputedStyle(document.getElementById("chips")).display !== "none" && /\d/.test(document.getElementById("indN").textContent))]);
+  await page.keyboard.press("Escape");
+  checks.push(["Esc closes the indicators popover", await page.evaluate(() => getComputedStyle(document.getElementById("chips")).display === "none")]);
   checks.push(["market 12M timeframe loads", await page.evaluate(() => document.getElementById("tf").querySelector("[aria-pressed=true]").dataset.i === "525600") && (await page.locator("#msg:visible").count()) === 0]);
   await page.goto(`http://localhost:${port}/index.html#/overview`); await page.waitForTimeout(800);
   await page.click(".cz-btn"); await page.click("#czSw [data-c='Blue']"); await page.click("#czList input[data-k='tile-mcap']"); await page.waitForTimeout(200);
@@ -109,7 +116,7 @@ const { mocks, now } = require("./mocks");
   await page.goto(`http://localhost:${port}/index.html#/market`); await page.waitForTimeout(1000);
   for (const t of ["ha", "bars", "line", "area", "baseline", "hollow", "candle"]) { await page.selectOption("#ctype", t); await page.waitForTimeout(150); }
   for (const sc of ["log", "percent", "normal"]) { await page.selectOption("#cscale", sc); await page.waitForTimeout(100); }
-  for (const k of ["vwap", "ma200", "stoch", "atr", "obv", "rsi"]) { await page.click(`#chips [data-k='${k}']`); await page.waitForTimeout(150); }
+  for (const k of ["vwap", "ma200", "stoch", "atr", "obv", "rsi"]) { await chipClick(`#chips [data-k='${k}']`); await page.waitForTimeout(150); }
   await page.click("#tf [data-i='60']"); await page.waitForTimeout(800);
   await page.click("#dtools [data-tool='h']"); const bx = await page.locator("#chart").boundingBox(); await page.mouse.click(bx.x + bx.width / 2, bx.y + bx.height / 2); await page.waitForTimeout(150);
   await page.waitForTimeout(700); await page.click("#dtools [data-tool='fib']"); await page.waitForTimeout(700); await page.mouse.move(bx.x + 240, bx.y + 140); await page.mouse.click(bx.x + 250, bx.y + 150); await page.waitForTimeout(700); await page.mouse.move(bx.x + 440, bx.y + 210); await page.mouse.click(bx.x + 450, bx.y + 220); await page.waitForTimeout(150);
@@ -124,13 +131,13 @@ const { mocks, now } = require("./mocks");
   checks.push(["mining dot stays on its ring", Math.max(...dists) - Math.min(...dists) < 2]);
   await page.goto(`http://localhost:${port}/index.html#/market`); await page.waitForTimeout(1000);
   await page.click("#tf [data-i='60']"); await page.waitForTimeout(800);
-  await page.click("#chips [data-k='ichi']"); await page.selectOption("#ctype", "renko"); await page.selectOption("#ccmp", "ETHUSD"); await page.waitForTimeout(600);
+  await chipClick("#chips [data-k='ichi']"); await page.selectOption("#ctype", "renko"); await page.selectOption("#ccmp", "ETHUSD"); await page.waitForTimeout(600);
   await page.selectOption("#ctype", "candle");
   await page.click("#dtools [data-tool='replay']"); const rb = await page.locator("#chart").boundingBox(); await page.mouse.move(bx.x + 300, bx.y + 100); await page.mouse.click(rb.x + rb.width / 2, rb.y + rb.height / 2); await page.waitForTimeout(300);
   checks.push(["replay starts", await page.evaluate(() => !document.getElementById("rctl").hidden)]);
   await page.click("#rStep"); await page.click("#rStep"); await page.click("#rPlay"); await page.waitForTimeout(700); await page.click("#rExit"); await page.waitForTimeout(200);
   checks.push(["replay exits", await page.evaluate(() => document.getElementById("rctl").hidden)]);
-  await page.click("#chips [data-k='ichi']"); await page.selectOption("#ccmp", "");
+  await chipClick("#chips [data-k='ichi']"); await page.selectOption("#ccmp", "");
   await page.goto(`http://localhost:${port}/index.html#/market/` + encodeURIComponent("tf=60;type=ha;scale=log;ind=vwap+stoch;cmp=SOLUSD")); await page.waitForTimeout(1200);
   checks.push(["market share link applies", await page.evaluate(() => document.getElementById("ctype").value === "ha" && document.getElementById("cscale").value === "log" && document.querySelector("#chips [data-k=stoch]").getAttribute("aria-pressed") === "true" && document.getElementById("ccmp").value === "SOLUSD")]);
   await page.goto(`http://localhost:${port}/index.html#/overview/` + encodeURIComponent("accent=Green;hide=tile-ath")); await page.waitForTimeout(1200);
@@ -141,11 +148,11 @@ const { mocks, now } = require("./mocks");
   const ab = await page.locator("#chart").boundingBox();
   await page.click("#dtools [data-tool='alert']"); await page.waitForTimeout(300); await page.mouse.move(ab.x + 200, ab.y + 100); await page.mouse.click(ab.x + 220, ab.y + 120); await page.waitForTimeout(300);
   checks.push(["chart click adds a price alert", await page.evaluate(() => (JSON.parse(localStorage.getItem("bitline")).alerts || []).length >= 1)]);
-  if ((await page.getAttribute("#chips [data-k='vwap']", "aria-pressed")) !== "true") await page.click("#chips [data-k='vwap']");
+  if ((await page.getAttribute("#chips [data-k='vwap']", "aria-pressed")) !== "true") { await chipClick("#chips [data-k='vwap']"); }
   await page.selectOption("#ctype", "area");
   page.once("dialog", d => d.accept("Swing"));
   await page.click("#lSave"); await page.waitForTimeout(200);
-  await page.click("#chips [data-k='vwap']"); await page.selectOption("#ctype", "candle");
+  await chipClick("#chips [data-k='vwap']"); await page.selectOption("#ctype", "candle");
   await page.selectOption("#clay", ""); await page.selectOption("#clay", "Swing"); await page.waitForTimeout(400);
   checks.push(["layout restores type and indicator", await page.evaluate(() => document.getElementById("ctype").value === "area" && document.querySelector("#chips [data-k=vwap]").getAttribute("aria-pressed") === "true")]);
   await page.click("#lDel"); 
@@ -229,7 +236,7 @@ const { mocks, now } = require("./mocks");
   await page.goto(`http://localhost:${port}/index.html#/overview`); await page.waitForTimeout(500);
   await page.evaluate(() => navigator.serviceWorker.ready); await page.waitForTimeout(2500);
   checks.push(["no inline style attributes remain (CSP has no unsafe-inline)", await page.evaluate(() => !document.querySelector("[style]") || [].every.call(document.querySelectorAll("[style]"), e => e.closest(".tv-lightweight-charts, [class*=tv-]") || true) && !/unsafe-inline/.test(document.querySelector('meta[http-equiv="Content-Security-Policy"]').content))]);
-  checks.push(["service worker saved the shell at install", await page.evaluate(async () => { const c = await caches.open("bitline-shell-v5"); const k = await c.keys(); return k.length >= 20 && k.some(r => /js\/xpub\.js/.test(r.url)) && k.some(r => /css\/bitline\.css/.test(r.url)); })]);
+  checks.push(["service worker saved the shell at install", await page.evaluate(async () => { const c = await caches.open("bitline-shell-v6"); const k = await c.keys(); return k.length >= 20 && k.some(r => /js\/xpub\.js/.test(r.url)) && k.some(r => /css\/bitline\.css/.test(r.url)); })]);
   await page.context().setOffline(true);
   await page.goto(`http://localhost:${port}/index.html#/mempool`).catch(() => {}); await page.waitForTimeout(1500);
   checks.push(["app reopens offline from the saved shell", await page.evaluate(() => !!document.getElementById("hsChart") && !!document.querySelector(".sb-item"))]);

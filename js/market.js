@@ -569,6 +569,9 @@
       var k = b.dataset.k;
       b.setAttribute("aria-pressed", String(OSC[k] ? mode.osc === k : mode[k]));
     });
+    var on = $("chips").querySelectorAll('.chip[aria-pressed="true"]').length;
+    $("indN").textContent = on ? " · " + on : "";
+    $("indBtn").setAttribute("aria-pressed", String(on > 0));
     applyType();
     setTimeout(function () {
       try { var r = chart.timeScale().getVisibleLogicalRange(); if (r) osc.timeScale().setVisibleLogicalRange(r); } catch (x) {}
@@ -818,4 +821,24 @@
   applyTheme();
   applyMode();
   start();
+
+  // Indicators popover, timeframe "More", empty stats, keys
+  function closeInd() { $("chips").classList.remove("open"); $("indBtn").setAttribute("aria-expanded", "false"); }
+  function toggleInd() { var o = !$("chips").classList.contains("open"); $("chips").classList.toggle("open", o); $("indBtn").setAttribute("aria-expanded", String(o)); }
+  $("indBtn").addEventListener("click", function (e) { e.stopPropagation(); toggleInd(); });
+  document.addEventListener("click", function (e) { if (!e.target.closest(".ind")) closeInd(); });
+  $("tfMore").addEventListener("click", function () {
+    var o = !$("tf").classList.contains("more"); $("tf").classList.toggle("more", o); $("tfMore").setAttribute("aria-expanded", String(o)); $("tfMore").textContent = o ? "Fewer" : "More"; B.thumb($("tf"));
+  });
+  function stats() { [].forEach.call(document.querySelectorAll("#v-market .stat"), function (s) { s.classList.toggle("is-empty", /^\s*—\s*$/.test(s.querySelector("b").textContent)); }); }
+  var statBox = document.querySelector("#v-market .stats");
+  if (statBox && window.MutationObserver) new MutationObserver(stats).observe(statBox, { childList: true, characterData: true, subtree: true });
+  stats();
+  document.addEventListener("keydown", function (e) {
+    if (e.metaKey || e.ctrlKey || e.altKey || !$("v-market") || $("v-market").hidden) return;
+    var t = e.target || {};
+    if (/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName || "") || t.isContentEditable) return;
+    if (e.key === "i" || e.key === "I") { e.preventDefault(); toggleInd(); if ($("chips").classList.contains("open")) { var f = $("chips").querySelector(".chip"); if (f) f.focus(); } }
+    else if (e.key === "Escape") { closeInd(); }
+  });
 })();

@@ -170,6 +170,12 @@
   cs.addEventListener("change", function () { B.setCurrency(cs.value); });
   B.on("currency", function (c) { cs.value = B.curPref; });
 
+  // ── Theme ──
+  var ts = $("themeSel");
+  ts.value = B.themePref;
+  ts.addEventListener("change", function () { B.setTheme(ts.value); });
+  B.on("theme", function () { ts.value = B.themePref; });
+
   // ── Installable app ──
   if ("serviceWorker" in navigator && location.protocol === "https:") {
     window.addEventListener("load", function () { navigator.serviceWorker.register("sw.js").catch(function () {}); });

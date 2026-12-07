@@ -82,7 +82,7 @@
   function volColor(c) { return c.close >= c.open ? UPA + ".28)" : DOWNA + ".28)"; }
   function applyTheme() {
     readColors();
-    var muted = B.css("--label-2"), grid = B.css("--grid"), cross = B.css("--label-3"), lab = mq.matches ? "#48484a" : "#636366";
+    var muted = B.css("--label-2"), grid = B.css("--grid"), cross = B.css("--label-3"), lab = B.isDark() ? "#48484a" : "#636366";
     [chart, osc].forEach(function (c) {
       c.applyOptions({
         layout: { textColor: muted },
@@ -95,8 +95,7 @@
     if (data.length) volume.setData(data.map(function (c) { return { time: c.time, value: c.volume, color: volColor(c) }; }));
     scheduleInd();
   }
-  var mq = window.matchMedia("(prefers-color-scheme: dark)");
-  if (mq.addEventListener) mq.addEventListener("change", applyTheme);
+  B.on("theme", applyTheme);
 
   var COIN = { code: "BTC", name: "Bitcoin", rest: "XBTUSD", ws: "BTC/USD" };
   var interval = 60, ws = null, retry = null, lastPrice = null, gen = 0, flash = null;

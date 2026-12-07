@@ -135,6 +135,23 @@ const { mocks, now } = require("./mocks");
   checks.push(["offline notice shows", await page.evaluate(() => !document.getElementById("offline").hidden && /Offline/.test(document.getElementById("offline").textContent))]);
   await page.context().setOffline(false); await page.evaluate(() => window.dispatchEvent(new Event("online"))); await page.waitForTimeout(200);
   checks.push(["background alerts stay hidden until configured", await page.evaluate(() => document.getElementById("bgBox").hidden && !document.getElementById("noBg").hidden)]);
+  await page.goto(`http://localhost:${port}/index.html#/mempool`); await page.waitForTimeout(1500);
+  checks.push(["fee history draws", /sat\/vB/.test(await page.textContent("#hsRead"))]);
+  for (const m of ["fee3", "size", "count", "rate"]) { await page.click(`#hsMetric [data-m='${m}']`); await page.waitForTimeout(150); }
+  await page.click("#hsRange [data-r='1w']"); await page.waitForTimeout(500);
+  checks.push(["history range and metric switch", /vB\/s/.test(await page.textContent("#hsRead"))]);
+  // theme override beats the device setting, in both directions, and survives a reload
+  await page.goto(`http://localhost:${port}/index.html#/overview`); await page.waitForTimeout(800);
+  const bgOf = () => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+  await page.selectOption("#themeSel", "dark"); await page.waitForTimeout(200);
+  const dk = await bgOf();
+  await page.selectOption("#themeSel", "light"); await page.waitForTimeout(200);
+  const lt = await bgOf();
+  checks.push(["theme: dark and light differ", dk !== lt && /data-theme|light/.test(await page.evaluate(() => document.documentElement.getAttribute("data-theme")))]);
+  await page.reload(); await page.waitForTimeout(600);
+  checks.push(["theme choice persists", await page.evaluate(() => document.documentElement.getAttribute("data-theme") === "light" && document.getElementById("themeSel").value === "light")]);
+  await page.selectOption("#themeSel", "auto"); await page.waitForTimeout(100);
+  checks.push(["theme auto clears override", await page.evaluate(() => !document.documentElement.hasAttribute("data-theme"))]);
   // with blockchain.info down, the charts that have a mempool.space fallback still load
   const down = await browser.newPage({ viewport: { width: 1400, height: 1000 } });
   await down.addInitScript(() => { window.WebSocket = function () { this.close = () => {}; this.send = () => {}; }; });

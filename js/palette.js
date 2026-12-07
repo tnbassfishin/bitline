@@ -16,6 +16,7 @@
     out.push({ label: "Customize Overview and accent color", hint: "Setting", run: function () { B.openCustomize(); } });
     out.push({ label: "Alerts", hint: "Tool", run: function () { B.command("alerts"); } });
     out.push({ label: "Turn block sound " + ($("sndBtn") && $("sndBtn").classList.contains("off") ? "on" : "off"), hint: "Setting", run: function () { $("sndBtn").click(); } });
+    [["auto", "Match device"], ["light", "Light"], ["dark", "Dark"]].forEach(function (t) { out.push({ label: "Theme: " + t[1], hint: "Appearance", run: function () { B.setTheme(t[0]); } }); });
     (B.currencies || []).forEach(function (c) { out.push({ label: "Show amounts in " + c, hint: "Currency", run: function () { B.setCurrency(c); } }); });
     if (!t) return out.filter(function (x) { return x.hint === "Page" || x.hint === "Tool"; });
     var words = t.toLowerCase().split(/\s+/);

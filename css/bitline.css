@@ -8,31 +8,31 @@
   --ring-3: color-mix(in srgb, var(--blue) 55%, var(--label-3));
   --tool-on: var(--fill-2);
   --n-xl: clamp(34px, 3.8vw, 46px); --n-lg: 28px; --n-md: 20px;
-  --accent-rgb: 229, 151, 74;
-  --accent: #e5974a;
-  --accent-2: #efb170;
+  --accent-rgb: 247, 147, 26;
+  --accent: #f7931a;
+  --accent-2: #ffb340;
   --accent-soft: rgba(var(--accent-rgb), .14);
-  --up: #28a745; --down: #e5372c; --blue: #007aff; --purple: #a98bc7; --teal: #30b0c7;
-  --up-rgb: 40, 167, 69; --down-rgb: 229, 55, 44;
+  --up: #12915a; --down: #d6303f; --blue: #2563eb; --purple: #7c5cd6; --teal: #0e8f93;
+  --up-rgb: 18, 145, 90; --down-rgb: 214, 48, 63;
 
-  --window: #d5d9e0;
-  --sidebar: rgba(226, 229, 234, .92);
-  --bg: #e5e8ed;
-  --card: #f8f9fb;
-  --card-2: #eceef2;
-  --label: rgba(0, 0, 0, .87);
-  --label-2: rgba(60, 60, 67, .84);
-  --label-3: rgba(60, 60, 67, .72);
-  --sep: rgba(16, 24, 40, .08);
-  --fill: rgba(118, 118, 128, .12);
-  --fill-2: rgba(118, 118, 128, .2);
-  --sel: rgba(0, 0, 0, .07);
-  --seg-on: #f8f9fb;
-  --seg-shadow: 0 1px 2px rgba(0, 0, 0, .14), 0 0 0 .5px rgba(0, 0, 0, .05);
-  --shadow: 0 0 0 1px rgba(16, 24, 40, .09);
-  --sheet-shadow: 0 0 0 .5px rgba(0, 0, 0, .12), 0 24px 70px rgba(0, 0, 0, .28);
-  --grid: rgba(0, 0, 0, .05);
-  --toolbar: rgba(232, 234, 238, .8);
+  --window: #e8e5de;
+  --sidebar: rgba(238, 235, 228, .92);
+  --bg: #f3f1ec;
+  --card: #ffffff;
+  --card-2: #f0ede6;
+  --label: rgba(22, 19, 14, .9);
+  --label-2: rgba(70, 64, 54, .84);
+  --label-3: rgba(84, 77, 66, .72);
+  --sep: rgba(60, 40, 10, .1);
+  --fill: rgba(110, 100, 80, .12);
+  --fill-2: rgba(110, 100, 80, .2);
+  --sel: rgba(60, 40, 10, .07);
+  --seg-on: #ffffff;
+  --seg-shadow: 0 1px 2px rgba(40, 25, 5, .14), 0 0 0 .5px rgba(40, 25, 5, .06);
+  --shadow: 0 0 0 1px rgba(60, 40, 10, .1);
+  --sheet-shadow: 0 0 0 .5px rgba(40, 25, 5, .12), 0 24px 70px rgba(30, 18, 0, .28);
+  --grid: rgba(60, 40, 10, .06);
+  --toolbar: rgba(243, 241, 236, .82);
   --radius: 10px;
 
   --font: "Archivo", system-ui, -apple-system, "Segoe UI", sans-serif;
@@ -42,50 +42,50 @@
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --up: #55b87b; --down: #d9675f; --blue: #6a9fd4; --purple: #a98bc7; --teal: #5fb5c4;
-    --up-rgb: 85, 184, 123; --down-rgb: 217, 103, 95;
-    --window: #0d1014;
-    --sidebar: rgba(19, 22, 27, .92);
-    --bg: #12151a;
-    --card: #1a1f26;
-    --card-2: #151920;
-    --label: rgba(255, 255, 255, .84);
-    --label-2: rgba(200, 210, 225, .70);
-    --label-3: rgba(200, 210, 225, .66);
-    --sep: rgba(160, 180, 210, .10);
-    --fill: rgba(118, 118, 128, .24);
-    --fill-2: rgba(118, 118, 128, .34);
-    --sel: rgba(255, 255, 255, .09);
-    --seg-on: #636366;
-    --seg-shadow: 0 1px 2px rgba(0, 0, 0, .3), inset 0 .5px 0 rgba(255, 255, 255, .12);
-    --shadow: 0 0 0 1px rgba(160, 180, 210, .12);
-    --sheet-shadow: 0 0 0 .5px rgba(255, 255, 255, .12), 0 30px 80px rgba(0, 0, 0, .6);
-    --grid: rgba(255, 255, 255, .05);
-    --toolbar: rgba(23, 26, 32, .88);
+    --up: #2fd08a; --down: #ff5d6c; --blue: #5b9dff; --purple: #a78bfa; --teal: #2dd4c4;
+    --up-rgb: 47, 208, 138; --down-rgb: 255, 93, 108;
+    --window: #070a11;
+    --sidebar: rgba(11, 15, 24, .92);
+    --bg: #0b101a;
+    --card: #131a28;
+    --card-2: #0e1420;
+    --label: rgba(241, 245, 252, .92);
+    --label-2: rgba(172, 186, 212, .78);
+    --label-3: rgba(150, 166, 196, .68);
+    --sep: rgba(130, 160, 215, .13);
+    --fill: rgba(120, 140, 185, .18);
+    --fill-2: rgba(120, 140, 185, .28);
+    --sel: rgba(255, 255, 255, .08);
+    --seg-on: #2b3753;
+    --seg-shadow: 0 1px 2px rgba(0, 0, 0, .35), inset 0 .5px 0 rgba(255, 255, 255, .1);
+    --shadow: 0 0 0 1px rgba(130, 160, 215, .14);
+    --sheet-shadow: 0 0 0 .5px rgba(255, 255, 255, .12), 0 30px 80px rgba(0, 0, 0, .65);
+    --grid: rgba(255, 255, 255, .045);
+    --toolbar: rgba(13, 18, 29, .88);
   }
 }
 :root[data-theme="dark"] {
   color-scheme: dark;
-    --up: #55b87b; --down: #d9675f; --blue: #6a9fd4; --purple: #a98bc7; --teal: #5fb5c4;
-    --up-rgb: 85, 184, 123; --down-rgb: 217, 103, 95;
-    --window: #0d1014;
-    --sidebar: rgba(19, 22, 27, .92);
-    --bg: #12151a;
-    --card: #1a1f26;
-    --card-2: #151920;
-    --label: rgba(255, 255, 255, .84);
-    --label-2: rgba(200, 210, 225, .70);
-    --label-3: rgba(200, 210, 225, .66);
-    --sep: rgba(160, 180, 210, .10);
-    --fill: rgba(118, 118, 128, .24);
-    --fill-2: rgba(118, 118, 128, .34);
-    --sel: rgba(255, 255, 255, .09);
-    --seg-on: #636366;
-    --seg-shadow: 0 1px 2px rgba(0, 0, 0, .3), inset 0 .5px 0 rgba(255, 255, 255, .12);
-    --shadow: 0 0 0 1px rgba(160, 180, 210, .12);
-    --sheet-shadow: 0 0 0 .5px rgba(255, 255, 255, .12), 0 30px 80px rgba(0, 0, 0, .6);
-    --grid: rgba(255, 255, 255, .05);
-    --toolbar: rgba(23, 26, 32, .88);
+    --up: #2fd08a; --down: #ff5d6c; --blue: #5b9dff; --purple: #a78bfa; --teal: #2dd4c4;
+    --up-rgb: 47, 208, 138; --down-rgb: 255, 93, 108;
+    --window: #070a11;
+    --sidebar: rgba(11, 15, 24, .92);
+    --bg: #0b101a;
+    --card: #131a28;
+    --card-2: #0e1420;
+    --label: rgba(241, 245, 252, .92);
+    --label-2: rgba(172, 186, 212, .78);
+    --label-3: rgba(150, 166, 196, .68);
+    --sep: rgba(130, 160, 215, .13);
+    --fill: rgba(120, 140, 185, .18);
+    --fill-2: rgba(120, 140, 185, .28);
+    --sel: rgba(255, 255, 255, .08);
+    --seg-on: #2b3753;
+    --seg-shadow: 0 1px 2px rgba(0, 0, 0, .35), inset 0 .5px 0 rgba(255, 255, 255, .1);
+    --shadow: 0 0 0 1px rgba(130, 160, 215, .14);
+    --sheet-shadow: 0 0 0 .5px rgba(255, 255, 255, .12), 0 30px 80px rgba(0, 0, 0, .65);
+    --grid: rgba(255, 255, 255, .045);
+    --toolbar: rgba(13, 18, 29, .88);
   }
 :root[data-theme="light"] { color-scheme: light; }
 
@@ -656,14 +656,14 @@ button.cube:hover { transform: none; background: var(--card); border-color: var(
 .sheet { border-radius: var(--radius); }
 
 @media (prefers-color-scheme: light) {
-  :root:not([data-theme="dark"]) { --accent-text: #a14a08; --up: #176b2c; --down: #c4281f; }
+  :root:not([data-theme="dark"]) { --accent-text: #a14a08; --up: #0f7a4c; --down: #c0283a; }
   :where(:root:not([data-theme="dark"])) .table td.h, :where(:root:not([data-theme="dark"])) .otd-w, :where(:root:not([data-theme="dark"])) .tl-d span, :where(:root:not([data-theme="dark"])) .hb-h, :where(:root:not([data-theme="dark"])) .cube-wrap .c-top, :where(:root:not([data-theme="dark"])) .tabbar button[aria-current="page"], :where(:root:not([data-theme="dark"])) a { color: var(--accent-text); }
   :where(:root:not([data-theme="dark"])) .cube-wrap.pend .c-top { color: var(--label-2); }
   :where(:root:not([data-theme="dark"])) .strip-now span { color: var(--accent-text) !important; }
   :where(:root:not([data-theme="dark"])) .pill { background: #b45309; }
   :where(:root:not([data-theme="dark"])) .cube .c-fee { color: color-mix(in srgb, var(--c) 55%, #000); }
 }
-:root[data-theme="light"] { --accent-text: #a14a08; --up: #176b2c; --down: #c4281f; }
+:root[data-theme="light"] { --accent-text: #a14a08; --up: #0f7a4c; --down: #c0283a; }
 :where(:root[data-theme="light"]) .table td.h, :where(:root[data-theme="light"]) .otd-w, :where(:root[data-theme="light"]) .tl-d span, :where(:root[data-theme="light"]) .hb-h, :where(:root[data-theme="light"]) .cube-wrap .c-top, :where(:root[data-theme="light"]) .tabbar button[aria-current="page"], :where(:root[data-theme="light"]) a { color: var(--accent-text); }
 :where(:root[data-theme="light"]) .cube-wrap.pend .c-top { color: var(--label-2); }
 :where(:root[data-theme="light"]) .strip-now span { color: var(--accent-text) !important; }

@@ -5,56 +5,99 @@
 <h1 align="center">Bitline</h1>
 
 <p align="center">
-  Bitcoin, live. The price, every block and the mempool,<br>
-  in one clean, Apple-style page.
+  A live Bitcoin dashboard with an Apple-style look.<br>
+  The price, the network, every block since Genesis and the mempool, all on one page.
 </p>
 
 <p align="center">
-  <a href="https://tnbassfishin.github.io/bitline/"><b>Open Bitline</b></a>
+  <a href="https://tnbassfishin.github.io/bitline/"><b>Open Bitline →</b></a>
 </p>
 
 ---
 
-## What's inside
+## Sections
 
-**Overview.** Your Bitcoin dashboard: the price with a chart back to 2010, the latest block, a halving countdown, and widgets for market cap, all-time high, sats per dollar, price in gold, dominance, fear and greed, hashrate, difficulty, fees, mempool, miner revenue, hashprice, supply, inflation, valuation models (200-day and 200-week averages, Mayer multiple, power-law trend) and Lightning. Plus a BTC, sats and dollar converter, and a heatmap of every month's return.
+| Section | What you get |
+| --- | --- |
+| **Overview** | The home dashboard. A price chart back to 2010 (1M, 1Y, 5Y, All), the latest block and a halving countdown. Widgets for market cap, all-time high and drawdown, 24-hour range, sats per dollar, price in gold, trading volume, dominance, fear and greed, hashrate, difficulty, block time, transactions, fees, mempool, block subsidy, miner revenue, hashprice, supply, inflation, the halving era, valuation models and Lightning. Plus a BTC ↔ sats ↔ USD converter and a heatmap of every month's return. |
+| **Timechain** | A clock dial with rings for bitcoin issued, the current halving era and the difficulty period, and today's blocks on a 24-hour clock. Drag the slider or scroll on the dial to travel back through every block and see its date, the price that day and the supply at the time. Also: Bitcoin history and upcoming anniversaries, a block ↔ date finder, every halving past and future, and supply milestones. |
+| **Market** | Live candlesticks, volume, order book and trades from Kraken across six timeframes (1m to 1d), with RSI, MACD, a 20-period moving average, a 50-period exponential moving average and Bollinger Bands. |
+| **Blocks** | Every block of the last 24 hours on one timeline colored by fee level, and a list of recent blocks with miner, size and fees. Search by block height, block hash or transaction ID, and step block by block in the details. |
+| **Mempool** | Blocks waiting to be mined next to the newest mined ones, fees for four speeds in sat/vB and dollars, mempool size, the next difficulty adjustment, hashrate and the halving countdown. |
+| **Block Clock** | The latest block number in giant type, full screen, with the time, price, fees and difficulty. |
+| **Price alerts** | Pick a price and get a notification when Bitcoin crosses it, while the page is open. |
 
-**Timechain.** A clock dial with rings for supply issued, the halving era and the difficulty period, and today's blocks around a 24-hour clock. Drag the slider (or scroll on the dial) to travel back through every block since Genesis and see its date, the price that day and the supply at the time. There's also Bitcoin history and what's coming up, a block and date finder, every halving past and future, and supply milestones.
+Bitline follows your device's light or dark mode and works on phones, with a tab bar at the bottom.
 
-**Market.** Live candlesticks, volume, order book and trades from Kraken. RSI, MACD, moving averages and Bollinger Bands are one click away, across six timeframes from 1 minute to 1 day.
+## Keyboard shortcuts
 
-**Blocks.** Every block of the last 24 hours on one timeline, colored by fee level, plus a list of recent blocks with miner, size and fees. Search any block by height or hash, or any transaction by ID, and step through the timechain block by block.
+| Shortcut | Does |
+| --- | --- |
+| ⌘1 | Overview |
+| ⌘2 | Timechain |
+| ⌘3 | Market |
+| ⌘4 | Blocks |
+| ⌘5 | Mempool |
+| ⌘6 | Block Clock |
+| ⌘F | Search blocks and transactions |
+| ← → | Previous or next block, in block details |
+| Esc | Close a sheet or the Block Clock |
 
-**Mempool.** The blocks waiting to be mined next to the newest mined ones, what a transaction costs right now in sat/vB and in dollars, the mempool's size, the next difficulty adjustment, network hashrate, Bitcoin issued so far and the countdown to the next halving.
-
-**Block Clock.** The latest block number in giant type, full screen, with the time, price and network stats.
-
-**Price alerts.** Pick a price and get a notification when Bitcoin crosses it, while the page is open.
-
-It follows your device's light or dark mode, works on phones with a bottom tab bar, and has keyboard shortcuts: ⌘1 Overview, ⌘2 Timechain, ⌘3 Market, ⌘4 Blocks, ⌘5 Mempool, ⌘6 Block Clock, ⌘F Search (Ctrl on Windows).
+On Windows and Linux, use Ctrl instead of ⌘.
 
 ## Run it
 
-Visit **https://tnbassfishin.github.io/bitline/**
+Open **https://tnbassfishin.github.io/bitline/**.
 
-Or download the repository and open `index.html` through any local web server, for example:
+To run your own copy, download the repository and serve the folder with any web server, for example:
 
 ```sh
 python3 -m http.server
 ```
 
-There's no build step, no account and no API key.
+Then visit http://localhost:8000. There's no build step, no account and no API key. Pushing to `main` publishes the site on GitHub Pages.
+
+## Where the data comes from
+
+| Data | Source |
+| --- | --- |
+| Live price, candles, order book and trades | [Kraken](https://www.kraken.com) public API |
+| Blocks, fees, mempool, difficulty, hashrate and Lightning | [mempool.space](https://mempool.space), with [blockstream.info](https://blockstream.info) as a fallback for blocks |
+| Price history back to 2010 and 24-hour transaction totals | [blockchain.info](https://www.blockchain.com/explorer/charts) |
+| Market cap, all-time high, gold price, volume and dominance | [CoinGecko](https://www.coingecko.com) |
+| Fear and greed index | [alternative.me](https://alternative.me/crypto/fear-and-greed-index/) |
+
+Charts are drawn with [Lightweight Charts](https://github.com/tradingview/lightweight-charts) by TradingView, bundled in `js/vendor/` under its Apache 2.0 license.
+
+Valuation figures are worked out in your browser from the price history: the 200-day and 200-week averages, the Mayer multiple (price ÷ 200-day average) and a power-law trend fitted to all prices since 2010. They describe the past and don't predict the future.
+
+## Privacy
+
+Bitline has no accounts, no tracking and no server of its own. Your settings, price alerts and a cached copy of the price history are stored only in your browser.
 
 ## How it's put together
 
-- `index.html`: the page.
-- `css/bitline.css`: the look, with light and dark themes.
-- `js/core.js`: shared helpers. `overview.js`: the dashboard. `timechain.js`: the dial, history and finder. `stats.js`: price history, models and market data. `market.js`: chart, order book, trades and alerts. `chain.js`: live network data. `blocks.js`: the block explorer. `mempool.js`: mempool and fees. `app.js`: navigation, sheets, shortcuts and the Block Clock.
-- `js/vendor/`: [Lightweight Charts](https://github.com/tradingview/lightweight-charts), bundled so the page doesn't depend on a CDN.
+| File | What it does |
+| --- | --- |
+| `index.html` | The page |
+| `css/bitline.css` | The look, with light and dark themes |
+| `js/core.js` | Shared helpers, formatting and events |
+| `js/app.js` | Navigation, sheets, keyboard shortcuts and the Block Clock |
+| `js/overview.js` | The Overview dashboard |
+| `js/timechain.js` | The Timechain dial, history, finder and halvings |
+| `js/stats.js` | Price history, valuation models, market and Lightning data |
+| `js/market.js` | The live chart, order book, trades and price alerts |
+| `js/chain.js` | Live network data from mempool.space |
+| `js/blocks.js` | The block explorer |
+| `js/mempool.js` | The mempool and fees view |
 
-## Data
+## Inspired by
 
-Prices and trades come from the public Kraken API. Blocks, fees, mempool, difficulty and hashrate come from [mempool.space](https://mempool.space), with blockstream.info as a fallback. Long price history and 24-hour network totals come from blockchain.info, market cap, all-time high, gold price and dominance from CoinGecko, and fear and greed from alternative.me. Bitline has no accounts and stores nothing about you; your settings and alerts stay in your browser.
+[Bitbo](https://bitbo.io), [Timechain Stats](https://timechainstats.com) and [Timechain Calendar](https://timechaincalendar.com). Bitline isn't affiliated with any of them.
+
+## Security
+
+Please report security problems privately. See [SECURITY.md](SECURITY.md).
 
 ## Disclaimer
 

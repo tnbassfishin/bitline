@@ -89,7 +89,7 @@
     '<div class="sec"><div class="sec-head"><h2 class="section-title">Halvings</h2><span class="muted">Every 210,000 blocks the reward for mining a block is cut in half</span></div>' +
       '<section class="card"><table class="table" id="halvings"><thead><tr><th>Era</th><th class="r">Starts at block</th><th>Date</th><th class="r">Block reward</th><th class="r">Bitcoin issued at the start</th></tr></thead><tbody></tbody></table></section></div>' +
     '<div class="sec"><div class="sec-head"><h2 class="section-title">Supply milestones</h2></div><div class="tiles" id="miles"></div></div>' +
-    '<div class="sec"><div class="sec-head"><h2 class="section-title">Bitcoin history</h2></div><section class="card"><div class="timeline" id="history"></div></section></div>' +
+    '<div class="sec"><div class="sec-head"><h2 class="section-title">Bitcoin history</h2></div><section class="card"><div class="timeline collapsed" id="history"></div><button class="btn hist-more" id="histMore" type="button" aria-expanded="false">Show all events</button></section></div>' +
     '</div>';
 
   // ── Time for a height ──
@@ -223,6 +223,28 @@
     if (b) select(+b.dataset.h);
   });
   $("atOpen").addEventListener("click", function () { B.openHeight(heightNow()); });
+  $("histMore").addEventListener("click", function () {
+    var h = $("history"), open = h.classList.toggle("collapsed") === false;
+    this.setAttribute("aria-expanded", String(open));
+    this.textContent = open ? "Show fewer" : "Show all events";
+  });
+  // Swipe sideways on the dial to step through blocks (vertical swipes still scroll the page)
+  (function () {
+    var dial = $("dial"), x0 = 0, h0 = 0, id = null, moved = false;
+    dial.addEventListener("pointerdown", function (e) {
+      if (e.pointerType === "mouse") return;
+      id = e.pointerId; x0 = e.clientX; h0 = heightNow(); moved = false;
+    });
+    dial.addEventListener("pointermove", function (e) {
+      if (e.pointerId !== id) return;
+      var dx = e.clientX - x0;
+      if (!moved && Math.abs(dx) < 10) return;
+      if (!moved) { moved = true; try { dial.setPointerCapture(id); } catch (x) {} }
+      select(h0 + Math.round(dx / 14));
+    });
+    function end(e) { if (e.pointerId === id) id = null; }
+    dial.addEventListener("pointerup", end); dial.addEventListener("pointercancel", end);
+  })();
   // Scroll on the dial to move through blocks
   $("dial").addEventListener("wheel", function (e) {
     e.preventDefault();
@@ -334,7 +356,7 @@
     while (lo < hi) { var mid = (lo + hi) >> 1; if (B.supply(mid) >= target) hi = mid; else lo = mid + 1; }
     return lo;
   }
-  $("halvings").addEventListener("click", function (e) { var tr = e.target.closest("tr[data-h]"); if (tr) { select(+tr.dataset.h); root.scrollTo({ top: 0, behavior: "smooth" }); } });
+  $("halvings").addEventListener("click", function (e) { var tr = e.target.closest("tr[data-h]"); if (tr) { select(+tr.dataset.h); root.scrollTo({ top: 0, behavior: "smooth" }); window.scrollTo({ top: 0, behavior: "smooth" }); } });
   $("halvings").addEventListener("keydown", function (e) {
     if (e.key !== "Enter" && e.key !== " ") return;
     var tr = e.target.closest("tr[data-h]"); if (tr) { e.preventDefault(); select(+tr.dataset.h); root.scrollTo({ top: 0, behavior: "smooth" }); }

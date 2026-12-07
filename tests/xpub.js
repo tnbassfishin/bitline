@@ -62,6 +62,8 @@ const enc = s => new TextEncoder().encode(s);
     let m = ""; try { await X.parse(s); } catch (e) { m = e.message; }
     checks.push([n + " (" + m + ")", re.test(m)]);
   }
+  let lg = ""; const t0 = Date.now(); try { await X.parse("x".repeat(300000)); } catch (e) { lg = e.message; }
+  checks.push(["an oversized key is refused at once, not decoded (" + lg + ")", /too long/i.test(lg) && Date.now() - t0 < 500]);
   let bad = 0;
   checks.forEach(([n, ok]) => { console.log((ok ? "ok   " : "FAIL ") + n); if (!ok) bad++; });
   process.exit(bad ? 1 : 0);

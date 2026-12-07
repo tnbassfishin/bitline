@@ -215,7 +215,13 @@
       return { multi: true, wrap: m[1], sorted: !!m[2], need: need, nodes: nodes };
     });
   }
-  function parse(str, as) { return /^(sh|wsh)\(/.test(String(str || "").trim().replace(/\s+/g, "")) ? parseDescriptor(str) : parseKey(str, as); }
+  // Base58 decoding is quadratic in the length of the text, so refuse anything longer than a real key or descriptor.
+  var MAX_KEY = 120, MAX_DESC = 2000;
+  function parse(str, as) {
+    var t = String(str || "").trim(), isDesc = /^(sh|wsh)\(/.test(t.replace(/\s+/g, ""));
+    if (t.length > (isDesc ? MAX_DESC : MAX_KEY)) return Promise.reject(new Error("That is too long to be a wallet key"));
+    return isDesc ? parseDescriptor(str) : parseKey(str, as);
+  }
   // BIP32 public child derivation (non-hardened)
   function child(node, index) {
     var data = concat(compress(node.key), toBytes(BigInt(index), 4));

@@ -1529,3 +1529,19 @@ button.more-row:hover { background: var(--fill-2); }
   .mn-grid em { white-space: normal; overflow: visible; text-overflow: clip; }
   .strip { padding: 26px 14px 16px; }
 }
+
+/* ── Timechain on a phone ───────────────────────────────────── */
+.hist-more { display: none; }
+#dial { touch-action: pan-y; }
+@media (max-width: 820px) {
+  .dial-wrap { padding: 0 6px; }
+  .dial { max-width: 360px; margin: 0 auto; }
+  .dialcard .legend { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 12px; justify-content: stretch; font-size: 12px; margin-top: 4px; }
+  .dialcard .legend span:last-child { grid-column: 1 / -1; }
+  .dialcard .jumps { flex-wrap: nowrap; justify-content: flex-start; overflow-x: auto; scrollbar-width: none; margin: 10px 0 0; padding: 2px 14px; scroll-snap-type: x proximity; }
+  .dialcard .jumps::-webkit-scrollbar { display: none; }
+  .dialcard .jumps .chip { flex: none; scroll-snap-align: start; min-height: 40px; padding: 0 14px; }
+  .timeline.collapsed .tl-i:nth-child(n+7) { display: none; }
+  .hist-more { display: flex; width: calc(100% - 28px); margin: 6px 14px 14px; justify-content: center; min-height: 44px; }
+  .tc-side { margin-top: 0; }
+}

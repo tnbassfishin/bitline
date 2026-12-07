@@ -1,6 +1,6 @@
 // Bitline background alerts: a Cloudflare Worker that checks your alert rules every minute and sends a web push.
 // The push carries no text (so no encryption is needed); the service worker then asks /pending what to show.
-import { evaluate, neededState, cleanRules } from "./rules.mjs";
+import { evaluate, neededState, cleanRules, cheapness } from "./rules.mjs";
 import { importPrivate, vapidHeader } from "./vapid.mjs";
 
 const json = (o, status = 200, extra = {}) => new Response(JSON.stringify(o), { status, headers: { "content-type": "application/json", ...extra } });
@@ -54,12 +54,16 @@ export default {
 
 async function get(url) { const r = await fetch(url); if (!r.ok) throw new Error(url + " " + r.status); return r.json(); }
 
+const need0 = (rules) => rules.some(r => r.t === "feeCheap");
+
 export async function run(env) {
   const [price, fee, height] = await Promise.all([
     get("https://api.kraken.com/0/public/Ticker?pair=XBTUSD").then(j => +Object.values(j.result)[0].c[0]).catch(() => null),
     get("https://mempool.space/api/v1/fees/recommended").then(j => j.fastestFee).catch(() => null),
     get("https://mempool.space/api/blocks/tip/height").catch(() => null)
   ]);
+  let cheapP = null; // fetched once per run, and only if some subscriber wants it
+  const cheap = () => cheapP || (cheapP = get("https://mempool.space/api/v1/statistics/24h").then(cheapness).catch(() => null));
   const key = await importPrivate(JSON.parse(env.VAPID_PRIVATE_JWK));
   let cursor;
   do {
@@ -67,7 +71,7 @@ export async function run(env) {
     cursor = page.list_complete ? undefined : page.cursor;
     for (const k of page.keys) {
       const rec = await env.SUBS.get(k.name, "json"); if (!rec || !rec.rules.length) continue;
-      const need = neededState(rec.rules), state = { price, fee, height, tx: {}, addr: {} };
+      const need = neededState(rec.rules), state = { price, fee, height, tx: {}, addr: {}, cheap: need0(rec.rules) ? await cheap() : null };
       await Promise.all([
         ...need.tx.map(id => get("https://mempool.space/api/tx/" + id + "/status").then(s => { state.tx[id] = !!s.confirmed; }).catch(() => {})),
         ...need.addr.map(a => get("https://mempool.space/api/address/" + a).then(s => { state.addr[a] = s.chain_stats.tx_count + s.mempool_stats.tx_count; }).catch(() => {}))

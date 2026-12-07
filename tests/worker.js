@@ -1,7 +1,7 @@
 /* Tests the background-alert Worker's logic: rule checks, input cleaning and VAPID signing. No network needed. */
 const path = require("path");
 (async () => {
-  const { evaluate, cleanRules, neededState } = await import(path.join(__dirname, "../worker/src/rules.mjs"));
+  const { evaluate, cleanRules, neededState, cheapness, feeFor } = await import(path.join(__dirname, "../worker/src/rules.mjs"));
   const { vapidHeader, importPrivate, b64u, fromB64u } = await import(path.join(__dirname, "../worker/src/vapid.mjs"));
   const checks = [];
   const ok = (n, c) => checks.push([n, !!c]);
@@ -23,6 +23,18 @@ const path = require("path");
   ok("cleaning keeps only valid rules", cleaned.length === 2 && cleaned[0].v === 65000 && cleaned[1].t === "block");
   ok("rules are capped", cleanRules(Array.from({ length: 200 }, () => ({ t: "block" }))).length === 50);
   const need = neededState([{ t: "tx", v: id }, { t: "tx", v: id }, { t: "addr", v: "x" }]); ok("needed state dedupes", need.tx.length === 1 && need.addr.length === 1);
+
+  // "Fees are cheap": a row puts all its vsize in one fee bucket, so the fee we read back is that bucket's level
+  const row = (t, bucket) => ({ added: t, vsizes: Array.from({ length: 39 }, (_, i) => i === bucket ? 5e6 : 0) });
+  ok("feeFor walks down to the covering bucket", feeFor(row(1, 12).vsizes, 1) === 30 && feeFor(row(1, 0).vsizes, 1) === 1);
+  const rows = []; for (let i = 0; i < 20; i++) rows.push(row(100 + i, i < 15 ? 12 : 3)); // pricey for 15 samples, then cheap
+  const ch = cheapness(rows);
+  ok("cheapness: latest is cheaper than 75% of the window", ch.fee === 3 && ch.pct === 75 && ch.n === 20);
+  ok("cheapness needs enough samples", cheapness(rows.slice(0, 5)) === null);
+  r = evaluate([{ t: "feeCheap", v: 70 }, { t: "feeCheap", v: 90 }], { cheap: ch });
+  ok("feeCheap fires only past its threshold and is one-shot", r.fired.length === 1 && r.keep.length === 1 && r.keep[0].v === 90);
+  ok("neededState flags feeCheap", neededState([{ t: "feeCheap", v: 70 }]).cheap === true && neededState([{ t: "block" }]).cheap === false);
+  ok("feeCheap cleaned to 50-95", cleanRules([{ t: "feeCheap", v: 70 }, { t: "feeCheap", v: 10 }, { t: "feeCheap", v: 99 }]).length === 1);
 
   // VAPID: sign, then verify the JWT with the public key
   const kp = await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, true, ["sign", "verify"]);

@@ -177,7 +177,7 @@
   B.on("theme", function () { ts.value = B.themePref; });
 
   // ── Installable app ──
-  if ("serviceWorker" in navigator && location.protocol === "https:") {
+  if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) {
     window.addEventListener("load", function () { navigator.serviceWorker.register("sw.js").catch(function () {}); });
   }
 

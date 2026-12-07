@@ -11,7 +11,7 @@
     var st = B.load(), r = [];
     (st.alerts || []).forEach(function (a) { if (a.price > 0) r.push({ t: "price", dir: a.dir, v: a.price }); });
     (st.netAlerts || []).forEach(function (a) {
-      if (a.kind === "feeBelow" || a.kind === "feeAbove" || a.kind === "height") r.push({ t: a.kind, v: a.v });
+      if (a.kind === "feeBelow" || a.kind === "feeAbove" || a.kind === "feeCheap" || a.kind === "height") r.push({ t: a.kind, v: a.v });
       else if (a.kind === "tx") r.push({ t: "tx", v: a.v });
       else if (a.kind === "addr") r.push({ t: "addr", v: a.v, n: a.n || 0 });
     });

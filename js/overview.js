@@ -75,7 +75,7 @@
       '<label><span>Satoshis</span><input id="cSat" type="text" inputmode="numeric" spellcheck="false"><em>sats</em></label>' +
       '<label><span id="cUsdName">US dollars</span><input id="cUsd" type="text" inputmode="decimal" spellcheck="false"><em id="cUsdCode">USD</em></label></section></div>' +
     '<div class="sec"><div class="sec-head"><h2 class="section-title">Monthly returns</h2><span class="muted">Change in the Bitcoin price each month, from month-end to month-end</span></div>' +
-      '<section class="card heat-wrap"><table class="heat" id="heat"></table></section></div>' +
+      '<section class="card heat-wrap" tabindex="0" role="region" aria-label="Block fee heat map"><table class="heat" id="heat"></table></section></div>' +
     '</div>';
 
   function set(id, html, sub) {

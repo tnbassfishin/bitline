@@ -64,7 +64,7 @@ export default {
   async scheduled(event, env, ctx) { ctx.waitUntil(run(env)); }
 };
 
-async function get(url) { const r = await fetch(url); if (!r.ok) throw new Error(url + " " + r.status); return r.json(); }
+async function get(url) { const r = await fetch(url, { signal: AbortSignal.timeout(8000) }); if (!r.ok) throw new Error(url + " " + r.status); return r.json(); } // a slow server must not stall every alert
 
 const need0 = (rules) => rules.some(r => r.t === "feeCheap");
 
@@ -76,6 +76,9 @@ export async function run(env) {
   ]);
   let cheapP = null; // fetched once per run, and only if some subscriber wants it
   const cheap = () => cheapP || (cheapP = get("https://mempool.space/api/v1/statistics/24h").then(cheapness).catch(() => null));
+  // One lookup per transaction or address per run, however many devices follow it.
+  const memo = new Map(), budget = Math.max(10, Number(env.MAX_LOOKUPS) || 300); // a run never makes more lookups than this, so one crowd can't drown everyone else's alerts
+  const once = (url, f) => { if (!memo.has(url)) memo.set(url, memo.size >= budget ? Promise.resolve(undefined) : get(url).then(f).catch(() => undefined)); return memo.get(url); };
   const key = await importPrivate(JSON.parse(env.VAPID_PRIVATE_JWK));
   let cursor;
   do {
@@ -86,8 +89,8 @@ export async function run(env) {
       if (!pushEndpointOk(rec.subscription.endpoint, extraHosts(env))) { await env.SUBS.delete(k.name); continue; } // never send to anything but a push service
       const need = neededState(rec.rules), state = { price, fee, height, tx: {}, addr: {}, cheap: need0(rec.rules) ? await cheap() : null };
       await Promise.all([
-        ...need.tx.map(id => get("https://mempool.space/api/tx/" + id + "/status").then(s => { state.tx[id] = !!s.confirmed; }).catch(() => {})),
-        ...need.addr.map(a => get("https://mempool.space/api/address/" + a).then(s => { state.addr[a] = s.chain_stats.tx_count + s.mempool_stats.tx_count; }).catch(() => {}))
+        ...need.tx.map(id => once("https://mempool.space/api/tx/" + id + "/status", s => !!s.confirmed).then(v => { if (v !== undefined) state.tx[id] = v; })),
+        ...need.addr.map(a => once("https://mempool.space/api/address/" + a, s => s.chain_stats.tx_count + s.mempool_stats.tx_count).then(v => { if (v !== undefined) state.addr[a] = v; }))
       ]);
       const { fired, keep } = evaluate(rec.rules, state);
       const changed = fired.length || JSON.stringify(keep) !== JSON.stringify(rec.rules);

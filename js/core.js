@@ -105,20 +105,20 @@
     });
   };
 
-  // Colour for a fee rate in sat/vB, from teal (cheap) through green, yellow, orange, red to purple.
-  var STOPS = [[1, [48, 176, 199]], [3, [52, 199, 89]], [8, [255, 204, 0]], [20, [255, 149, 0]], [60, [255, 59, 48]], [200, [175, 82, 222]]];
+  // Fee colours: the same levels and palette mempool.space uses, so colours mean the same thing on both.
+  var FEE_LEVELS = [0, 1, 2, 3, 4, 5, 6, 8, 10, 12, 15, 20, 30, 40, 50, 60, 70, 80, 90, 100, 125, 150, 175, 200, 250, 300, 350, 400, 500, 600, 700, 800, 900, 1000, 1200, 1400, 1600, 1800, 2000];
+  var FEE_COLORS = ["007d3d", "557d00", "5d7d01", "637d02", "6d7d04", "757d05", "7d7d06", "867d08", "8c7d09", "957d0b", "9b7d0c", "a67d0e", "aa7d0f", "b27d10", "bb7d11", "bf7d12", "bf7815", "bf7319", "be6c1e", "be6820", "bd6125", "bd5c28", "bc552d", "bc4f30", "bc4a34", "bb4339", "bb3d3c", "bb373f", "ba3243", "b92b48", "b9254b", "b8214d", "b71d4f", "b61951", "b41453", "b30e55", "b10857", "b00259", "ae005b"];
   B.feeColor = function (r) {
-    r = Math.max(1, r || 1);
-    if (r >= STOPS[STOPS.length - 1][0]) return "rgb(" + STOPS[STOPS.length - 1][1].join(",") + ")";
-    for (var i = 1; i < STOPS.length; i++) {
-      if (r <= STOPS[i][0]) {
-        var a = STOPS[i - 1], b = STOPS[i];
-        var t = (Math.log(r) - Math.log(a[0])) / (Math.log(b[0]) - Math.log(a[0]));
-        var c = a[1].map(function (x, k) { return Math.round(x + (b[1][k] - x) * t); });
-        return "rgb(" + c.join(",") + ")";
-      }
-    }
-    return "rgb(" + STOPS[0][1].join(",") + ")";
+    r = r == null || isNaN(r) ? 0 : r;
+    var i = 0;
+    while (i < FEE_LEVELS.length - 1 && r >= FEE_LEVELS[i + 1]) i++;
+    return "#" + FEE_COLORS[i];
+  };
+  // Left-to-right gradient across a block's fee range, like the blocks on mempool.space
+  B.feeGradient = function (range, fallback) {
+    var cols = (range && range.length ? range : [fallback]).map(B.feeColor);
+    if (cols.length === 1) return cols[0];
+    return "linear-gradient(90deg, " + cols.join(", ") + ")";
   };
   B.css = function (name) { return getComputedStyle(document.documentElement).getPropertyValue(name).trim(); };
 

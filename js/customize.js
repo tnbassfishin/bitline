@@ -3,7 +3,7 @@
   "use strict";
   var B = window.Bitline, $ = B.$, esc = B.esc;
   var COLORS = [["Orange", "#f7931a", "247, 147, 26", "#ffad47", "#121212"], ["Blue", "#2563eb", "37, 99, 235", "#60a5fa", "#ffffff"], ["Green", "#15803d", "21, 128, 61", "#4ade80", "#ffffff"], ["Teal", "#0f766e", "15, 118, 110", "#2dd4bf", "#ffffff"], ["Purple", "#7c3aed", "124, 58, 237", "#a78bfa", "#ffffff"], ["Pink", "#db2777", "219, 39, 119", "#f472b6", "#ffffff"], ["Red", "#dc2626", "220, 38, 38", "#f87171", "#ffffff"]];
-  var st = B.load(), accent = st.accent || "Orange", hidden = st.hidden || [];
+  var st = B.load(), accent = st.accent || "Orange", hidden = st.hidden || [], pins = st.pins || [];
 
   function applyAccent() {
     var c = COLORS.filter(function (x) { return x[0] === accent; })[0] || COLORS[0], r = document.documentElement.style;
@@ -18,6 +18,21 @@
     });
     B.emit("customize", { accent: accent, hidden: hidden });
   }
+  // Pinned tiles are the real tiles moved into the Pinned row, so they keep updating; unpinning puts them back
+  var homes = {};
+  function applyPins() {
+    var box = $("ovPinTiles"), tiles = [].slice.call(document.querySelectorAll("#v-overview .tile[id^='tile-']"));
+    tiles.forEach(function (t) {
+      if (!homes[t.id]) homes[t.id] = { tiles: t.parentNode, next: t.nextElementSibling ? t.nextElementSibling.id : null };
+    });
+    pins.forEach(function (id) { var t = $(id); if (t && t.parentNode !== box) box.appendChild(t); });
+    tiles.forEach(function (t) {
+      if (pins.indexOf(t.id) >= 0 || t.parentNode !== box) return;
+      var h = homes[t.id], ref = h.next && $(h.next);
+      h.tiles.insertBefore(t, ref && ref.parentNode === h.tiles ? ref : null);
+    });
+    $("ovPins").hidden = !box.children.length;
+  }
   function build() {
     $("czSw").innerHTML = COLORS.map(function (c) { return '<button type="button" data-s="background:' + c[1] + '" aria-label="' + c[0] + '" title="' + c[0] + '" aria-pressed="' + (c[0] === accent) + '" data-c="' + c[0] + '"></button>'; }).join("");
     var h = "";
@@ -28,7 +43,7 @@
       if (!tiles.length) h += '<label><input type="checkbox" data-k="' + esc("sec:" + t) + '"' + (hidden.indexOf("sec:" + t) < 0 ? " checked" : "") + '>Show ' + esc(t.toLowerCase()) + '</label>';
       else {
         h += '<label><input type="checkbox" data-k="' + esc("sec:" + t) + '"' + (hidden.indexOf("sec:" + t) < 0 ? " checked" : "") + '>Show whole section</label>';
-        [].forEach.call(tiles, function (tl) { h += '<label><input type="checkbox" data-k="' + tl.id + '"' + (hidden.indexOf(tl.id) < 0 ? " checked" : "") + '>' + esc(tl.querySelector(".t-label").textContent) + '</label>'; });
+        [].forEach.call(tiles, function (tl) { h += '<div class="cz-row"><label><input type="checkbox" data-k="' + tl.id + '"' + (hidden.indexOf(tl.id) < 0 ? " checked" : "") + '>' + esc(tl.querySelector(".t-label").textContent) + '</label><button type="button" class="cz-pin" data-pin="' + tl.id + '" aria-pressed="' + (pins.indexOf(tl.id) >= 0) + '" aria-label="Pin ' + esc(tl.querySelector(".t-label").textContent) + ' to the top">' + (pins.indexOf(tl.id) >= 0 ? "Pinned" : "Pin") + '</button></div>'; });
       }
     });
     $("czList").innerHTML = h;
@@ -44,7 +59,14 @@
     if (!e.target.checked) hidden.push(k);
     B.save({ hidden: hidden }); applyHidden();
   });
-  $("czReset").addEventListener("click", function () { accent = "Orange"; hidden = []; B.save({ accent: "Orange", hidden: [] }); applyAccent(); applyHidden(); build(); });
+  $("czList").addEventListener("click", function (e) {
+    var b = e.target.closest("[data-pin]"); if (!b) return;
+    var id = b.dataset.pin, i = pins.indexOf(id);
+    if (i >= 0) pins.splice(i, 1); else if (pins.length < 12) pins.push(id); else { B.toast("You can pin up to 12 tiles."); return; }
+    B.save({ pins: pins }); applyPins();
+    b.setAttribute("aria-pressed", String(i < 0)); b.textContent = i < 0 ? "Pinned" : "Pin";
+  });
+  $("czReset").addEventListener("click", function () { accent = "Orange"; hidden = []; pins = []; B.save({ accent: "Orange", hidden: [], pins: [] }); applyAccent(); applyPins(); applyHidden(); build(); });
   // Share: #/overview/accent=Blue;hide=tile-mcap+sec:Converter
   B.routes["view:overview"] = function (str) {
     var o = {}; str.split(";").forEach(function (kv) { var i = kv.indexOf("="); if (i > 0) o[kv.slice(0, i)] = kv.slice(i + 1); });
@@ -92,5 +114,5 @@
   btn.type = "button"; btn.className = "btn cz-btn"; btn.textContent = "Customize this page";
   btn.addEventListener("click", B.openCustomize);
   $("v-overview").querySelector(".stack").appendChild(btn);
-  applyAccent(); applyHidden();
+  applyAccent(); applyPins(); applyHidden();
 })();

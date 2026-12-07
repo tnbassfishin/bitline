@@ -18,6 +18,12 @@
 ## Screenshots
 
 <p align="center">
+  <img src="docs/screenshots/dashboard.png" alt="Dashboard: price chart, latest block, halving countdown, mempool, recent blocks and your portfolio" width="860">
+</p>
+<p align="center">
+  <img src="docs/screenshots/phone.png" alt="Dashboard on a phone, with four tabs along the bottom" width="300">
+</p>
+<p align="center">
   <img src="docs/screenshots/timechain.png" alt="Timechain: a clock dial with rings for supply, halving era and difficulty period" width="860">
 </p>
 <p align="center">
@@ -48,6 +54,8 @@ Text and figures are set in Ubuntu, with Ubuntu Mono for hashes. Light mode keep
 
 ## Sections
 
+Bitline has four places to go: **Dashboard**, **Markets** (Market, Charts), **Network** (Blocks, Mempool, Timechain) and **Portfolio** (Holdings, Calculators). On a phone they are the four tabs along the bottom, and the pages inside each one are tabs at the top. Every page still has its own link, such as `#/blocks`. On the Dashboard you can pin favorite tiles to the top, and on a phone each section folds up.
+
 | Section | What you get |
 | --- | --- |
 | **Overview** | The home dashboard. A price chart back to 2010 (1H to All, including YTD), the latest block and a halving countdown. Widgets for market cap, all-time high and drawdown, 24-hour range, sats per dollar, price in gold, trading volume, dominance, fear and greed, hashrate, difficulty, block time, transactions, fees, mempool, block subsidy, miner revenue, hashprice, supply, inflation, the halving era, valuation models and Lightning. Plus a BTC ↔ sats ↔ USD converter and a heatmap of every month's return. |
@@ -58,7 +66,7 @@ Text and figures are set in Ubuntu, with Ubuntu Mono for hashes. Light mode keep
 | **Charts** | 21 Bitcoin charts (price, market cap, hashrate, difficulty, miner revenue, fees, transactions, block size, mempool, addresses, UTXOs, supply, MVRV, realized price and cap, Puell multiple, Lightning) with one shared range from 1W to All, refreshed every few minutes while open. Expand any chart for a log scale, to compare it with another, or to download it as CSV or an image. If blockchain.info is down, the charts that mempool.space can rebuild still load. Below them: mining pool share, difficulty adjustment history, the mempool by fee rate and the top Lightning nodes. |
 | **Portfolio** | Log buys and sells and see holdings, value today, profit and loss, average buy price and first-in-first-out tax lots with realized and unrealized gains. It stays in your browser; export or import it as JSON. |
 | **Calculators** | A what-if ("what if I had bought $50 a week"), a fee helper with the cheapest hours of the day, a mining profit calculator (with the effect of the next difficulty change) and a shareable price card. |
-| **Customize** | Pick an accent color and hide any Overview section or tile (button at the bottom of Overview, or ⌘K). You can copy a link that carries your look. |
+| **Customize** | Pick an accent color and hide any Overview section or tile (button at the bottom of Overview, or ⌘K). You can also pin tiles to a row at the top of the Dashboard.. You can copy a link that carries your look. |
 | **Command palette** | Press ⌘K to jump to any page or chart, search a block, transaction or address, or change currency and sound. |
 | **Block Clock** | The latest block number in giant type, full screen, with the time, price, fees, difficulty and a live countdown to the last block (about 2140). |
 | **Alerts** | Notifications for a price crossing a level, the fastest fee rising or falling past a rate, fees turning cheap (lower than a chosen share of the last 24 hours), a block height being reached, or every new block. You can also watch a transaction until it confirms or an address for new activity. They work while Bitline is open in a tab. |
@@ -148,13 +156,13 @@ Settings, your portfolio, followed addresses and wallet keys (xpub, ypub, zpub) 
 | `js/history.js` | Fee and mempool history on the Mempool page |
 | `js/rail.js` | The block rail under every page title |
 | `js/palette.js` | The ⌘K command palette |
-| `js/customize.js` | Accent color, hidden Overview tiles, share links and backups |
+| `js/customize.js` | Accent color, hidden and pinned Overview tiles, share links and backups |
 | `js/tools.js` | Portfolio and calculators |
 | `js/xpub.js` | Address derivation for followed wallets (xpub, ypub, zpub, descriptors) |
 | `js/push.js`, `js/push-config.js` | Background alerts through your own Worker |
 | `fonts/` | Ubuntu and Ubuntu Mono, self-hosted |
 | `sw.js`, `manifest.webmanifest` | Make Bitline installable and usable offline |
-| `tests/` | `npm test` runs the alert Worker tests and a browser smoke test with mocked data. `npm run check:api` checks that the live data sources still answer as expected. |
+| `tests/` | `npm test` runs the alert Worker tests, a layout test (every page at phone, tablet and desktop widths) and a browser smoke test with mocked data. `npm run shots` also saves screenshots to `./shots`. `npm run check:api` checks that the live data sources still answer as expected. |
 | `worker/` | The optional background-alert Worker for Cloudflare, with its own README. |
 
 Pages can be linked to directly, for example `#/charts`, `#/block/900000`, `#/tx/<id>`, `#/address/<address>` and `#/chart/hash/1year`.

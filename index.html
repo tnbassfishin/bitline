@@ -23,8 +23,8 @@
 <title>Bitline – Bitcoin live</title>
 <link rel="icon" href="logo.svg?v=2" type="image/svg+xml">
 <link rel="icon" href="apple-touch-icon.png?v=2" type="image/png" sizes="180x180">
-<link rel="stylesheet" href="css/bitline.css?v=tools4">
-<script src="js/core.js?v=tools4"></script>
+<link rel="stylesheet" href="css/bitline.css?v=tools9">
+<script src="js/core.js?v=tools9"></script>
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -91,6 +91,14 @@
       </div>
       <div class="tb-tools" data-for="charts"><span class="muted" id="chStamp"></span><div class="seg" id="chRange" role="group" aria-label="Time range"></div></div>
       <div class="tb-tools" data-for="market">
+        <div class="seg" id="mr" role="group" aria-label="Range">
+          <button data-r="ytd" type="button">YTD</button>
+          <button data-r="1" type="button">1Y</button>
+          <button data-r="2" type="button">2Y</button>
+          <button data-r="5" type="button">5Y</button>
+          <button data-r="10" type="button">10Y</button>
+          <button data-r="all" type="button">All</button>
+        </div>
         <div class="seg" id="tf" role="group" aria-label="Timeframe">
           <button data-i="1" type="button">1m</button>
           <button data-i="2" type="button">2m</button>
@@ -153,8 +161,27 @@
                 <button class="chip" data-k="bb" style="--c:#8e8e93" type="button" aria-pressed="false">Bollinger</button>
                 <button class="chip" data-k="rsi" style="--c:#bf5af2" type="button" aria-pressed="true">RSI</button>
                 <button class="chip" data-k="macd" style="--c:#0a84ff" type="button" aria-pressed="false">MACD</button>
+                <button class="chip" data-k="vwap" style="--c:#ffd60a" type="button" aria-pressed="false">VWAP</button>
+                <button class="chip" data-k="ma200" style="--c:#ff375f" type="button" aria-pressed="false">MA 200</button>
+                <button class="chip" data-k="stoch" style="--c:#64d2ff" type="button" aria-pressed="false">Stoch</button>
+                <button class="chip" data-k="atr" style="--c:#ff9f0a" type="button" aria-pressed="false">ATR</button>
+                <button class="chip" data-k="obv" style="--c:#30d158" type="button" aria-pressed="false">OBV</button>
+              </div>
+              <div class="mtools">
+                <select id="ctype" aria-label="Chart type"><option value="candle">Candles</option><option value="hollow">Hollow candles</option><option value="ha">Heikin Ashi</option><option value="bars">Bars</option><option value="line">Line</option><option value="area">Area</option><option value="baseline">Baseline</option></select>
+                <select id="cscale" aria-label="Price scale"><option value="normal">Linear</option><option value="log">Log</option><option value="percent">Percent</option></select>
+                <span class="chips" id="dtools" role="group" aria-label="Drawing tools">
+                  <button class="chip" data-tool="h" style="--c:#ff9f0a" type="button" aria-pressed="false">Line</button>
+                  <button class="chip" data-tool="tl" style="--c:#0a84ff" type="button" aria-pressed="false">Trend</button>
+                  <button class="chip" data-tool="fib" style="--c:#30d158" type="button" aria-pressed="false">Fib</button>
+                  <button class="chip" id="dClear" style="--c:#8e8e93" type="button">Clear</button>
+                  <button class="chip" id="dShot" style="--c:#8e8e93" type="button">Image</button>
+                  <button class="chip" id="dFull" style="--c:#8e8e93" type="button">Full screen</button>
+                </span>
+                <span class="muted" id="dhint" aria-live="polite"></span>
               </div>
             </div>
+            <div id="legend" class="legend" aria-hidden="true"></div>
             <div id="chart"><div id="msg"></div></div>
             <div id="oscbox"><div id="osclabel"></div><div id="osc"></div></div>
           </section>
@@ -353,6 +380,19 @@
   </div>
 </div>
 
+<!-- Customize -->
+<div class="scrim top" id="customize" role="dialog" aria-modal="true" aria-labelledby="czTitle">
+  <div class="sheet narrow">
+    <div class="sheet-head"><h2 id="czTitle">Customize</h2><button class="btn icon" data-close type="button" aria-label="Close"><svg><use href="#i-close"/></svg></button></div>
+    <div class="cz-body">
+      <div class="cz-list"><div class="cz-h">Accent color</div></div>
+      <div class="cz-sw" id="czSw" role="group" aria-label="Accent color"></div>
+      <div class="cz-list" id="czList"></div>
+      <button class="btn cz-btn" id="czReset" type="button">Reset to defaults</button>
+    </div>
+  </div>
+</div>
+
 <!-- Expanded chart -->
 <div class="scrim" id="chartBig" role="dialog" aria-modal="true" aria-labelledby="cbTitle">
   <div class="sheet wide">
@@ -391,6 +431,9 @@
     <div class="k-item"><span>Bitcoin</span><b id="kPrice">—</b></div>
     <div class="k-item"><span>Past 24 hours</span><b id="kChg">—</b></div>
   </div>
+  <div class="k-row k-row3">
+    <div class="k-item k-last"><span>Countdown to the last block · <em id="kLastH">6,929,999</em></span><b id="kLast">—</b></div>
+  </div>
   <div class="k-row k-row2">
     <div class="k-item"><span>Next halving</span><b id="kHalv">—</b></div>
     <div class="k-item"><span>Next-block fee</span><b id="kFee">—</b></div>
@@ -401,18 +444,19 @@
 </div>
 
 <script src="js/vendor/lightweight-charts.standalone.production.js"></script>
-<script src="js/market.js?v=tools4"></script>
-<script src="js/chain.js?v=tools4"></script>
-<script src="js/blocks.js?v=tools4"></script>
-<script src="js/mempool.js?v=tools4"></script>
-<script src="js/stats.js?v=tools4"></script>
-<script src="js/alerts.js?v=tools4"></script>
-<script src="js/charts.js?v=tools4"></script>
-<script src="js/network.js?v=tools4"></script>
-<script src="js/tools.js?v=tools4"></script>
-<script src="js/palette.js?v=tools4"></script>
-<script src="js/overview.js?v=tools4"></script>
-<script src="js/timechain.js?v=tools4"></script>
-<script src="js/app.js?v=tools4"></script>
+<script src="js/market.js?v=tools9"></script>
+<script src="js/chain.js?v=tools9"></script>
+<script src="js/blocks.js?v=tools9"></script>
+<script src="js/mempool.js?v=tools9"></script>
+<script src="js/stats.js?v=tools9"></script>
+<script src="js/alerts.js?v=tools9"></script>
+<script src="js/charts.js?v=tools9"></script>
+<script src="js/network.js?v=tools9"></script>
+<script src="js/tools.js?v=tools9"></script>
+<script src="js/palette.js?v=tools9"></script>
+<script src="js/overview.js?v=tools9"></script>
+<script src="js/customize.js?v=tools9"></script>
+<script src="js/timechain.js?v=tools9"></script>
+<script src="js/app.js?v=tools9"></script>
 </body>
 </html>

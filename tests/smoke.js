@@ -73,6 +73,27 @@ const { mocks, now } = require("./mocks");
   checks.push(["market has 20+ timeframes", (await page.locator("#tf button").count()) >= 20]);
   for (const i of ["45", "180", "525600"]) { await page.click(`#tf button[data-i='${i}']`); await page.waitForTimeout(700); }
   checks.push(["market 12M timeframe loads", await page.evaluate(() => document.getElementById("tf").querySelector("[aria-pressed=true]").dataset.i === "525600") && (await page.locator("#msg:visible").count()) === 0]);
+  await page.goto(`http://localhost:${port}/index.html#/overview`); await page.waitForTimeout(800);
+  await page.click(".cz-btn"); await page.click("#czSw [data-c='Blue']"); await page.click("#czList input[data-k='tile-mcap']"); await page.waitForTimeout(200);
+  checks.push(["accent changes", await page.evaluate(() => document.documentElement.style.getPropertyValue("--accent") === "#2563eb")]);
+  checks.push(["tile hides", await page.evaluate(() => getComputedStyle(document.getElementById("tile-mcap")).display === "none")]);
+  await page.goto(`http://localhost:${port}/index.html#/market`); await page.waitForTimeout(1000);
+  await page.click("#mr [data-r='5']"); await page.waitForTimeout(700);
+  checks.push(["market range 5Y picks weekly", await page.evaluate(() => document.querySelector("#tf [aria-pressed=true]").dataset.i === "10080" && document.querySelector("#mr [aria-pressed=true]").dataset.r === "5")]);
+  await page.click("#mr [data-r='ytd']"); await page.click("#mr [data-r='all']"); await page.waitForTimeout(500);
+  await page.goto(`http://localhost:${port}/index.html#/market`); await page.waitForTimeout(1000);
+  for (const t of ["ha", "bars", "line", "area", "baseline", "hollow", "candle"]) { await page.selectOption("#ctype", t); await page.waitForTimeout(150); }
+  for (const sc of ["log", "percent", "normal"]) { await page.selectOption("#cscale", sc); await page.waitForTimeout(100); }
+  for (const k of ["vwap", "ma200", "stoch", "atr", "obv", "rsi"]) { await page.click(`#chips [data-k='${k}']`); await page.waitForTimeout(150); }
+  await page.click("#tf [data-i='60']"); await page.waitForTimeout(800);
+  await page.click("#dtools [data-tool='h']"); const bx = await page.locator("#chart").boundingBox(); await page.mouse.click(bx.x + bx.width / 2, bx.y + bx.height / 2); await page.waitForTimeout(150);
+  await page.waitForTimeout(700); await page.click("#dtools [data-tool='fib']"); await page.waitForTimeout(700); await page.mouse.move(bx.x + 240, bx.y + 140); await page.mouse.click(bx.x + 250, bx.y + 150); await page.waitForTimeout(700); await page.mouse.move(bx.x + 440, bx.y + 210); await page.mouse.click(bx.x + 450, bx.y + 220); await page.waitForTimeout(150);
+  checks.push(["drawings are saved", await page.evaluate(() => (JSON.parse(localStorage.getItem("bitline")).drawings || []).length >= 2)]);
+  await page.click("#dClear"); await page.waitForTimeout(100);
+  await page.goto(`http://localhost:${port}/index.html#/overview`); await page.waitForTimeout(1200);
+  await page.keyboard.press("Control+6"); await page.waitForTimeout(600);
+  checks.push(["block clock counts down to the last block", /^\d+y \d+d \d\d:\d\d:\d\d$/.test((await page.textContent("#kLast")).trim())]);
+  await page.keyboard.press("Escape");
   // with blockchain.info down, the charts that have a mempool.space fallback still load
   const down = await browser.newPage({ viewport: { width: 1400, height: 1000 } });
   await down.addInitScript(() => { window.WebSocket = function () { this.close = () => {}; this.send = () => {}; }; });

@@ -1,0 +1,54 @@
+/* Bitline customize: pick an accent color and hide Overview sections or tiles. Saved in this browser. */
+(function () {
+  "use strict";
+  var B = window.Bitline, $ = B.$, esc = B.esc;
+  var COLORS = [["Orange", "#f7931a", "247, 147, 26", "#ffb340"], ["Blue", "#2563eb", "37, 99, 235", "#60a5fa"], ["Green", "#15803d", "21, 128, 61", "#4ade80"], ["Teal", "#0f766e", "15, 118, 110", "#2dd4bf"], ["Purple", "#7c3aed", "124, 58, 237", "#a78bfa"], ["Pink", "#db2777", "219, 39, 119", "#f472b6"], ["Red", "#dc2626", "220, 38, 38", "#f87171"]];
+  var st = B.load(), accent = st.accent || "Orange", hidden = st.hidden || [];
+
+  function applyAccent() {
+    var c = COLORS.filter(function (x) { return x[0] === accent; })[0] || COLORS[0], r = document.documentElement.style;
+    if (c[0] === "Orange") { ["--accent", "--accent-2", "--accent-rgb", "--accent-soft", "--accent-text", "--accent-btn"].forEach(function (k) { r.removeProperty(k); }); return; }
+    r.setProperty("--accent", c[1]); r.setProperty("--accent-2", c[3]); r.setProperty("--accent-rgb", c[2]);
+    r.setProperty("--accent-soft", "rgba(" + c[2] + ", .14)"); r.setProperty("--accent-text", c[1]); r.setProperty("--accent-btn", c[1]);
+  }
+  function key(el) { return el.id ? el.id : "sec:" + el.querySelector(".section-title").textContent; }
+  function applyHidden() {
+    [].forEach.call(document.querySelectorAll("#v-overview .sec, #v-overview .tile"), function (el) {
+      el.classList.toggle("cz-off", hidden.indexOf(key(el)) >= 0);
+    });
+  }
+  function build() {
+    $("czSw").innerHTML = COLORS.map(function (c) { return '<button type="button" style="background:' + c[1] + '" aria-label="' + c[0] + '" title="' + c[0] + '" aria-pressed="' + (c[0] === accent) + '" data-c="' + c[0] + '"></button>'; }).join("");
+    var h = "";
+    [].forEach.call(document.querySelectorAll("#v-overview .sec"), function (sec) {
+      var t = sec.querySelector(".section-title").textContent;
+      h += '<div class="cz-h">' + esc(t) + '</div>';
+      var tiles = sec.querySelectorAll(".tile");
+      if (!tiles.length) h += '<label><input type="checkbox" data-k="' + esc("sec:" + t) + '"' + (hidden.indexOf("sec:" + t) < 0 ? " checked" : "") + '>Show ' + esc(t.toLowerCase()) + '</label>';
+      else {
+        h += '<label><input type="checkbox" data-k="' + esc("sec:" + t) + '"' + (hidden.indexOf("sec:" + t) < 0 ? " checked" : "") + '>Show whole section</label>';
+        [].forEach.call(tiles, function (tl) { h += '<label><input type="checkbox" data-k="' + tl.id + '"' + (hidden.indexOf(tl.id) < 0 ? " checked" : "") + '>' + esc(tl.querySelector(".t-label").textContent) + '</label>'; });
+      }
+    });
+    $("czList").innerHTML = h;
+  }
+  $("czSw").addEventListener("click", function (e) {
+    var b = e.target.closest("[data-c]"); if (!b) return;
+    accent = b.dataset.c; B.save({ accent: accent }); applyAccent();
+    [].forEach.call($("czSw").children, function (x) { x.setAttribute("aria-pressed", String(x === b)); });
+  });
+  $("czList").addEventListener("change", function (e) {
+    var k = e.target.dataset.k; if (!k) return;
+    hidden = hidden.filter(function (x) { return x !== k; });
+    if (!e.target.checked) hidden.push(k);
+    B.save({ hidden: hidden }); applyHidden();
+  });
+  $("czReset").addEventListener("click", function () { accent = "Orange"; hidden = []; B.save({ accent: "Orange", hidden: [] }); applyAccent(); applyHidden(); build(); });
+  B.openCustomize = function () { build(); B.openSheet("customize"); };
+
+  var btn = document.createElement("button");
+  btn.type = "button"; btn.className = "btn cz-btn"; btn.textContent = "Customize this page";
+  btn.addEventListener("click", B.openCustomize);
+  $("v-overview").querySelector(".stack").appendChild(btn);
+  applyAccent(); applyHidden();
+})();

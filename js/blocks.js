@@ -123,13 +123,17 @@
     return { blocks: list.filter(function (b) { return b.timestamp >= from; }), complete: !!(list.length && list[list.length - 1].timestamp <= from) };
   };
 
+  if ($("dayLegend") && B.feeLegendHTML) $("dayLegend").innerHTML = B.feeLegendHTML();
+
   function render() {
     if (!list.length) return;
     B.emit("day");
-    if (B.view !== "blocks") { $("sbBlock").textContent = F.int(list[0].height); return; }
+    var htxt = F.int(list[0].height);
+    if (B.view !== "blocks") { $("sbBlock").textContent = htxt; if ($("mobBlock")) $("mobBlock").textContent = htxt; return; }
     renderDay();
     renderTable();
-    $("sbBlock").textContent = F.int(list[0].height);
+    $("sbBlock").textContent = htxt;
+    if ($("mobBlock")) $("mobBlock").textContent = htxt;
   }
 
   // ── Tooltip on the timeline ──

@@ -25,8 +25,8 @@
 <link rel="icon" href="apple-touch-icon.png?v=4" type="image/png" sizes="180x180">
 <link rel="preload" href="fonts/ubuntu-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/ubuntu-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="css/bitline.css?v=sec1">
-<script src="js/core.js?v=sec1"></script>
+<link rel="stylesheet" href="css/bitline.css?v=ux1">
+<script src="js/core.js?v=ux1"></script>
 </head>
 <body>
 <svg width="0" height="0" data-s="position:absolute" aria-hidden="true">
@@ -58,6 +58,9 @@
   <symbol id="i-t-alert" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"><path d="M5 14V9a5 5 0 0 1 10 0v5l1.5 1.5h-13zM8.5 17.5h3"/></symbol>
   <symbol id="i-t-replay" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 10a6.5 6.5 0 1 0 2-4.7M3.5 3.5v3h3"/></symbol>
   <symbol id="i-half" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="10" cy="10" r="7.5"/><path d="M10 2.5a7.5 7.5 0 0 1 0 15z" fill="currentColor"/></symbol>
+  <symbol id="i-more" viewBox="0 0 20 20" fill="currentColor"><circle cx="4.5" cy="10" r="1.6"/><circle cx="10" cy="10" r="1.6"/><circle cx="15.5" cy="10" r="1.6"/></symbol>
+  <symbol id="i-sliders" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M3 6h3.2M10.8 6H17M3 14h8.2M15.8 14H17"/><circle cx="8.5" cy="6" r="2.2"/><circle cx="13.5" cy="14" r="2.2"/></symbol>
+  <symbol id="i-edit" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M11.3 2.7a1.5 1.5 0 0 1 2.1 2.1L5.6 12.6 2.5 13.5l.9-3.1z"/></symbol>
 </svg>
 
 <div class="app">
@@ -67,6 +70,7 @@
       <span class="brand-name">Bitline</span>
     </div>
     <nav class="sb-nav" aria-label="Sections">
+      <button class="sb-item sb-pal" id="palBtn" type="button"><svg><use href="#i-search"/></svg><span>Search or jump…</span><kbd>⌘K</kbd></button>
       <div class="sb-head">Bitcoin</div>
       <button class="sb-item" data-view="overview" type="button"><svg><use href="#i-grid"/></svg>Overview</button>
       <button class="sb-item" data-view="timechain" type="button"><svg><use href="#i-dial"/></svg>Timechain</button>
@@ -78,6 +82,7 @@
       <button class="sb-item" data-view="portfolio" type="button"><svg><use href="#i-wallet"/></svg>Portfolio</button>
       <button class="sb-item" data-view="calc" type="button"><svg><use href="#i-calc"/></svg>Calculators</button>
       <button class="sb-item" id="clockBtn" type="button"><svg><use href="#i-clock"/></svg>Block Clock</button>
+      <button class="sb-item" id="czNavBtn" type="button"><svg><use href="#i-sliders"/></svg>Customize</button>
       <button class="sb-item" id="keysBtn" type="button"><svg><use href="#i-search"/></svg>Shortcuts<kbd>?</kbd></button>
       <button class="sb-item" id="alertBtn" type="button"><svg><use href="#i-bell"/></svg>Alerts<kbd id="alertCount"></kbd></button>
     </nav>
@@ -96,6 +101,11 @@
       <h1 id="viewTitle">Market</h1>
       <span class="sub" id="viewSub"></span>
       <div class="tb-space"></div>
+      <div class="tb-mob">
+        <span class="dot" id="tbDot" title="Waiting for data"></span>
+        <button class="btn icon" id="tbSearch" type="button" aria-label="Search or jump"><svg><use href="#i-search"/></svg></button>
+        <button class="btn icon tb-alert" id="tbAlert" type="button" aria-label="Alerts"><svg><use href="#i-bell"/></svg><span class="tb-badge" id="tbAlertCount" hidden></span></button>
+      </div>
       <div class="tb-tools" data-for="blocks">
         <label class="search"><svg><use href="#i-search"/></svg><input id="search" type="search" placeholder="Block, transaction or address" aria-label="Search blocks, transactions and addresses" spellcheck="false" autocomplete="off"></label>
       </div>
@@ -135,6 +145,7 @@
         </div>
       </div>
     </header>
+    <div class="mob-offline" id="mobOffline" role="status" hidden></div>
 
     <div class="views">
       <!-- Overview (filled by js/overview.js) -->
@@ -233,6 +244,7 @@
               <div class="day-axis" id="dayAxis"></div>
               <span class="day-now" title="Now"></span>
             </div>
+            <div class="fee-legend" id="dayLegend" aria-label="Fee rate color key"></div>
             <div class="day-stats">
               <div><span>Blocks found</span><b id="dCount">—</b></div>
               <div><span>Average time between blocks</span><b id="dAvg">—</b></div>
@@ -304,6 +316,7 @@
               <div class="strip-now"><span>Now</span></div>
               <div class="strip-side" id="stripMined"></div>
             </div>
+            <div class="fee-legend" id="stripLegend" aria-label="Fee rate color key"></div>
           </section>
           <section class="card">
             <div class="card-head"><h2>Transaction fees</h2><span class="muted" id="feeNote">Cost of a typical transaction (140 vB)</span></div>
@@ -369,15 +382,43 @@
 </div>
 
 <nav class="tabbar" aria-label="Sections">
-  <button data-view="overview" type="button"><svg><use href="#i-grid"/></svg>Overview</button>
-  <button data-view="timechain" type="button"><svg><use href="#i-dial"/></svg>Timechain</button>
-  <button data-view="market" type="button"><svg><use href="#i-market"/></svg>Market</button>
-  <button data-view="blocks" type="button"><svg><use href="#i-blocks"/></svg>Blocks</button>
-  <button data-view="mempool" type="button"><svg><use href="#i-mempool"/></svg>Mempool</button>
-  <button data-view="charts" type="button"><svg><use href="#i-chart"/></svg>Charts</button>
-  <button data-view="portfolio" type="button"><svg><use href="#i-wallet"/></svg>Portfolio</button>
-  <button data-view="calc" type="button"><svg><use href="#i-calc"/></svg>Tools</button>
+  <button data-view="overview" type="button"><svg><use href="#i-grid"/></svg><span>Overview</span></button>
+  <button data-view="market" type="button"><svg><use href="#i-market"/></svg><span>Market</span></button>
+  <button data-view="blocks" type="button"><svg><use href="#i-blocks"/></svg><span>Blocks</span></button>
+  <button data-view="mempool" type="button"><svg><use href="#i-mempool"/></svg><span>Mempool</span></button>
+  <button id="moreBtn" type="button" aria-haspopup="dialog" aria-controls="moreSheet"><svg><use href="#i-more"/></svg><span>More</span></button>
 </nav>
+
+<!-- Mobile more sheet -->
+<div class="scrim" id="moreSheet" role="dialog" aria-modal="true" aria-labelledby="moreTitle">
+  <div class="sheet narrow">
+    <div class="sheet-head"><h2 id="moreTitle">More</h2><button class="btn icon" data-close type="button" aria-label="Close"><svg><use href="#i-close"/></svg></button></div>
+    <div class="sheet-body more-body">
+      <div class="mob-live">
+        <div><span>Bitcoin</span><b id="mobPrice">—</b></div>
+        <div><span>Block</span><b id="mobBlock">—</b></div>
+        <div class="mob-st"><span class="dot" id="mobDot"></span><span id="mobState">Waiting for data</span></div>
+      </div>
+      <div class="more-h">Pages</div>
+      <div class="more-grid">
+        <button class="more-tile" data-view="timechain" type="button"><svg><use href="#i-dial"/></svg><span>Timechain</span></button>
+        <button class="more-tile" data-view="charts" type="button"><svg><use href="#i-chart"/></svg><span>Charts</span></button>
+        <button class="more-tile" data-view="portfolio" type="button"><svg><use href="#i-wallet"/></svg><span>Portfolio</span></button>
+        <button class="more-tile" data-view="calc" type="button"><svg><use href="#i-calc"/></svg><span>Calculators</span></button>
+        <button class="more-tile" id="mobClock" type="button"><svg><use href="#i-clock"/></svg><span>Block Clock</span></button>
+        <button class="more-tile" id="mobSearch" type="button"><svg><use href="#i-search"/></svg><span>Search / Jump</span></button>
+      </div>
+      <div class="more-h">Tools &amp; Settings</div>
+      <div class="more-list">
+        <button class="more-row" id="mobAlerts" type="button"><svg><use href="#i-bell"/></svg><span>Alerts</span><em id="mobAlertCount"></em></button>
+        <button class="more-row" id="mobCustomize" type="button"><svg><use href="#i-sliders"/></svg><span>Customize &amp; backup</span></button>
+        <label class="more-row"><span>Currency</span><select id="mobCurSel" aria-label="Display currency"></select></label>
+        <label class="more-row"><span>Theme</span><select id="mobThemeSel" aria-label="Color theme"><option value="auto">Auto</option><option value="light">Light</option><option value="dark">Dark</option></select></label>
+        <label class="more-row more-tog"><span>Show block rail</span><input type="checkbox" id="mobRail"></label>
+      </div>
+    </div>
+  </div>
+</div>
 
 <!-- Block and transaction details -->
 <div class="scrim" id="detail" role="dialog" aria-modal="true" aria-labelledby="detailTitle">
@@ -461,6 +502,7 @@
 <div class="tip" id="tip"></div>
 
 <div id="clock" role="dialog" aria-modal="true" aria-label="Block clock" tabindex="-1">
+  <button class="btn k-oled" id="kOled" type="button" aria-pressed="false">OLED black</button>
   <div class="k-label">Latest Bitcoin block</div>
   <div class="k-block" id="kBlock">—</div>
   <div class="k-age" id="kAge">—</div>
@@ -482,24 +524,24 @@
 </div>
 
 <script src="js/vendor/lightweight-charts.standalone.production.js"></script>
-<script src="js/market.js?v=sec1"></script>
-<script src="js/chain.js?v=sec1"></script>
-<script src="js/blocks.js?v=sec1"></script>
-<script src="js/mempool.js?v=sec1"></script>
-<script src="js/stats.js?v=sec1"></script>
-<script src="js/alerts.js?v=sec1"></script>
-<script src="js/charts.js?v=sec1"></script>
-<script src="js/network.js?v=sec1"></script>
-<script src="js/xpub.js?v=sec1"></script>
-<script src="js/tools.js?v=sec1"></script>
-<script src="js/push-config.js?v=sec1"></script>
-<script src="js/push.js?v=sec1"></script>
-<script src="js/palette.js?v=sec1"></script>
-<script src="js/history.js?v=sec1"></script>
-<script src="js/rail.js?v=sec1"></script>
-<script src="js/overview.js?v=sec1"></script>
-<script src="js/customize.js?v=sec1"></script>
-<script src="js/timechain.js?v=sec1"></script>
-<script src="js/app.js?v=sec1"></script>
+<script src="js/market.js?v=ux1"></script>
+<script src="js/chain.js?v=ux1"></script>
+<script src="js/blocks.js?v=ux1"></script>
+<script src="js/mempool.js?v=ux1"></script>
+<script src="js/stats.js?v=ux1"></script>
+<script src="js/alerts.js?v=ux1"></script>
+<script src="js/charts.js?v=ux1"></script>
+<script src="js/network.js?v=ux1"></script>
+<script src="js/xpub.js?v=ux1"></script>
+<script src="js/tools.js?v=ux1"></script>
+<script src="js/push-config.js?v=ux1"></script>
+<script src="js/push.js?v=ux1"></script>
+<script src="js/palette.js?v=ux1"></script>
+<script src="js/history.js?v=ux1"></script>
+<script src="js/rail.js?v=ux1"></script>
+<script src="js/overview.js?v=ux1"></script>
+<script src="js/customize.js?v=ux1"></script>
+<script src="js/timechain.js?v=ux1"></script>
+<script src="js/app.js?v=ux1"></script>
 </body>
 </html>

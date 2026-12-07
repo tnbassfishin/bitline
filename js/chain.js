@@ -127,6 +127,16 @@
   C.addressTxs = function (a) { return B.getJSON(API + "/address/" + encodeURIComponent(a) + "/txs"); };
   C.tx = function (txid) { return B.getJSON(API + "/tx/" + encodeURIComponent(txid)); };
 
+  document.addEventListener("visibilitychange", function () {
+    if (document.hidden) return;
+    pollFast();
+    var stale = !ws || ws.readyState !== 1 || !wsLive || (lastMsg && Date.now() - lastMsg > 30000);
+    if (stale) {
+      if (ws) { var old = ws; old.onclose = old.onerror = old.onmessage = null; try { old.close(); } catch (x) {} }
+      wsLive = false; clearInterval(pingT); connect();
+    }
+  });
+
   connect();
   pollFast(); pollSlow();
   setInterval(pollFast, 30000);

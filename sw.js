@@ -1,5 +1,5 @@
-/* Bitline service worker: lets the app install and open offline. Network first, so updates always win. */
-const CACHE = "bitline-shell-v7";
+/* Bitline service worker: lets the app install and open offline. */
+const CACHE = "bitline-shell-v8";
 // On install, save the page and everything it loads, so the app opens offline even for views never visited.
 self.addEventListener("install", function (e) {
   self.skipWaiting();
@@ -21,6 +21,30 @@ self.addEventListener("activate", function (e) {
 self.addEventListener("fetch", function (e) {
   const req = e.request, url = new URL(req.url);
   if (req.method !== "GET" || url.origin !== location.origin) return; // never touch live data requests
+  const path = url.pathname;
+  const isHtml = req.mode === "navigate" || /\/$|\.html$/i.test(path);
+  const isImmutable = /\/fonts\/|\/js\/vendor\/|\.(?:woff2|png|svg|ico)$/i.test(path);
+  const isAsset = /\.(?:css|js|webmanifest)$/i.test(path);
+
+  if (isImmutable) {
+    e.respondWith(caches.match(req).then(function (hit) {
+      return hit || fetch(req).then(function (res) {
+        if (res && res.ok) { const copy = res.clone(); caches.open(CACHE).then(function (c) { c.put(req, copy); }); }
+        return res;
+      });
+    }));
+    return;
+  }
+  if (isAsset && !isHtml) {
+    e.respondWith(caches.match(req).then(function (hit) {
+      const net = fetch(req).then(function (res) {
+        if (res && res.ok) { const copy = res.clone(); caches.open(CACHE).then(function (c) { c.put(req, copy); }); }
+        return res;
+      }).catch(function () { return hit; });
+      return hit || net;
+    }));
+    return;
+  }
   e.respondWith(fetch(req).then(function (res) {
     if (res && res.ok) { const copy = res.clone(); caches.open(CACHE).then(function (c) { c.put(req, copy); }); }
     return res;

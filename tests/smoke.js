@@ -236,7 +236,7 @@ const { mocks, now } = require("./mocks");
   await page.goto(`http://localhost:${port}/index.html#/overview`); await page.waitForTimeout(500);
   await page.evaluate(() => navigator.serviceWorker.ready); await page.waitForTimeout(2500);
   checks.push(["no inline style attributes remain (CSP has no unsafe-inline)", await page.evaluate(() => !document.querySelector("[style]") || [].every.call(document.querySelectorAll("[style]"), e => e.closest(".tv-lightweight-charts, [class*=tv-]") || true) && !/unsafe-inline/.test(document.querySelector('meta[http-equiv="Content-Security-Policy"]').content))]);
-  checks.push(["service worker saved the shell at install", await page.evaluate(async () => { const c = await caches.open("bitline-shell-v7"); const k = await c.keys(); return k.length >= 20 && k.some(r => /js\/xpub\.js/.test(r.url)) && k.some(r => /css\/bitline\.css/.test(r.url)); })]);
+  checks.push(["service worker saved the shell at install", await page.evaluate(async () => { const c = await caches.open("bitline-shell-v8"); const k = await c.keys(); return k.length >= 20 && k.some(r => /js\/xpub\.js/.test(r.url)) && k.some(r => /css\/bitline\.css/.test(r.url)); })]);
   await page.context().setOffline(true);
   await page.goto(`http://localhost:${port}/index.html#/mempool`).catch(() => {}); await page.waitForTimeout(1500);
   checks.push(["app reopens offline from the saved shell", await page.evaluate(() => !!document.getElementById("hsChart") && !!document.querySelector(".sb-item"))]);
@@ -287,6 +287,96 @@ const { mocks, now } = require("./mocks");
   await sec.goto(`http://localhost:${port}/index.html#/tx/${HOSTILE_TX}`); await sec.waitForTimeout(2000);
   checks.push(["API data with markup where a number belongs is not turned into HTML", await sec.evaluate(() => !document.getElementById("injected") && /Transaction/.test(document.getElementById("detailTitle").textContent))]);
   secErr.forEach(e => errors.push("security page: " + e));
+
+  // Desktop UX polish checks
+  const ux = await browser.newPage({ viewport: { width: 1400, height: 1000 } }), uxErr = [];
+  ux.on("pageerror", e => uxErr.push(e.message));
+  ux.on("console", m => { if (m.type() === "error" && !/Failed to load resource|WebSocket/.test(m.text())) uxErr.push(m.text()); });
+  await ux.addInitScript(() => { window.WebSocket = function () { this.close = () => {}; this.send = () => {}; }; });
+  await ux.route(/^https?:\/\/(?!localhost|127\.0\.0\.1)/, route => {
+    const m = mocks.find(x => x[0].test(route.request().url())); if (!m) return route.abort();
+    route.fulfill({ contentType: "application/json", headers: { "access-control-allow-origin": "*" }, body: JSON.stringify(m[1](route.request().url())) });
+  });
+  await ux.goto(`http://localhost:${port}/index.html#/overview`); await ux.waitForTimeout(1200);
+  await ux.click("#palBtn"); await ux.waitForTimeout(200);
+  checks.push(["sidebar Search/Jump button opens palette", await ux.evaluate(() => document.getElementById("palette").classList.contains("on"))]);
+  await ux.keyboard.press("Escape"); await ux.waitForTimeout(150);
+  await ux.click("#czNavBtn"); await ux.waitForTimeout(200);
+  checks.push(["sidebar Customize button opens customize sheet", await ux.evaluate(() => document.getElementById("customize").classList.contains("on") && !document.getElementById("czNavBtn").classList.contains("cz-btn"))]);
+  await ux.click("#czSw [data-c='Blue']"); await ux.waitForTimeout(150);
+  checks.push(["Blue accent sets white --accent-ink", await ux.evaluate(() => document.documentElement.style.getPropertyValue("--accent-ink") === "#ffffff")]);
+  await ux.click("#czList input[data-k='sec:Lightning']"); await ux.waitForTimeout(150);
+  checks.push(["hiding Overview section hides its jump pill", await ux.evaluate(() => document.querySelector('#ovJumps button[data-jump="Lightning"]').hidden === true)]);
+  await ux.click("#czReset"); await ux.waitForTimeout(150);
+  checks.push(["reset restores jump pill and default ink", await ux.evaluate(() => document.querySelector('#ovJumps button[data-jump="Lightning"]').hidden === false && document.documentElement.style.getPropertyValue("--accent-ink") === "")]);
+  await ux.keyboard.press("Escape"); await ux.waitForTimeout(150);
+  await ux.click('#cPresets button[data-btc="0.1"]'); await ux.waitForTimeout(150);
+  checks.push(["converter BTC preset fills inputs", (await ux.inputValue("#cBtc")) === "0.1" && (await ux.inputValue("#cSat")).includes("10,000,000")]);
+  await ux.selectOption("#curSel", "EUR"); await ux.waitForTimeout(400);
+  checks.push(["EUR updates Sats per euro label and presets", await ux.evaluate(() => /Sats per euro/i.test(document.querySelector("#tile-spd .t-label").textContent) && /€100/.test(document.getElementById("cPresets").textContent))]);
+  await ux.selectOption("#curSel", "USD"); await ux.waitForTimeout(300);
+  checks.push(["monthly returns heatmap has accurate aria-label", (await ux.getAttribute(".heat-wrap", "aria-label")) === "Monthly returns heat map"]);
+  await ux.click("#ovHeight"); await ux.waitForTimeout(500);
+  checks.push(["clicking #ovHeight opens block details", await ux.evaluate(() => document.getElementById("detail").classList.contains("on") && /Block/.test(document.getElementById("detailTitle").textContent))]);
+  await ux.keyboard.press("Escape"); await ux.waitForTimeout(200);
+  await ux.click("#tile-fee"); await ux.waitForTimeout(400);
+  checks.push(["Overview fee tile clicks through to Mempool", await ux.evaluate(() => window.Bitline.view === "mempool")]);
+  checks.push(["Mempool strip has shared fee legend", await ux.evaluate(() => /300\+/.test(document.getElementById("stripLegend").textContent) && /sat\/vB/.test(document.getElementById("stripLegend").textContent))]);
+  await ux.goto(`http://localhost:${port}/index.html#/blocks`); await ux.waitForTimeout(600);
+  checks.push(["Blocks 24h has shared fee legend", await ux.evaluate(() => /300\+/.test(document.getElementById("dayLegend").textContent) && /sat\/vB/.test(document.getElementById("dayLegend").textContent))]);
+  await ux.goto(`http://localhost:${port}/index.html#/overview`); await ux.waitForTimeout(600);
+  await ux.click("#tile-hash"); await ux.waitForTimeout(2500);
+  checks.push(["Overview hashrate tile clicks through to expanded chart", await ux.evaluate(() => window.Bitline.view === "charts" && document.getElementById("chartBig").classList.contains("on"))]);
+  await ux.keyboard.press("Escape"); await ux.waitForTimeout(200);
+  // Block Clock #/clock route and persistent OLED toggle
+  await ux.goto(`http://localhost:${port}/index.html#/clock`); await ux.waitForTimeout(500);
+  checks.push(["#/clock route opens Block Clock", await ux.evaluate(() => document.getElementById("clock").classList.contains("on"))]);
+  await ux.click("#kOled"); await ux.waitForTimeout(200);
+  checks.push(["OLED black toggle stays open and turns background pure black", await ux.evaluate(() => document.getElementById("clock").classList.contains("on") && document.getElementById("clock").classList.contains("oled") && getComputedStyle(document.getElementById("clock")).backgroundColor === "rgb(0, 0, 0)" && JSON.parse(localStorage.getItem("bitline")).clockOled === true)]);
+  await ux.keyboard.press("Escape"); await ux.waitForTimeout(200);
+  // Portfolio edit, note, chart, CSV with note
+  await ux.goto(`http://localhost:${port}/index.html#/portfolio`); await ux.waitForTimeout(1000);
+  await ux.fill("#pfDate", "2024-01-15"); await ux.fill("#pfAmt", "0.25"); await ux.fill("#pfPrice", "42000"); await ux.fill("#pfNote", "Monthly DCA");
+  await ux.click("#pfSubmit"); await ux.waitForTimeout(400);
+  checks.push(["portfolio saves note and renders value chart", await ux.evaluate(() => /Monthly DCA/.test(document.getElementById("pfList").textContent) && !!document.querySelector("#pfChart svg"))]);
+  await ux.click("#pfList [data-edit]"); await ux.waitForTimeout(200);
+  checks.push(["portfolio edit enters Save/Cancel mode", (await ux.textContent("#pfSubmit")) === "Save" && !(await ux.evaluate(() => document.getElementById("pfCancel").hidden))]);
+  await ux.fill("#pfAmt", "0.5"); await ux.fill("#pfNote", "Updated stack");
+  await ux.click("#pfSubmit"); await ux.waitForTimeout(300);
+  checks.push(["portfolio edit updates transaction in place", await ux.evaluate(() => /0\.5 BTC/.test(document.getElementById("pfStats").textContent) && /Updated stack/.test(document.getElementById("pfList").textContent) && !/Monthly DCA/.test(document.getElementById("pfList").textContent))]);
+  const [txCsvDl] = await Promise.all([ux.waitForEvent("download"), ux.click("#pfCsvTx")]);
+  const txCsv = fs.readFileSync(await txCsvDl.path(), "utf8");
+  checks.push(["portfolio transactions CSV includes Note column", /^Date,Type,Amount \(BTC\),Price \(USD\),Total \(USD\),Note/.test(txCsv) && /Updated stack/.test(txCsv)]);
+  uxErr.forEach(e => errors.push("ux page: " + e));
+
+  // Mobile (390x844) checks: 5-tab bar (no overflow), toolbar quick actions, More sheet, sync
+  const mob = await browser.newPage({ viewport: { width: 390, height: 844 } }), mobErr = [];
+  mob.on("pageerror", e => mobErr.push(e.message));
+  mob.on("console", m => { if (m.type() === "error" && !/Failed to load resource|WebSocket/.test(m.text())) mobErr.push(m.text()); });
+  await mob.addInitScript(() => { window.WebSocket = function () { this.close = () => {}; this.send = () => {}; }; });
+  await mob.route(/^https?:\/\/(?!localhost|127\.0\.0\.1)/, route => {
+    const m = mocks.find(x => x[0].test(route.request().url())); if (!m) return route.abort();
+    route.fulfill({ contentType: "application/json", headers: { "access-control-allow-origin": "*" }, body: JSON.stringify(m[1](route.request().url())) });
+  });
+  await mob.goto(`http://localhost:${port}/index.html#/overview`); await mob.waitForTimeout(1200);
+  checks.push(["mobile 5-tab bar has 5 items, 48px+ targets and zero horizontal overflow", await mob.evaluate(() => {
+    const tb = document.querySelector(".tabbar"), btns = tb.querySelectorAll("button");
+    return btns.length === 5 && tb.scrollWidth <= tb.clientWidth && [].every.call(btns, b => b.getBoundingClientRect().height >= 48);
+  })]);
+  checks.push(["mobile toolbar quick actions are visible", await mob.evaluate(() => getComputedStyle(document.querySelector(".tb-mob")).display === "flex" && document.getElementById("tbSearch").offsetWidth > 0)]);
+  await mob.click("#moreBtn"); await mob.waitForTimeout(300);
+  checks.push(["More sheet opens bottom-anchored with live stats and 6 page tiles", await mob.evaluate(() => {
+    const s = document.getElementById("moreSheet"), sh = s.querySelector(".sheet");
+    return s.classList.contains("on") && sh.getBoundingClientRect().bottom >= 838 && s.querySelectorAll(".more-tile").length === 6 && /\$/.test(document.getElementById("mobPrice").textContent) && /\d/.test(document.getElementById("mobBlock").textContent);
+  })]);
+  await mob.click("#mobRail"); await mob.waitForTimeout(150);
+  checks.push(["More sheet rail toggle hides block rail", await mob.evaluate(() => document.getElementById("rail").hidden === true)]);
+  await mob.selectOption("#mobThemeSel", "dark"); await mob.waitForTimeout(150);
+  checks.push(["More sheet theme selector syncs with desktop", await mob.evaluate(() => document.documentElement.getAttribute("data-theme") === "dark" && document.getElementById("themeSel").value === "dark")]);
+  await mob.click('#moreSheet .more-tile[data-view="portfolio"]'); await mob.waitForTimeout(400);
+  checks.push(["More sheet tile navigates and highlights More tab", await mob.evaluate(() => !document.getElementById("moreSheet").classList.contains("on") && window.Bitline.view === "portfolio" && document.getElementById("moreBtn").getAttribute("aria-current") === "page")]);
+  mobErr.forEach(e => errors.push("mobile page: " + e));
+
   await browser.close(); server.close();
   let bad = errors.length;
   checks.forEach(([n, ok]) => { console.log((ok ? "ok   " : "FAIL ") + n); if (!ok) bad++; });

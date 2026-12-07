@@ -1,4 +1,5 @@
 {
+  "id": "./",
   "name": "Bitline",
   "short_name": "Bitline",
   "description": "A live Bitcoin dashboard: price, blocks, mempool, fees, mining and charts.",
@@ -7,9 +8,16 @@
   "display": "standalone",
   "background_color": "#121212",
   "theme_color": "#121212",
+  "categories": ["finance", "utilities"],
   "icons": [
     { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
     { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" },
     { "src": "icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Block Clock", "short_name": "Clock", "url": "./#/clock", "icons": [{ "src": "icon-192.png", "sizes": "192x192", "type": "image/png" }] },
+    { "name": "Mempool", "short_name": "Mempool", "url": "./#/mempool", "icons": [{ "src": "icon-192.png", "sizes": "192x192", "type": "image/png" }] },
+    { "name": "Market", "short_name": "Market", "url": "./#/market", "icons": [{ "src": "icon-192.png", "sizes": "192x192", "type": "image/png" }] },
+    { "name": "Portfolio", "short_name": "Portfolio", "url": "./#/portfolio", "icons": [{ "src": "icon-192.png", "sizes": "192x192", "type": "image/png" }] }
   ]
 }

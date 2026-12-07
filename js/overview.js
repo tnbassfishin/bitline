@@ -35,6 +35,18 @@
 
   var ORDER = ["Market", "Valuation", "Network and mining", "Supply", "Lightning"], lastGroup = "";
   var GROUP = { "Market": "On the market", "Valuation": "On the market", "Network and mining": "On the chain", "Supply": "On the chain", "Lightning": "On the chain" };
+  var TILE_LINK = {
+    mcap: ["chart", "mcap"], vol: ["chart", "vol"], hash: ["chart", "hash"], diff: ["chart", "diff"],
+    tx: ["chart", "ntx"], fees: ["chart", "fees"], rev: ["chart", "rev"], issued: ["chart", "supply"],
+    lncap: ["chart", "ln"], lnnodes: ["chart", "lnn"],
+    ath: ["view", "market"], range: ["view", "market"],
+    fee: ["view", "mempool"], mp: ["view", "mempool"],
+    era: ["view", "timechain"], left: ["view", "timechain"]
+  };
+  var JUMPS = [
+    ["Market", "Market"], ["Valuation", "Valuation"], ["Network and mining", "Network"],
+    ["Supply", "Supply"], ["Lightning", "Lightning"], ["Converter", "Converter"], ["Monthly returns", "Returns"]
+  ];
 
   function tileHTML(t) {
     var id = t[0], extra = t[3], x = "";
@@ -42,7 +54,9 @@
     if (extra === "range") x = '<div class="rangebar" id="ov-' + id + '-r"><i></i><b></b></div><div class="range-l"><span id="ov-' + id + '-lo"></span><span id="ov-' + id + '-hi"></span></div>';
     if (extra === "spark") x = '<svg class="spark" id="ov-' + id + '-sp" viewBox="0 0 200 40" preserveAspectRatio="none"></svg>';
     if (extra === "gauge") x = '<svg class="gauge" id="ov-' + id + '-g" viewBox="0 0 120 66"></svg>';
-    return '<section class="card tile" id="tile-' + id + '"><div class="t-label">' + esc(t[1]) + '</div>' +
+    var lk = TILE_LINK[id];
+    var attr = lk ? ' class="card tile clickable" tabindex="0" role="button" data-link="' + lk[0] + ':' + lk[1] + '"' : ' class="card tile"';
+    return '<section' + attr + ' id="tile-' + id + '"><div class="t-label">' + esc(t[1]) + '</div>' +
       '<div class="t-big" id="ov-' + id + '">—</div><div class="t-sub" id="ov-' + id + '-s">&nbsp;</div>' + x + '</section>';
   }
 
@@ -58,7 +72,7 @@
       '</section>' +
       '<section class="card heroblock" id="ovBlockCard">' +
         '<div class="t-label"><svg><use href="#i-blocks"/></svg>Latest block</div>' +
-        '<div class="hb-h" id="ovHeight">—</div><div class="t-sub" id="ovAge">&nbsp;</div>' +
+        '<div class="hb-h" id="ovHeight" role="button" tabindex="0">—</div><div class="t-sub" id="ovAge">&nbsp;</div>' +
         '<div class="hb-recent" id="ovRecent" aria-label="The four blocks before this one"></div>' +
         '<div class="t-rows"><div class="kv"><span>Mined by</span><b id="ovPool">—</b></div><div class="kv"><span>Transactions</span><b id="ovTx">—</b></div><div class="kv"><span>Median fee</span><b id="ovMed">—</b></div></div>' +
         '<button class="btn hb-clock" id="ovClock" type="button"><svg><use href="#i-clock"/></svg>Block Clock</button>' +
@@ -70,18 +84,19 @@
         '<div class="t-sub ctr" id="ovHalvWhen">&nbsp;</div>' +
       '</section>' +
     '</div>' +
+    '<nav class="ov-jumps" id="ovJumps" aria-label="Jump to section">' + JUMPS.map(function (j) { return '<button type="button" data-jump="' + esc(j[0]) + '">' + esc(j[1]) + '</button>'; }).join("") + '</nav>' +
     ORDER.map(function (t) { return SECTIONS.filter(function (s) { return s.title === t; })[0]; }).map(function (s) {
       var g = GROUP[s.title], head = g !== lastGroup ? '<h2 class="group-title">' + esc(g) + '</h2>' : "";
       lastGroup = g;
-      return head + '<div class="sec"><div class="sec-head"><h3 class="section-title sub">' + esc(s.title) + '</h3>' + (s.note ? '<span class="muted">' + esc(s.note) + '</span>' : '') + '</div>' +
+      return head + '<div class="sec" data-sec="' + esc(s.title) + '"><div class="sec-head"><h3 class="section-title sub">' + esc(s.title) + '</h3>' + (s.note ? '<span class="muted">' + esc(s.note) + '</span>' : '') + '</div>' +
         '<div class="tiles">' + s.tiles.map(tileHTML).join("") + '</div></div>';
     }).join("") +
-    '<div class="sec"><div class="sec-head"><h2 class="section-title">Converter</h2></div>' +
+    '<div class="sec" data-sec="Converter"><div class="sec-head"><h2 class="section-title">Converter</h2><div class="calc-presets" id="cPresets" role="group" aria-label="Quick amounts"></div></div>' +
       '<section class="card calc"><label><span>Bitcoin</span><input id="cBtc" type="text" inputmode="decimal" value="1" spellcheck="false"><em>BTC</em></label>' +
       '<label><span>Satoshis</span><input id="cSat" type="text" inputmode="numeric" spellcheck="false"><em>sats</em></label>' +
       '<label><span id="cUsdName">US dollars</span><input id="cUsd" type="text" inputmode="decimal" spellcheck="false"><em id="cUsdCode">USD</em></label></section></div>' +
-    '<div class="sec"><div class="sec-head"><h2 class="section-title">Monthly returns</h2><span class="muted">Change in the Bitcoin price each month, from month-end to month-end</span></div>' +
-      '<section class="card heat-wrap" tabindex="0" role="region" aria-label="Block fee heat map"><table class="heat" id="heat"></table></section></div>' +
+    '<div class="sec" data-sec="Monthly returns"><div class="sec-head"><h2 class="section-title">Monthly returns</h2><span class="muted">Change in the Bitcoin price each month, from month-end to month-end</span></div>' +
+      '<section class="card heat-wrap" tabindex="0" role="region" aria-label="Monthly returns heat map"><table class="heat" id="heat"></table></section></div>' +
     '</div>';
 
   function set(id, html, sub) {
@@ -185,10 +200,12 @@
     for (var v = Math.ceil(min / step) * step; v <= max; v += step) if (v > 0) out.push(v);
     return out;
   }
-  $("ovChart").addEventListener("mousemove", function (e) {
+  function scrubAt(clientX) {
     var svg = $("ovSvg"), m = svg._map;
     if (!m || !chartPts.length) return;
-    var r = svg.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * m.W;
+    var r = svg.getBoundingClientRect();
+    if (!r.width) return;
+    var x = Math.max(0, Math.min(m.W, (clientX - r.left) / r.width * m.W));
     var lo = 0, hi = chartPts.length - 1;
     while (hi - lo > 1) { var mid = (lo + hi) >> 1; if (m.X(chartPts[mid][0]) < x) lo = mid; else hi = mid; }
     var i = Math.abs(m.X(chartPts[lo][0]) - x) < Math.abs(m.X(chartPts[hi][0]) - x) ? lo : hi, p = chartPts[i];
@@ -200,11 +217,22 @@
     rd.innerHTML = "<b>" + F.usd0(p[1]) + "</b> " + esc(INTRA[range] ? new Date(p[0] * 1000).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : new Date(p[0] * 1000).toLocaleDateString([], { month: "short", day: "numeric", year: "numeric" }));
     rd.style.display = "block";
     rd.style.left = Math.max(0, Math.min(r.width - rd.offsetWidth, cx / m.W * r.width - rd.offsetWidth / 2)) + "px";
-  });
-  $("ovChart").addEventListener("mouseleave", function () {
+  }
+  function scrubHide() {
     $("ovRead").style.display = "none";
     var c = $("ovCross"), d = $("ovDot"); if (c) c.style.display = "none"; if (d) d.style.display = "none";
+  }
+  var ovCh = $("ovChart");
+  ovCh.addEventListener("pointerdown", function (e) {
+    if (e.pointerType !== "mouse" && ovCh.setPointerCapture) { try { ovCh.setPointerCapture(e.pointerId); } catch (x) {} }
+    scrubAt(e.clientX);
   });
+  ovCh.addEventListener("pointermove", function (e) {
+    if (e.pointerType === "mouse" || e.buttons > 0) scrubAt(e.clientX);
+  });
+  ovCh.addEventListener("pointerup", scrubHide);
+  ovCh.addEventListener("pointercancel", scrubHide);
+  ovCh.addEventListener("pointerleave", function (e) { if (e.pointerType === "mouse") scrubHide(); });
   [].forEach.call($("ovRange").querySelectorAll("button"), function (b) { b.setAttribute("aria-pressed", String(b.dataset.r === range)); });
   $("ovRange").addEventListener("click", function (e) {
     var b = e.target.closest("button[data-r]");
@@ -213,6 +241,54 @@
     [].forEach.call($("ovRange").querySelectorAll("button"), function (x) { x.setAttribute("aria-pressed", String(x === b)); });
     B.thumb($("ovRange")); B.save({ ovRange: range });
     renderChart();
+  });
+
+  // ── Section jump bar, clickable blocks and clickable tiles ──
+  function syncJumps() {
+    var any = false;
+    [].forEach.call($("ovJumps").querySelectorAll("button[data-jump]"), function (b) {
+      var sec = root.querySelector('.sec[data-sec="' + b.dataset.jump.replace(/"/g, '\\"') + '"]');
+      var off = !sec || sec.classList.contains("cz-off");
+      b.hidden = off;
+      if (!off) any = true;
+    });
+    $("ovJumps").hidden = !any;
+  }
+  $("ovJumps").addEventListener("click", function (e) {
+    var b = e.target.closest("button[data-jump]"); if (!b) return;
+    var sec = root.querySelector('.sec[data-sec="' + b.dataset.jump.replace(/"/g, '\\"') + '"]');
+    if (sec && !sec.classList.contains("cz-off")) sec.scrollIntoView({ behavior: "smooth", block: "start" });
+  });
+  B.on("customize", syncJumps);
+
+  function openBlockEl(el) {
+    var h = el && el.dataset && el.dataset.h;
+    if (h != null && /^\d+$/.test(h) && B.openHeight) B.openHeight(+h);
+  }
+  $("ovBlockCard").addEventListener("click", function (e) {
+    var el = e.target.closest("#ovHeight[data-h], #ovRecent div[data-h]");
+    if (el) openBlockEl(el);
+  });
+  $("ovBlockCard").addEventListener("keydown", function (e) {
+    if (e.key !== "Enter" && e.key !== " ") return;
+    var el = e.target.closest("#ovHeight[data-h], #ovRecent div[data-h]");
+    if (el) { e.preventDefault(); openBlockEl(el); }
+  });
+
+  function followTile(el) {
+    var lk = el && el.dataset && el.dataset.link; if (!lk) return;
+    var p = lk.split(":");
+    if (p[0] === "chart" && B.routes.chart) B.routes.chart(p[1]);
+    else if (p[0] === "view" && B.go) B.go(p[1]);
+  }
+  root.addEventListener("click", function (e) {
+    var tl = e.target.closest(".tile.clickable[data-link]");
+    if (tl) followTile(tl);
+  });
+  root.addEventListener("keydown", function (e) {
+    if (e.key !== "Enter" && e.key !== " ") return;
+    var tl = e.target.closest(".tile.clickable[data-link]");
+    if (tl) { e.preventDefault(); followTile(tl); }
   });
 
   function renderChanges() {
@@ -285,6 +361,21 @@
     $(id).addEventListener("input", function () { lastEdited = id; convert(id); });
     $(id).addEventListener("focus", function () { this.select(); });
   });
+  function renderPresets() {
+    var sym = F.sym(), jpy = B.cur.code === "JPY", a1 = jpy ? 10000 : 100, a2 = jpy ? 100000 : 1000;
+    $("cPresets").innerHTML =
+      '<button class="chip" type="button" data-btc="0.01">0.01 BTC</button>' +
+      '<button class="chip" type="button" data-btc="0.1">0.1 BTC</button>' +
+      '<button class="chip" type="button" data-btc="1">1 BTC</button>' +
+      '<button class="chip" type="button" data-fiat="' + a1 + '">' + esc(sym + F.int(a1)) + '</button>' +
+      '<button class="chip" type="button" data-fiat="' + a2 + '">' + esc(sym + F.int(a2)) + '</button>';
+  }
+  renderPresets();
+  $("cPresets").addEventListener("click", function (e) {
+    var b = e.target.closest("button"); if (!b) return;
+    if (b.dataset.btc) { $("cBtc").value = b.dataset.btc; lastEdited = "cBtc"; convert("cBtc"); }
+    else if (b.dataset.fiat) { $("cUsd").value = b.dataset.fiat; lastEdited = "cUsd"; convert("cUsd"); }
+  });
 
   // ── Fill every widget ──
   function render() {
@@ -298,6 +389,8 @@
     // Latest block
     if (tip) {
       $("ovHeight").textContent = F.int(h);
+      $("ovHeight").dataset.h = h;
+      $("ovHeight").setAttribute("aria-label", "Open block " + F.int(h) + " details");
       $("ovAge").textContent = "Found " + F.ago(tip.timestamp);
       var x = tip.extras || {};
       $("ovPool").textContent = (x.pool && x.pool.name) || "—";
@@ -305,7 +398,7 @@
       $("ovMed").textContent = x.medianFee != null ? F.rate(x.medianFee) + " sat/vB" : "—";
       $("ovRecent").innerHTML = C.blocks.slice(1, 5).map(function (b) {
         var bx = b.extras || {};
-        return '<div><b>' + F.int(b.height) + '</b><span>' + esc(bx.pool && bx.pool.name || "—") + '</span><em>' + esc(F.agoShort(b.timestamp)) + '</em></div>';
+        return '<div data-h="' + (+b.height) + '" role="button" tabindex="0"><b>' + F.int(b.height) + '</b><span>' + esc(bx.pool && bx.pool.name || "—") + '</span><em>' + esc(F.agoShort(b.timestamp)) + '</em></div>';
       }).join("");
 
       var era = Math.floor(h / 210000), next = (era + 1) * 210000, left = next - h, avg = C.da && C.da.timeAvg ? C.da.timeAvg / 1000 : 600;
@@ -330,7 +423,9 @@
     var hi = g && g.high_24h && g.high_24h.usd, lo = g && g.low_24h && g.low_24h.usd;
     if (B.ticker) { hi = B.ticker.high; lo = B.ticker.low; }
     if (hi && lo && p) { set("range", F.usd0(hi - lo), "between low and high"); rangebar("range", p, lo, hi, F.usd0(lo), F.usd0(hi)); }
-    if (p) set("spd", F.int(1e8 / p), "1 dollar buys " + F.int(1e8 / p) + " sats");
+    var spdLab = document.querySelector("#tile-spd .t-label");
+    if (spdLab) spdLab.textContent = "Sats per " + B.curUnit();
+    if (p) { var spu = 1e8 / (p * B.cur.rate); set("spd", F.int(spu), "1 " + esc(B.curUnit()) + " buys " + F.int(spu) + " sats"); }
     if (g && g.current_price && g.current_price.xau) set("gold", small(F.fixed(g.current_price.xau, 2), "oz"), "of gold for 1 BTC");
     if (g && g.total_volume && g.total_volume.usd) set("vol", usdShort(g.total_volume.usd), "across exchanges");
     if (S.dominance) { set("dom", small(S.dominance.toFixed(1), "%"), "of the whole crypto market"); meter("dom", S.dominance); }
@@ -433,6 +528,7 @@
   B.on("currency", function (c) {
     $("ovCurName").textContent = "· " + (CURNAMES[c] || c).replace(/s$/, "").replace("British pound", "British pound");
     $("cUsdName").textContent = CURNAMES[c] || c; $("cUsdCode").textContent = c;
+    renderPresets();
     lastEdited = "cBtc"; convert("cBtc"); queue(); queueChart();
   });
   B.on("ticker", function (t) { B.ticker = t; queue(); });

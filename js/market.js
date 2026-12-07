@@ -24,7 +24,7 @@
   }
   readColors();
 
-  var FONT = "-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', system-ui, sans-serif";
+  var FONT = '"Ubuntu", system-ui, -apple-system, "Segoe UI", sans-serif';
   function baseOpts() {
     return {
       autoSize: true,
@@ -103,8 +103,12 @@
   var fmt4 = new Intl.NumberFormat("en-US", { minimumFractionDigits: 4, maximumFractionDigits: 4 });
 
   function setState(live, text) {
-    $("dot").className = "dot" + (live ? " live" : "");
+    var cls = "dot" + (live ? " live" : "");
+    $("dot").className = cls;
     $("state").textContent = text;
+    if ($("tbDot")) { $("tbDot").className = cls; $("tbDot").title = text; }
+    if ($("mobDot")) $("mobDot").className = cls;
+    if ($("mobState")) $("mobState").textContent = text;
   }
   // Kraken serves 1,5,15,30,60,240,1440,10080,21600 minute candles. The other
   // TradingView timeframes are built here by merging those.
@@ -156,6 +160,7 @@
     el.textContent = F.usdRaw(p);
     $("kPrice").textContent = F.usd0(p);
     $("sbPrice").textContent = F.usd0(p);
+    if ($("mobPrice")) $("mobPrice").textContent = F.usd0(p);
     $("alertNow").textContent = F.usdRaw(p);
     $("spd").textContent = F.int(1e8 / p);
     document.title = "₿ " + new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 }).format(p) + " · Bitline";
@@ -163,7 +168,7 @@
     B.emit("price", p);
   }
 
-  B.on("currency", function () { if (B.price) { $("kPrice").textContent = F.usd0(B.price); $("sbPrice").textContent = F.usd0(B.price); } });
+  B.on("currency", function () { if (B.price) { $("kPrice").textContent = F.usd0(B.price); $("sbPrice").textContent = F.usd0(B.price); if ($("mobPrice")) $("mobPrice").textContent = F.usd0(B.price); } });
 
   var data = [], indDirty = false;
   var mode = { sma: false, ema: false, bb: false, vwap: false, ma200: false, osc: "rsi", type: "candle", scale: "normal", ichi: false, cmp: "" };

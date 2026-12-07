@@ -28,8 +28,10 @@
   var nf0 = new Intl.NumberFormat("en-US");
   // Display currency: amounts are held in USD and converted when shown
   var SYMS = { USD: "$", EUR: "€", GBP: "£", JPY: "¥", CAD: "CA$", AUD: "A$", CHF: "CHF " };
+  var UNITS = { USD: "dollar", EUR: "euro", GBP: "pound", JPY: "yen", CAD: "Canadian dollar", AUD: "Australian dollar", CHF: "Swiss franc" };
   B.currencies = Object.keys(SYMS);
   B.cur = { code: "USD", rate: 1 };
+  B.curUnit = function (code) { var c = code || B.cur.code; return UNITS[c] || c; };
   var usdN = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
   var usdN0 = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 });
   var curN, curN0;
@@ -191,6 +193,12 @@
     if (cols.length === 1) return cols[0];
     return "linear-gradient(90deg, " + cols.join(", ") + ")";
   };
+  B.feeLegendHTML = function () {
+    var stops = [[1, "1"], [5, "5"], [15, "15"], [40, "40"], [100, "100"], [300, "300+"]];
+    return '<span class="fee-leg-t">Fee rate</span>' + stops.map(function (s) {
+      return '<span class="fee-leg-i"><i data-s="background:' + B.feeColor(s[0]) + '"></i>' + s[1] + '</span>';
+    }).join("") + '<span class="fee-leg-u">sat/vB</span>';
+  };
   B.css = function (name) { return getComputedStyle(document.documentElement).getPropertyValue(name).trim(); };
 
   // Settings stored in this browser (or the app)
@@ -234,11 +242,20 @@
   };
   var SCHEMA = {
     accent: str(20), chRange: str(20), cur: str(5), hsMetric: str(10), hsRange: str(5), ovRange: str(10), theme: str(5), view: str(20),
-    interval: tf, rail: function (x) { return typeof x === "boolean"; }, blockNotify: function (x) { return typeof x === "boolean"; },
+    interval: tf, rail: bool, blockNotify: bool, clockOled: bool,
     hidden: listOf(str(60), 200),
     alerts: listOf(function (a) { return isObj(a) && num(a.price) && a.price > 0 && (a.dir === "above" || a.dir === "below"); }, 100),
     netAlerts: listOf(function (a) { return isObj(a) && /^(feeBelow|feeAbove|feeCheap|height|tx|addr)$/.test(a.kind) && (num(a.v) || str(120)(a.v)) && (a.n == null || num(a.n)); }, 200),
-    portfolio: listOf(function (e) { return isObj(e) && str(40)(e.id) && DATE.test(e.date) && num(e.btc) && num(e.price) && e.price > 0; }, 2000),
+    portfolio: function (x) {
+      if (!Array.isArray(x)) return undefined;
+      return x.filter(function (e) {
+        return isObj(e) && str(40)(e.id) && DATE.test(e.date) && num(e.btc) && num(e.price) && e.price > 0 && (e.note == null || str(60)(e.note));
+      }).slice(0, 2000).map(function (e) {
+        var o = { id: e.id, date: e.date, btc: e.btc, price: e.price };
+        if (e.note) o.note = e.note;
+        return o;
+      });
+    },
     watchlist: listOf(function (w) {
       return isObj(w) && (w.n == null || str(30)(w.n)) && (w.al == null || (Array.isArray(w.al) && w.al.every(str(120)))) && (w.t == null || TYPES.indexOf(w.t) >= 0) &&
         (str(120)(w.a) || (str(2000)(w.x) && w.x.length > 20));

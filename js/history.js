@@ -32,7 +32,7 @@
   });
   var series = chart.addAreaSeries({ lineWidth: 2, priceLineVisible: true, lastValueVisible: true });
   function theme() {
-    var c = B.css("--accent") || "#c9a24a";
+    var c = B.css("--accent") || "#f7931a";
     chart.applyOptions({ layout: { textColor: B.css("--label-2") }, grid: { horzLines: { color: B.css("--grid") } } });
     series.applyOptions({ lineColor: c, topColor: c + "55", bottomColor: c + "05" });
   }

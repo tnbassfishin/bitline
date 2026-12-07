@@ -242,7 +242,7 @@
     if (!svg) return;
     var a = Math.PI * (1 - v / 100), cx = 60, cy = 60, r = 48;
     var nx = cx + Math.cos(a) * (r - 8), ny = cy - Math.sin(a) * (r - 8);
-    svg.innerHTML = '<defs><linearGradient id="fgG" x1="0" x2="1"><stop offset="0" stop-color="#cf6b62"/><stop offset=".5" stop-color="#c9a24a"/><stop offset="1" stop-color="#6fae8a"/></linearGradient></defs>' +
+    svg.innerHTML = '<defs><linearGradient id="fgG" x1="0" x2="1"><stop offset="0" stop-color="#cf4646"/><stop offset=".5" stop-color="#f7931a"/><stop offset="1" stop-color="#329239"/></linearGradient></defs>' +
       '<path d="M12 60A48 48 0 0 1 108 60" fill="none" stroke="url(#fgG)" stroke-width="9" stroke-linecap="round"/>' +
       '<line x1="60" y1="60" x2="' + nx.toFixed(1) + '" y2="' + ny.toFixed(1) + '" class="needle"/><circle cx="60" cy="60" r="5" class="needle-c"/>';
   }

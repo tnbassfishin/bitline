@@ -10,87 +10,94 @@
   --ring-3: color-mix(in srgb, var(--blue) 55%, var(--label-3));
   --tool-on: var(--fill-2);
   --n-xl: clamp(34px, 3.8vw, 46px); --n-lg: 28px; --n-md: 20px;
-  --accent-rgb: 201, 162, 74;
-  --accent: #c9a24a;
-  --accent-2: #dcbb6e;
+  /* TimechainStats palette: Bitcoin orange on near-black, grey cards */
+  --accent-rgb: 247, 147, 26;
+  --accent: #f7931a;
+  --accent-2: #ffad47;
   --accent-soft: rgba(var(--accent-rgb), .14);
-  --up: #2d7a52; --down: #b83b33; --blue: #3b5f94; --purple: #6a5a8c; --teal: #2c7a7b;
-  --up-rgb: 45, 122, 82; --down-rgb: 184, 59, 51;
+  --accent-text: #a85500; --accent-label: #a85500;
+  --up: #2a7d30; --down: #b83232; --blue: #2563eb; --purple: #8b3fd1; --teal: #1f8f57;
+  --up-rgb: 42, 125, 48; --down-rgb: 184, 50, 50;
 
-  --window: #b3b1ab;
-  --sidebar: rgba(188, 186, 180, .96);
-  --bg: #c4c2bc;
-  --card: #d5d3cd;
-  --card-2: #cbc9c3;
-  --label: #1a1814;
-  --label-2: #34322e;
-  --label-3: #46433c;
-  --sep: rgba(60, 45, 10, .16);
-  --fill: rgba(90, 92, 98, .12);
-  --fill-2: rgba(90, 92, 98, .2);
-  --sel: rgba(0, 0, 0, .07);
-  --seg-on: #e2e3e5;
-  --seg-shadow: 0 1px 2px rgba(0, 0, 0, .14), 0 0 0 .5px rgba(0, 0, 0, .06);
-  --shadow: 0 0 0 1px rgba(60, 45, 10, .16);
-  --sheet-shadow: 0 0 0 .5px rgba(0, 0, 0, .12), 0 24px 70px rgba(0, 0, 0, .3);
-  --grid: rgba(0, 0, 0, .06);
-  --toolbar: rgba(196, 194, 188, .9);
+  --window: #f2f2f2;
+  --sidebar: rgba(255, 255, 255, .97);
+  --bg: #f2f2f2;
+  --card: #ffffff;
+  --card-2: #f7f7f7;
+  --label: #121212;
+  --label-strong: #000000;
+  --label-2: #555555;
+  --label-3: #6b6b6b;
+  --sep: #e2e2e2;
+  --fill: #f0f0f0;
+  --fill-2: #e4e4e4;
+  --sel: rgba(0, 0, 0, .05);
+  --seg-on: #ffffff;
+  --seg-shadow: 0 1px 2px rgba(0, 0, 0, .14), 0 0 0 .5px rgba(0, 0, 0, .08);
+  --shadow: none;
+  --sheet-shadow: 0 0 0 1px #d4d4d4, 0 24px 70px rgba(0, 0, 0, .25);
+  --grid: #e6e6e6;
+  --toolbar: rgba(242, 242, 242, .94);
   --radius: 10px;
 
   --font: "Archivo", system-ui, -apple-system, "Segoe UI", sans-serif;
   --rounded: var(--font);
   --num: "Source Serif 4", "Iowan Old Style", Georgia, "Times New Roman", serif;
-  --rule: rgba(60, 45, 10, .38); --rule-soft: var(--sep);
+  --rule: #d4d4d4; --rule-soft: var(--sep);
   --mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, monospace;
 }
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --up: #6fae8a; --down: #cf6b62; --blue: #7d9cc4; --purple: #a094b8; --teal: #7fb0b0;
-    --up-rgb: 111, 174, 138; --down-rgb: 207, 107, 98;
-    --window: #0d0c0a;
-    --sidebar: rgba(18, 17, 15, .96);
-    --bg: #151412;
-    --card: #1d1b18;
-    --card-2: #181715;
-    --label: #c9c7bf;
-    --label-2: #a8a69e;
-    --label-3: #969489;
-    --sep: rgba(214, 190, 140, .12); --rule: rgba(214, 190, 140, .34);
-    --fill: rgba(150, 150, 150, .16);
-    --fill-2: rgba(150, 150, 150, .26);
-    --sel: rgba(255, 255, 255, .07);
-    --seg-on: #34363b;
-    --seg-shadow: 0 1px 2px rgba(0, 0, 0, .35), inset 0 .5px 0 rgba(255, 255, 255, .08);
-    --shadow: 0 0 0 1px rgba(214, 190, 140, .12);
-    --sheet-shadow: 0 0 0 .5px rgba(255, 255, 255, .12), 0 30px 80px rgba(0, 0, 0, .65);
-    --grid: rgba(255, 255, 255, .045);
-    --toolbar: rgba(21, 20, 18, .92);
+    --up: #329239; --down: #cf4646; --blue: #3b82f6; --purple: #b774e9; --teal: #46cf85;
+    --up-rgb: 50, 146, 57; --down-rgb: 207, 70, 70;
+    --accent-text: #f7931a; --accent-label: #be6500;
+    --window: #121212;
+    --sidebar: rgba(18, 18, 18, .97);
+    --bg: #121212;
+    --card: #272727;
+    --card-2: #2f2f2f;
+    --label: #ececec;
+    --label-strong: #ffffff;
+    --label-2: #999999;
+    --label-3: #777777;
+    --sep: #3c3c3c; --rule: #4d4d4d;
+    --fill: #2f2f2f;
+    --fill-2: #3a3a3a;
+    --sel: rgba(255, 255, 255, .06);
+    --seg-on: #4d4d4d;
+    --seg-shadow: none;
+    --shadow: none;
+    --sheet-shadow: 0 0 0 1px #4d4d4d, 0 30px 80px rgba(0, 0, 0, .7);
+    --grid: #3c3c3c;
+    --toolbar: rgba(18, 18, 18, .94);
   }
 }
 :root[data-theme="dark"] {
   color-scheme: dark;
-    --up: #6fae8a; --down: #cf6b62; --blue: #7d9cc4; --purple: #a094b8; --teal: #7fb0b0;
-    --up-rgb: 111, 174, 138; --down-rgb: 207, 107, 98;
-    --window: #0d0c0a;
-    --sidebar: rgba(18, 17, 15, .96);
-    --bg: #151412;
-    --card: #1d1b18;
-    --card-2: #181715;
-    --label: #c9c7bf;
-    --label-2: #a8a69e;
-    --label-3: #969489;
-    --sep: rgba(214, 190, 140, .12); --rule: rgba(214, 190, 140, .34);
-    --fill: rgba(150, 150, 150, .16);
-    --fill-2: rgba(150, 150, 150, .26);
-    --sel: rgba(255, 255, 255, .07);
-    --seg-on: #34363b;
-    --seg-shadow: 0 1px 2px rgba(0, 0, 0, .35), inset 0 .5px 0 rgba(255, 255, 255, .08);
-    --shadow: 0 0 0 1px rgba(214, 190, 140, .12);
-    --sheet-shadow: 0 0 0 .5px rgba(255, 255, 255, .12), 0 30px 80px rgba(0, 0, 0, .65);
-    --grid: rgba(255, 255, 255, .045);
-    --toolbar: rgba(21, 20, 18, .92);
-  }
+    --up: #329239; --down: #cf4646; --blue: #3b82f6; --purple: #b774e9; --teal: #46cf85;
+    --up-rgb: 50, 146, 57; --down-rgb: 207, 70, 70;
+    --accent-text: #f7931a; --accent-label: #be6500;
+    --window: #121212;
+    --sidebar: rgba(18, 18, 18, .97);
+    --bg: #121212;
+    --card: #272727;
+    --card-2: #2f2f2f;
+    --label: #ececec;
+    --label-strong: #ffffff;
+    --label-2: #999999;
+    --label-3: #777777;
+    --sep: #3c3c3c; --rule: #4d4d4d;
+    --fill: #2f2f2f;
+    --fill-2: #3a3a3a;
+    --sel: rgba(255, 255, 255, .06);
+    --seg-on: #4d4d4d;
+    --seg-shadow: none;
+    --shadow: none;
+    --sheet-shadow: 0 0 0 1px #4d4d4d, 0 30px 80px rgba(0, 0, 0, .7);
+    --grid: #3c3c3c;
+    --toolbar: rgba(18, 18, 18, .94);
+}
 :root[data-theme="light"] { color-scheme: light; }
 
 * { box-sizing: border-box; }
@@ -171,7 +178,7 @@ a:hover { text-decoration: underline; }
 .btn:hover { background: var(--fill-2); }
 .btn:active { transform: scale(.97); }
 .btn svg { width: 14px; height: 14px; }
-.btn.primary { background: var(--accent-btn, #7a5c14); color: #fff; }
+.btn.primary { background: var(--accent-btn, var(--accent)); color: #fff; }
 .btn.primary:hover { filter: brightness(1.12); }
 .btn.icon { padding: 5px 7px; }
 .btn[disabled] { opacity: .4; pointer-events: none; }
@@ -660,18 +667,18 @@ button.cube:hover { transform: none; background: var(--card); border-color: var(
 .sheet { border-radius: var(--radius); }
 
 @media (prefers-color-scheme: light) {
-  :root:not([data-theme="dark"]) { --accent-text: #6f5410; --up: #226443; --down: #a8302a; }
+  :root:not([data-theme="dark"]) { --accent-text: #a85500; --up: #2a7d30; --down: #b83232; }
   :where(:root:not([data-theme="dark"])) .table td.h, :where(:root:not([data-theme="dark"])) .otd-w, :where(:root:not([data-theme="dark"])) .tl-d span, :where(:root:not([data-theme="dark"])) .hb-h, :where(:root:not([data-theme="dark"])) .cube-wrap .c-top, :where(:root:not([data-theme="dark"])) .tabbar button[aria-current="page"], :where(:root:not([data-theme="dark"])) a { color: var(--accent-text); }
   :where(:root:not([data-theme="dark"])) .cube-wrap.pend .c-top { color: var(--label-2); }
   :where(:root:not([data-theme="dark"])) .strip-now span { color: var(--accent-text) !important; }
-  :where(:root:not([data-theme="dark"])) .pill { background: #7a5c14; }
+  :where(:root:not([data-theme="dark"])) .pill { background: #a85500; }
   :where(:root:not([data-theme="dark"])) .cube .c-fee { color: color-mix(in srgb, var(--c) 55%, #000); }
 }
-:root[data-theme="light"] { --accent-text: #6f5410; --up: #226443; --down: #a8302a; }
+:root[data-theme="light"] { --accent-text: #a85500; --up: #2a7d30; --down: #b83232; }
 :where(:root[data-theme="light"]) .table td.h, :where(:root[data-theme="light"]) .otd-w, :where(:root[data-theme="light"]) .tl-d span, :where(:root[data-theme="light"]) .hb-h, :where(:root[data-theme="light"]) .cube-wrap .c-top, :where(:root[data-theme="light"]) .tabbar button[aria-current="page"], :where(:root[data-theme="light"]) a { color: var(--accent-text); }
 :where(:root[data-theme="light"]) .cube-wrap.pend .c-top { color: var(--label-2); }
 :where(:root[data-theme="light"]) .strip-now span { color: var(--accent-text) !important; }
-:where(:root[data-theme="light"]) .pill { background: #7a5c14; }
+:where(:root[data-theme="light"]) .pill { background: #a85500; }
 :where(:root[data-theme="light"]) .cube .c-fee { color: color-mix(in srgb, var(--c) 55%, #000); }
 
 @media (max-width: 820px) {
@@ -720,7 +727,7 @@ button.cube:hover { transform: none; background: var(--card); border-color: var(
 .strip-side { gap: 26px; }
 .cube-wrap { width: 128px; }
 .cube {
-  --empty: #2b3140; --depth: 14px;
+  --empty: #2f2f2f; --depth: 14px;
   width: 128px; height: 128px; border: 0; border-radius: 2px; padding: 12px 10px; color: #fff; overflow: visible;
   background: linear-gradient(to top, var(--stops, var(--c)), var(--stops, var(--c))) bottom / 100% var(--fl, 0%) no-repeat, var(--empty);
   background: linear-gradient(to top, var(--stops, #557d00)) bottom / 100% var(--fl, 0%) no-repeat, var(--empty);
@@ -936,7 +943,7 @@ label.btn { cursor: pointer; display: inline-flex; align-items: center; }
   .tb-tools[data-for="market"] { flex-wrap: nowrap; min-width: 0; flex: 1 1 auto; justify-content: flex-end; }
   #tf { flex: 0 1 auto; min-width: 0; max-width: none; }
 }
-.status.off { color: var(--accent-text, #7a5c14); font-weight: 600; margin-top: 4px; line-height: 1.3; }
+.status.off { color: var(--accent-text, #a85500); font-weight: 600; margin-top: 4px; line-height: 1.3; }
 
 /* Mempool history */
 .hist-card .chips { margin: 4px 0 10px; }
@@ -1159,10 +1166,10 @@ kbd { font: 600 12px var(--font); padding: 2px 7px; border-radius: 5px; backgrou
 .jumps .chip:hover { background: var(--fill); color: var(--label); }
 .jumps .chip[data-h="now"] { background: var(--tool-on); color: var(--label); box-shadow: none; }
 
-/* Timechain rings: gold, copper, steel */
-:root { --ring-1: #c9a24a; --ring-2: #a9744a; --ring-3: #7f93a8; }
-:root[data-theme="light"] { --ring-1: #8f6f1c; --ring-2: #8a5a30; --ring-3: #4f6478; }
-@media (prefers-color-scheme: light) { :root:not([data-theme="dark"]) { --ring-1: #8f6f1c; --ring-2: #8a5a30; --ring-3: #4f6478; } }
+/* Timechain rings: orange, purple, blue */
+:root { --ring-1: #f7931a; --ring-2: #b774e9; --ring-3: #3b82f6; }
+:root[data-theme="light"] { --ring-1: #c46a00; --ring-2: #8b3fd1; --ring-3: #2563eb; }
+@media (prefers-color-scheme: light) { :root:not([data-theme="dark"]) { --ring-1: #c46a00; --ring-2: #8b3fd1; --ring-3: #2563eb; } }
 .dial-fg { stroke-width: 5px; }
 .dial-bg { opacity: .35; }
 
@@ -1207,9 +1214,9 @@ kbd { font: 600 12px var(--font); padding: 2px 7px; border-radius: 5px; backgrou
 
 /* Ledger tables: a heavy rule under the header, faint zebra, figures right-aligned */
 .table th { color: var(--label-2); font-weight: 600; border-bottom: 2px solid var(--rule); background: var(--card); }
-.table tbody tr:nth-child(even) td { background: rgba(214, 190, 140, .035); }
-:root[data-theme="light"] .table tbody tr:nth-child(even) td { background: rgba(60, 45, 10, .045); }
-@media (prefers-color-scheme: light) { :root:not([data-theme="dark"]) .table tbody tr:nth-child(even) td { background: rgba(60, 45, 10, .045); } }
+.table tbody tr:nth-child(even) td { background: rgba(255, 255, 255, .025); }
+:root[data-theme="light"] .table tbody tr:nth-child(even) td { background: rgba(0, 0, 0, .025); }
+@media (prefers-color-scheme: light) { :root:not([data-theme="dark"]) .table tbody tr:nth-child(even) td { background: rgba(0, 0, 0, .025); } }
 .table tbody tr + tr td { border-top: 1px solid var(--sep); }
 .table td.r, .table th.r { font-family: var(--num); font-weight: 500; }
 .table th.r { font-family: var(--font); font-weight: 600; }
@@ -1230,12 +1237,36 @@ kbd { font: 600 12px var(--font); padding: 2px 7px; border-radius: 5px; backgrou
 .sb-item[aria-current="page"] { border-radius: 0; }
 
 /* ═══ Polish pass ═══ */
-.btn.primary { background: var(--accent); color: #17140d; }
+.btn.primary { background: var(--accent); color: #121212; }
 .btn.primary:hover { filter: brightness(1.08); }
 input[type=checkbox], input[type=radio], input[type=range], progress { accent-color: var(--accent); }
 ::placeholder { color: var(--label-3); opacity: 1; }
-.scrim { background: rgba(10, 8, 4, .5); }
+.scrim { background: rgba(0, 0, 0, .6); }
 .sheet { background: color-mix(in srgb, var(--card) 90%, var(--label) 10%); border: 1px solid var(--rule); border-radius: 4px; }
 .pal-row[aria-selected="true"] { background: var(--sel); box-shadow: inset 2px 0 0 var(--accent); border-radius: 0; }
 .pal input { font-family: var(--font); }
 ::selection { background: rgba(var(--accent-rgb), .3); color: inherit; }
+
+/* ═══ TimechainStats theme ═══
+   Every panel is a grey card on the near-black page, set apart by the page color instead of rules.
+   Bitcoin orange marks labels, progress and anything live. */
+.card, .dialcard { background: var(--card); border-top: 0; border-radius: 6px; }
+.tiles > .card, .tile.card, .tiles .tile { border-top: 0; }
+.sec > .tiles { gap: 12px; background: transparent; box-shadow: none; border-radius: 0; overflow: visible; }
+.sec > .tiles > .tile { background: var(--card); border-radius: 6px; box-shadow: none; }
+.hero-row { gap: 12px; background: transparent; box-shadow: none; border-radius: 0; overflow: visible; }
+.hero-row > .card { background: var(--card); border-radius: 6px; }
+.hero-row > .card + .card, .hero-row > .heroring { border-left: 0; border-top: 0; }
+.sheet .card { background: transparent; }
+.card-head h2, .card-head h3, .section-title { color: var(--label-strong); }
+.t-label { color: var(--accent-label); text-transform: uppercase; letter-spacing: .04em; font-size: 11.5px; font-weight: 600; }
+.mile.done .t-label { color: var(--up); }
+:root .heroblock .big-h, :root .hb-h, :root .k-block, :root .cube-wrap .c-top { color: var(--accent-text); }
+.ring-fg { stroke: var(--accent); }
+.meter i { background: var(--accent); }
+.rangebar i { background: var(--accent); }
+.rangebar b { box-shadow: 0 0 0 2.5px var(--accent), 0 1px 3px rgba(0, 0, 0, .3); }
+.sb-item[aria-current="page"], .tabbar button[aria-current="page"] { color: var(--label-strong); }
+.sb-item[aria-current="page"] svg, .tabbar button[aria-current="page"] svg { color: var(--accent); }
+.sb-item[aria-current="page"] { box-shadow: inset 3px 0 0 var(--accent); }
+.btn.primary { background: var(--accent); color: #121212; }

@@ -105,6 +105,10 @@
     var lx = Math.log10((t - GENESIS) / 86400), mid = pl.a + pl.b * lx;
     return { fair: Math.pow(10, mid), low: Math.pow(10, mid + pl.lo), high: Math.pow(10, mid + pl.hi) };
   };
+  // Current price: the live Kraken price, or CoinGecko's when Kraken is unreachable
+  B.spot = function () {
+    return B.price || (S.gecko && S.gecko.current_price && S.gecko.current_price.usd) || null;
+  };
   // Price closest to a moment, from daily history
   S.priceAt = function (t) {
     var h = S.history;

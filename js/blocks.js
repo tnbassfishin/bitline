@@ -161,7 +161,7 @@
   // ── Details sheet ──
   var shown = null;
   function field(label, value) { return '<div><span>' + esc(label) + '</span><b>' + value + '</b></div>'; }
-  function usdOf(sats) { return B.price ? F.usdSmall(sats / 1e8 * B.price) : null; }
+  function usdOf(sats) { return B.spot() ? F.usdSmall(sats / 1e8 * B.spot()) : null; }
 
   function showLoading(title) {
     $("detailTitle").textContent = title;

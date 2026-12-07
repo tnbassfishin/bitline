@@ -6,7 +6,7 @@ self.addEventListener("install", function (e) {
   e.waitUntil(fetch("index.html", { cache: "reload" }).then(function (res) {
     const copy = res.clone();
     return res.text().then(function (html) {
-      const urls = ["index.html", "./", "fonts/archivo-latin-wdth-normal.woff2", "fonts/source-serif-4-latin-wght-normal.woff2"], re = /(?:src|href)="([^"#]+)"/g;
+      const urls = ["index.html", "./", "fonts/ubuntu-latin-400-normal.woff2", "fonts/ubuntu-latin-500-normal.woff2", "fonts/ubuntu-latin-700-normal.woff2", "fonts/ubuntu-mono-latin-400-normal.woff2", "fonts/ubuntu-mono-latin-700-normal.woff2"], re = /(?:src|href)="([^"#]+)"/g;
       let m;
       while ((m = re.exec(html))) { try { const u = new URL(m[1], location.href); if (u.origin === location.origin && !/^\/?$/.test(u.pathname)) urls.push(u.href); } catch (x) {} }
       return caches.open(CACHE).then(function (c) { return c.put("index.html", copy).then(function () { return Promise.all(urls.map(function (u) { return c.add(u).catch(function () {}); })); }); });

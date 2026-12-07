@@ -206,7 +206,7 @@ const { mocks, now } = require("./mocks");
   await page.evaluate(() => window.Bitline.setTheme("auto"));
   // design: self-hosted font, block rail, hero price without cents, price scale kept clear of the line
   await page.goto(`http://localhost:${port}/index.html#/overview`); await page.waitForTimeout(1800);
-  checks.push(["Archivo font loads from this site", await page.evaluate(async () => { await document.fonts.ready; return document.fonts.check('600 14px Archivo') && [...document.fonts].some(f => f.family.includes("Archivo") && f.status === "loaded"); })]);
+  checks.push(["Ubuntu font loads from this site", await page.evaluate(async () => { await document.fonts.ready; return document.fonts.check('700 14px Ubuntu') && [...document.fonts].some(f => f.family.replace(/"/g, "") === "Ubuntu" && f.status === "loaded"); })]);
   checks.push(["block rail shows the last block and ticks", await page.evaluate(() => /was found/.test(document.getElementById("railAge").textContent) && document.querySelectorAll("#railTrack .rail-b").length >= 3)]);
   checks.push(["hero price has no cents", await page.evaluate(() => /^\$[\d,]+$/.test(document.getElementById("ovPrice").textContent))]);
   checks.push(["price line stops before the scale labels", await page.evaluate(() => { const l = document.querySelector("#ovSvg path[stroke]"), t = document.querySelector("#ovSvg .gt"); return !!l && !!t && l.getBBox().x + l.getBBox().width < t.getBBox().x; })]);

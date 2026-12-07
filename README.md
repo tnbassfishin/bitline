@@ -151,11 +151,11 @@ Bitline is for information only. It is not financial advice.
 
 ## Look
 
-The TimechainStats color theme: grey `#272727` cards on a near-black `#121212` page, Bitcoin orange `#f7931a` for labels, progress and anything live, `#329239` green and `#cf4646` red for up and down, and `#999999` and `#777777` greys for secondary text. Light mode uses the same orange, green and red on white cards. Archivo for labels and prose, Source Serif 4 for every figure (both self-hosted from `fonts/`, OFL). The block rail under every page title shows recent blocks as ticks placed by real time, an orange bar for the time since the last block, and a hatched zone for the near future. Hide it from the command palette.
+The TimechainStats color theme: grey `#272727` cards on a near-black `#121212` page, Bitcoin orange `#f7931a` for labels, progress and anything live, `#329239` green and `#cf4646` red for up and down, and `#999999` and `#777777` greys for secondary text. Light mode uses the same orange, green and red on white cards. Ubuntu for text and figures and Ubuntu Mono for hashes, as on TimechainStats (both self-hosted from `fonts/`, Ubuntu Font Licence). The block rail under every page title shows recent blocks as ticks placed by real time, an orange bar for the time since the last block, and a hatched zone for the near future. Hide it from the command palette.
 
 ## Third-party code
 
-The vendored library is TradingView Lightweight Charts v4.1.3 (`js/vendor/lightweight-charts.standalone.production.js`, Apache 2.0). Its SHA-256 is `0c146b9bfbc6e5f19da1a0de876dae43023c332d5157d82f7575f9b7653ee519`, so a change to the file is easy to spot with `sha256sum`. The font is Archivo (SIL Open Font License, `fonts/ARCHIVO-OFL.txt`). Everything else is this repository's own code. The only dev dependency is Playwright (for the tests), pinned by `package-lock.json`, and Dependabot proposes updates to it and to the GitHub Actions weekly.
+The vendored library is TradingView Lightweight Charts v4.1.3 (`js/vendor/lightweight-charts.standalone.production.js`, Apache 2.0). Its SHA-256 is `0c146b9bfbc6e5f19da1a0de876dae43023c332d5157d82f7575f9b7653ee519`, so a change to the file is easy to spot with `sha256sum`. The fonts are Ubuntu and Ubuntu Mono (Ubuntu Font Licence 1.0, `fonts/UBUNTU-FONT-LICENCE.txt`), taken from the Fontsource packages. Everything else is this repository's own code. The only dev dependency is Playwright (for the tests), pinned by `package-lock.json`, and Dependabot proposes updates to it and to the GitHub Actions weekly.
 
 ## Where your data lives
 

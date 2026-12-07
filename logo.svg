@@ -1,12 +1,12 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="Bitline logo">
-  <rect width="512" height="512" rx="115" fill="#272727"/>
-  <rect x="1.5" y="1.5" width="509" height="509" rx="113.5" fill="none" stroke="#ffffff" stroke-opacity="0.25" stroke-width="3"/>
-  <g stroke-linecap="round" stroke-width="10">
-    <line x1="166" y1="190" x2="166" y2="350" stroke="#3b82f6"/>
+  <rect width="512" height="512" rx="115" fill="#121212"/>
+  <rect x="1.5" y="1.5" width="509" height="509" rx="113.5" fill="none" stroke="#4d4d4d" stroke-width="3"/>
+  <g stroke-linecap="round" stroke-width="12">
+    <line x1="166" y1="190" x2="166" y2="350" stroke="#777777"/>
     <line x1="256" y1="150" x2="256" y2="330" stroke="#ececec"/>
     <line x1="346" y1="100" x2="346" y2="290" stroke="#f7931a"/>
   </g>
-  <rect x="144" y="240" width="44" height="80" rx="11" fill="#3b82f6"/>
-  <rect x="234" y="190" width="44" height="90" rx="11" fill="#ececec"/>
-  <rect x="324" y="130" width="44" height="100" rx="11" fill="#f7931a"/>
+  <rect x="140" y="240" width="52" height="80" rx="10" fill="#777777"/>
+  <rect x="230" y="190" width="52" height="90" rx="10" fill="#ececec"/>
+  <rect x="320" y="130" width="52" height="100" rx="10" fill="#f7931a"/>
 </svg>

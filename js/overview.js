@@ -73,8 +73,8 @@
       '<section class="card heroblock" id="ovBlockCard">' +
         '<div class="t-label"><svg><use href="#i-blocks"/></svg>Latest block</div>' +
         '<div class="hb-h" id="ovHeight" role="button" tabindex="0">—</div><div class="t-sub" id="ovAge">&nbsp;</div>' +
-        '<div class="hb-recent" id="ovRecent" aria-label="The four blocks before this one"></div>' +
-        '<div class="t-rows"><div class="kv"><span>Mined by</span><b id="ovPool">—</b></div><div class="kv"><span>Transactions</span><b id="ovTx">—</b></div><div class="kv"><span>Median fee</span><b id="ovMed">—</b></div></div>' +
+        '<div class="hb-fill"><div class="kv"><span>Block space</span><b id="ovFull">—</b></div><div class="meter"><i id="ovFullBar"></i></div></div>' +
+        '<div class="t-rows"><div class="kv"><span>Mined by</span><b id="ovPool">—</b></div><div class="kv"><span>Reward</span><b id="ovReward">—</b></div><div class="kv"><span>Transactions</span><b id="ovTx">—</b></div><div class="kv"><span>Size</span><b id="ovSize">—</b></div><div class="kv"><span>Median fee</span><b id="ovMed">—</b></div></div>' +
         '<button class="btn hb-clock" id="ovClock" type="button"><svg><use href="#i-clock"/></svg>Block Clock</button>' +
       '</section>' +
       '<section class="card heroring">' +
@@ -477,13 +477,15 @@
       $("ovHeight").setAttribute("aria-label", "Open block " + F.int(h) + " details");
       $("ovAge").textContent = "Found " + F.ago(tip.timestamp);
       var x = tip.extras || {};
+      var fullPct = tip.weight ? Math.min(100, tip.weight / 4e6 * 100) : (tip.size ? Math.min(100, tip.size / 1.6e6 * 100) : null);
+      var rewardSats = x.reward != null ? x.reward : (B.subsidy(h) + (x.totalFees || 0));
+      $("ovFull").textContent = fullPct != null ? fullPct.toFixed(0) + "% full" : "—";
+      $("ovFullBar").style.width = (fullPct != null ? fullPct : 0).toFixed(1) + "%";
       $("ovPool").textContent = (x.pool && x.pool.name) || "—";
+      $("ovReward").textContent = F.btc(rewardSats, 3);
       $("ovTx").textContent = F.int(tip.tx_count);
+      $("ovSize").textContent = tip.size != null ? F.bytes(tip.size) : "—";
       $("ovMed").textContent = x.medianFee != null ? F.rate(x.medianFee) + " sat/vB" : "—";
-      $("ovRecent").innerHTML = C.blocks.slice(1, 5).map(function (b) {
-        var bx = b.extras || {};
-        return '<div data-h="' + (+b.height) + '" role="button" tabindex="0"><b>' + F.int(b.height) + '</b><span>' + esc(bx.pool && bx.pool.name || "—") + '</span><em>' + esc(F.agoShort(b.timestamp)) + '</em></div>';
-      }).join("");
 
       var era = Math.floor(h / 210000), next = (era + 1) * 210000, left = next - h, avg = C.da && C.da.timeAvg ? C.da.timeAvg / 1000 : 600;
       $("ovRing").setAttribute("stroke-dasharray", ((h % 210000) / 2100).toFixed(2) + " 100");
@@ -625,7 +627,7 @@
     queue(); if (part === "history") { queueChart(); if (B.view === "overview") renderHeat(); } });
   B.on("view", function (v) {
     if (v !== "overview") return;
-    setTimeout(function () { B.thumb($("ovRange")); var on = $("ovRange").querySelector("[aria-pressed=true]"); if (on) $("ovRange").scrollLeft = Math.max(0, on.offsetLeft - 60); renderChart(); renderHeat(); render(); }, 20);
+    setTimeout(function () { B.thumb($("ovRange")); var r = $("ovRange"), on = r.querySelector("[aria-pressed=true]"); if (on) r.scrollLeft = Math.max(0, on.offsetLeft - (r.clientWidth - on.offsetWidth) / 2); renderChart(); renderHeat(); render(); }, 20);
   });
   window.addEventListener("resize", function () { queueChart(); });
   setInterval(function () { if (B.view === "overview" && !document.hidden) { if (INTRA[range]) loadIntra(range); else queueChart(); } }, 60000);

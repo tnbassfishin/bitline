@@ -45,9 +45,6 @@
       '<section class="card dialcard">' +
         '<div class="card-head"><h2>Timechain clock</h2><span class="muted" id="tcMode">Live</span></div>' +
         '<div class="dial-wrap"><svg class="dial" id="dial" viewBox="-14 -14 428 428" role="img" aria-label="Timechain clock">' +
-          '<defs><linearGradient id="gSup" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffad47"/><stop offset="1" stop-color="#f7931a"/></linearGradient>' +
-          '<linearGradient id="gEra" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#cfa3f0"/><stop offset="1" stop-color="#b774e9"/></linearGradient>' +
-          '<linearGradient id="gDif" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7aa9f8"/><stop offset="1" stop-color="#3b82f6"/></linearGradient></defs>' +
           ringBg(R.sup, 14) + ringBg(R.era, 14) + ringBg(R.dif, 14) +
           ringFg("rSup", R.sup, 14, "sup") + ringFg("rEra", R.era, 14, "era") + ringFg("rDif", R.dif, 14, "dif") +
           '<g class="dial-tk" aria-hidden="true"><text x="200" y="-3" text-anchor="middle">0</text><text x="' + (200 + R.sup + 18) + '" y="203" text-anchor="middle">25</text><text x="200" y="' + (400 + 11) + '" text-anchor="middle">50</text><text x="' + (200 - R.sup - 18) + '" y="203" text-anchor="middle">75</text></g>' +

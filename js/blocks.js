@@ -92,7 +92,7 @@
     });
 
     var complete = list.length && list[list.length - 1].timestamp <= from;
-    $("dCount").textContent = day.length ? F.int(day.length) + (complete ? "" : "…") : "—";
+    $("dCount").innerHTML = day.length ? F.int(day.length) + (complete ? "" : "<small> so far</small>") : "—";
     if (day.length > 1) {
       var span = day[0].timestamp - day[day.length - 1].timestamp;
       $("dAvg").textContent = F.dur(span / (day.length - 1));

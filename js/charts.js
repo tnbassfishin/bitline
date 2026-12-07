@@ -146,7 +146,7 @@
     var plot = el.querySelector(".cc-plot");
     var chart = LightweightCharts.createChart(plot, {
       autoSize: true,
-      layout: { background: { type: "solid", color: "transparent" }, fontSize: 11 },
+      layout: { background: { type: "solid", color: "transparent" }, fontFamily: '"IBM Plex Mono", ui-monospace, monospace', fontSize: 11 },
       rightPriceScale: { borderVisible: false, minimumWidth: 64 },
       timeScale: { borderVisible: false, timeVisible: false },
       handleScroll: false, handleScale: false,

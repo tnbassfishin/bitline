@@ -38,19 +38,18 @@
 
 ## Look
 
-Bitline uses the [TimechainStats](https://timechainstats.com) color theme and typeface:
+Bitline uses an **Obsidian Chronometer Ledger** design system—one hairline-ruled surface in warm obsidian (dark) or archival paper (light), with Bitcoin orange reserved strictly for live chain state, active navigation, and primary actions:
 
-| Role | Color |
-| --- | --- |
-| Page | `#121212` |
-| Cards | `#272727` |
-| Controls and borders | `#2f2f2f`, `#4d4d4d` |
-| Accent, live data, progress | Bitcoin orange `#f7931a` |
-| Labels | `#be6500` orange caps |
-| Up and down | `#329239` green, `#cf4646` red |
-| Secondary text | `#999999`, `#777777` |
+| Role | Dark | Light |
+| --- | --- | --- |
+| Page | `#0c0c0b` | `#f4f2ec` |
+| Ruled panels | `#141413` | `#fbfaf6` |
+| Hairlines & controls | `#242320`, `#34322e` | `#dedad0`, `#c8c3b7` |
+| Accent, live data, progress | Bitcoin orange `#f7931a` | `#f7931a` (text `#b35900`) |
+| Up and down | `#3fa847` green, `#e56363` red | `#1f7327` green, `#b82d2d` red |
+| Secondary & tertiary ink (WCAG AA) | `#a39e95`, `#8f8a81` | `#57534a`, `#69645a` |
 
-Text and figures are set in Ubuntu, with Ubuntu Mono for hashes. Light mode keeps the same orange, green and red on white cards. The block rail under every page title shows recent blocks as ticks placed by real time, an orange bar for the time since the last block, and a hatched zone for the near future. Hide it from the command palette. To change the colors, edit the variables at the top of `css/bitline.css`.
+UI labels and prose are set in self-hosted **IBM Plex Sans**, with **IBM Plex Mono** (lining tabular figures and slashed zeros) for prices, block heights, countdowns, rates, and hashes. The block rail under every page title shows recent blocks as ticks placed by real time, an orange bar for the time since the last block, and a hatched zone for the near future. Hide it from the command palette. To change the colors, edit the variables at the top of `css/bitline.css`.
 
 ## Sections
 
@@ -140,7 +139,7 @@ Settings, your portfolio, followed addresses and wallet keys (xpub, ypub, zpub) 
 | File | What it does |
 | --- | --- |
 | `index.html` | The page |
-| `css/bitline.css` | The look: TimechainStats colors, light and dark |
+| `css/bitline.css` | The look: Obsidian Chronometer Ledger, light and dark |
 | `js/core.js` | Shared helpers, formatting and events |
 | `js/app.js` | Navigation, sheets, keyboard shortcuts and the Block Clock |
 | `js/overview.js` | The Overview dashboard |
@@ -160,7 +159,7 @@ Settings, your portfolio, followed addresses and wallet keys (xpub, ypub, zpub) 
 | `js/tools.js` | Portfolio and calculators |
 | `js/xpub.js` | Address derivation for followed wallets (xpub, ypub, zpub, descriptors) |
 | `js/push.js`, `js/push-config.js` | Background alerts through your own Worker |
-| `fonts/` | Ubuntu and Ubuntu Mono, self-hosted |
+| `fonts/` | IBM Plex Sans and IBM Plex Mono, self-hosted |
 | `sw.js`, `manifest.webmanifest` | Make Bitline installable and usable offline |
 | `tests/` | `npm test` runs the alert Worker tests, a layout test (every page at phone, tablet and desktop widths) and a browser smoke test with mocked data. `npm run shots` also saves screenshots to `./shots`. `npm run check:api` checks that the live data sources still answer as expected. |
 | `worker/` | The optional background-alert Worker for Cloudflare, with its own README. |
@@ -179,7 +178,7 @@ Please report security problems privately. See [SECURITY.md](SECURITY.md).
 
 Bitline is released under the [MIT License](LICENSE). The bundled charting library keeps its own Apache 2.0 license in `js/vendor/`.
 
-The vendored library is TradingView Lightweight Charts v4.1.3 (`js/vendor/lightweight-charts.standalone.production.js`, Apache 2.0). Its SHA-256 is `0c146b9bfbc6e5f19da1a0de876dae43023c332d5157d82f7575f9b7653ee519`, so a change to the file is easy to spot with `sha256sum`. The fonts are Ubuntu and Ubuntu Mono (Ubuntu Font Licence 1.0, `fonts/UBUNTU-FONT-LICENCE.txt`), taken from the Fontsource packages. Everything else is this repository's own code. The only dev dependency is Playwright (for the tests), pinned by `package-lock.json`, and Dependabot proposes updates to it and to the GitHub Actions weekly.
+The vendored library is TradingView Lightweight Charts v4.1.3 (`js/vendor/lightweight-charts.standalone.production.js`, Apache 2.0). Its SHA-256 is `0c146b9bfbc6e5f19da1a0de876dae43023c332d5157d82f7575f9b7653ee519`, so a change to the file is easy to spot with `sha256sum`. The fonts are IBM Plex Sans and IBM Plex Mono (SIL Open Font License 1.1, `fonts/IBM-PLEX-LICENSE.txt`), subsetted and self-hosted as WOFF2. Everything else is this repository's own code. The only dev dependency is Playwright (for the tests), pinned by `package-lock.json`, and Dependabot proposes updates to it and to the GitHub Actions weekly.
 
 ## Disclaimer
 

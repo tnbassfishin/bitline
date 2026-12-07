@@ -20,14 +20,14 @@
   card.className = "card hist-card"; card.id = "histCard";
   card.innerHTML = '<div class="card-head"><h2>Fee and mempool history</h2><span class="muted" id="hsNote"></span>' +
     '<div class="seg" id="hsRange" role="group" aria-label="History range">' + RANGES.map(function (r) { return '<button type="button" data-r="' + r[0] + '" aria-pressed="' + (r[0] === range) + '">' + r[1] + '</button>'; }).join("") + '</div></div>' +
-    '<div class="chips" id="hsMetric" role="group" aria-label="What to chart">' + METRICS.map(function (m) { return '<button class="chip" type="button" data-m="' + m[0] + '" data-s="--c:var(--label-3)" aria-pressed="' + (m[0] === metric) + '">' + esc(m[1]) + '</button>'; }).join("") + '</div>' +
+    '<div class="chips" id="hsMetric" role="group" aria-label="What to chart">' + METRICS.map(function (m) { return '<button class="chip" type="button" data-m="' + m[0] + '" aria-pressed="' + (m[0] === metric) + '">' + esc(m[1]) + '</button>'; }).join("") + '</div>' +
     '<div class="hs-read" id="hsRead" aria-live="off"></div><div class="hs-chart" id="hsChart"><div class="loading" id="hsMsg"><span class="spinner"></span>Loading</div></div>';
   var stack = host.querySelector(".stack"), mining = $("mining");
   stack.insertBefore(card, mining && mining.nextSibling);
 
   var chart = LightweightCharts.createChart($("hsChart"), {
-    autoSize: true, layout: { background: { type: "solid", color: "transparent" }, fontSize: 11 },
-    rightPriceScale: { borderVisible: false, minimumWidth: 64 }, timeScale: { borderVisible: false, timeVisible: true, secondsVisible: false },
+    autoSize: true, layout: { background: { type: "solid", color: "transparent" }, fontFamily: '"IBM Plex Mono", ui-monospace, monospace', fontSize: 11 },
+    rightPriceScale: { borderVisible: false, minimumWidth: 74 }, timeScale: { borderVisible: false, timeVisible: true, secondsVisible: false, rightOffset: 2 },
     grid: { vertLines: { visible: false } }, crosshair: { mode: 0 }
   });
   var series = chart.addAreaSeries({ lineWidth: 2, priceLineVisible: true, lastValueVisible: true });

@@ -3,14 +3,14 @@
   "use strict";
   var B = window.Bitline, C = B.chain, $ = B.$, F = B.fmt;
   var VIEWS = {
-    overview: { title: "Overview", sub: "The whole Bitcoin network at a glance" },
-    timechain: { title: "Timechain", sub: "Travel through every block since Genesis" },
-    market: { title: "Market", sub: "Bitcoin in US dollars, live from Kraken" },
-    blocks: { title: "Blocks", sub: "Every block of the last day, and any block before it" },
-    mempool: { title: "Mempool", sub: "Transactions waiting for a block, and what it costs to get in" },
-    charts: { title: "Charts", sub: "Every Bitcoin chart, kept up to date" },
-    portfolio: { title: "Portfolio", sub: "Your holdings, kept only in this browser" },
-    calc: { title: "Calculators", sub: "What-if, fees, mining profit and a share card" }
+    overview: { title: "Overview", sub: "Network, market and chain state" },
+    timechain: { title: "Timechain", sub: "Every block since Genesis" },
+    market: { title: "Market", sub: "BTC/USD live from Kraken" },
+    blocks: { title: "Blocks", sub: "Last 24 hours and chain history" },
+    mempool: { title: "Mempool", sub: "Unconfirmed queue and fee market" },
+    charts: { title: "Charts", sub: "21 live Bitcoin series" },
+    portfolio: { title: "Portfolio", sub: "Local holdings and watchlists" },
+    calc: { title: "Calculators", sub: "DCA, fees, mining and share card" }
   };
 
   // Four destinations. Every page keeps its own route (#/blocks, #/charts…), so links, search and shortcuts still land where they did.

@@ -16,17 +16,18 @@
 <meta property="og:image" content="https://tnbassfishin.github.io/bitline/docs/og-image.png">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="color-scheme" content="light dark">
-<meta name="theme-color" content="#f2f2f2" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#121212" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#f4f2ec" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0c0c0b" media="(prefers-color-scheme: dark)">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>Bitline – Bitcoin live</title>
 <link rel="icon" href="logo.svg?v=4" type="image/svg+xml">
 <link rel="icon" href="apple-touch-icon.png?v=4" type="image/png" sizes="180x180">
-<link rel="preload" href="fonts/ubuntu-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="preload" href="fonts/ubuntu-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="css/bitline.css?v=ux1">
-<script src="js/core.js?v=ux1"></script>
+<link rel="preload" href="fonts/ibm-plex-sans-400.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/ibm-plex-sans-600.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/ibm-plex-mono-700.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="css/bitline.css?v=oc1">
+<script src="js/core.js?v=oc1"></script>
 </head>
 <body>
 <svg width="0" height="0" data-s="position:absolute" aria-hidden="true">
@@ -83,8 +84,8 @@
       <button class="sb-item" id="alertBtn" type="button"><svg><use href="#i-bell"/></svg>Alerts<kbd id="alertCount"></kbd></button>
     </nav>
     <div class="sb-foot">
-      <div class="mini"><span>Bitcoin</span><b id="sbPrice">—</b></div>
-      <div class="mini"><span>Block</span><b id="sbBlock">—</b></div>
+      <div class="mini mini-live"><span>Bitcoin</span><b id="sbPrice">—</b></div>
+      <div class="mini mini-live"><span>Block</span><b id="sbBlock">—</b></div>
       <label class="mini cursel"><span>Currency</span><select id="curSel" aria-label="Display currency"></select></label>
       <label class="mini cursel"><span>Theme</span><select id="themeSel" aria-label="Color theme"><option value="auto">Auto</option><option value="light">Light</option><option value="dark">Dark</option></select></label>
       <div class="status"><span class="dot" id="dot"></span><span id="state">Waiting for data</span></div>
@@ -287,7 +288,7 @@
                   <svg viewBox="0 0 120 120" aria-hidden="true">
                     <circle class="trk" cx="60" cy="60" r="54"/>
                     <circle class="bar" id="mnArc" cx="60" cy="60" r="54" stroke-dasharray="339.292" stroke-dashoffset="339.292" transform="rotate(-90 60 60)"/>
-                    <g id="mnDot"><circle class="dot" cx="60" cy="6" r="4.5"/></g>
+                    <g id="mnDot"><line class="dot needle-tick" x1="60" y1="1" x2="60" y2="11"/></g>
                   </svg>
                   <div class="mn-time"><b id="mnElapsed">0:00</b><span>since last block</span></div>
                 </div>
@@ -518,24 +519,24 @@
 </div>
 
 <script src="js/vendor/lightweight-charts.standalone.production.js"></script>
-<script src="js/market.js?v=ux1"></script>
-<script src="js/chain.js?v=ux1"></script>
-<script src="js/blocks.js?v=ux1"></script>
-<script src="js/mempool.js?v=ux1"></script>
-<script src="js/stats.js?v=ux1"></script>
-<script src="js/alerts.js?v=ux1"></script>
-<script src="js/charts.js?v=ux1"></script>
-<script src="js/network.js?v=ux1"></script>
-<script src="js/xpub.js?v=ux1"></script>
-<script src="js/tools.js?v=ux1"></script>
-<script src="js/push-config.js?v=ux1"></script>
-<script src="js/push.js?v=ux1"></script>
-<script src="js/palette.js?v=ux1"></script>
-<script src="js/history.js?v=ux1"></script>
-<script src="js/rail.js?v=ux1"></script>
-<script src="js/overview.js?v=ux1"></script>
-<script src="js/customize.js?v=ux1"></script>
-<script src="js/timechain.js?v=ux1"></script>
-<script src="js/app.js?v=ux1"></script>
+<script src="js/market.js?v=oc1"></script>
+<script src="js/chain.js?v=oc1"></script>
+<script src="js/blocks.js?v=oc1"></script>
+<script src="js/mempool.js?v=oc1"></script>
+<script src="js/stats.js?v=oc1"></script>
+<script src="js/alerts.js?v=oc1"></script>
+<script src="js/charts.js?v=oc1"></script>
+<script src="js/network.js?v=oc1"></script>
+<script src="js/xpub.js?v=oc1"></script>
+<script src="js/tools.js?v=oc1"></script>
+<script src="js/push-config.js?v=oc1"></script>
+<script src="js/push.js?v=oc1"></script>
+<script src="js/palette.js?v=oc1"></script>
+<script src="js/history.js?v=oc1"></script>
+<script src="js/rail.js?v=oc1"></script>
+<script src="js/overview.js?v=oc1"></script>
+<script src="js/customize.js?v=oc1"></script>
+<script src="js/timechain.js?v=oc1"></script>
+<script src="js/app.js?v=oc1"></script>
 </body>
 </html>

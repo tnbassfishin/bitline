@@ -24,7 +24,7 @@
   }
   readColors();
 
-  var FONT = '"Ubuntu", system-ui, -apple-system, "Segoe UI", sans-serif';
+  var FONT = '"IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif';
   function baseOpts() {
     return {
       autoSize: true,

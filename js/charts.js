@@ -48,15 +48,19 @@
   var cache = {}, cards = {}, queue = [], busy = 0, lastOk = 0;
 
   // CoinMetrics community data: free, no key. Realized price is realized cap per coin; Puell needs a year of lead-in.
-  var CM = { mvrv: ["CapMVRVCur"], rprice: ["CapRealUSD", "SplyCur"], rcap: ["CapRealUSD"], puell: ["IssTotUSD"] };
+  // CapRealUSD isn't in the free tier, so realized values come from price and MVRV (MVRV = price / realized price)
+  var CM = { mvrv: ["CapMVRVCur"], rprice: ["PriceUSD", "CapMVRVCur"], rcap: ["PriceUSD", "SplyCur", "CapMVRVCur"], puell: ["IssTotUSD"] };
   var RDAYS = { "7days": 7, "30days": 30, "90days": 90, "180days": 180, "1year": 365, "2years": 730, "5years": 1825, "10years": 3650, all: 0 };
   function fetchCm(kind) {
     var days = RDAYS[range], lead = kind === "puell" ? 365 : 0, since = days ? Date.now() / 1000 - (days + lead) * 86400 : Date.UTC(2010, 6, 18) / 1000;
     var url = "https://community-api.coinmetrics.io/v4/timeseries/asset-metrics?assets=btc&metrics=" + CM[kind].join(",") + "&frequency=1d&page_size=10000&start_time=" + new Date(since * 1000).toISOString().slice(0, 10);
     return B.getJSON(url).then(function (j) {
       var rows = (j.data || []).map(function (d) {
-        var t = Date.parse(d.time) / 1000, a = +d[CM[kind][0]], b = CM[kind][1] ? +d[CM[kind][1]] : 1;
-        return [t, kind === "rprice" ? (b > 0 ? a / b : NaN) : a];
+        var t = Date.parse(d.time) / 1000, m = +d.CapMVRVCur, v;
+        if (kind === "rprice") v = m > 0 ? +d.PriceUSD / m : NaN;
+        else if (kind === "rcap") v = m > 0 ? +d.PriceUSD * +d.SplyCur / m : NaN;
+        else v = +d[CM[kind][0]];
+        return [t, v];
       }).filter(function (p) { return isFinite(p[1]); });
       if (kind === "puell") {
         var out = [], sum = 0;

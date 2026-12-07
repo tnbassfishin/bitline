@@ -1073,3 +1073,10 @@ kbd { font: 600 12px var(--font); padding: 2px 7px; border-radius: 5px; backgrou
 .group-title + .sec .sec-head { margin-top: -2px; }
 .toolbar .seg button { padding-left: 7px; padding-right: 7px; }
 #dtools .chip:first-child { margin-left: -4px; }
+
+/* Phone: the 13 price ranges scroll sideways instead of being squeezed together */
+@media (max-width: 600px) {
+  #ovRange { overflow-x: auto; scrollbar-width: none; }
+  #ovRange::-webkit-scrollbar { display: none; }
+  #ovRange button { flex: 0 0 auto; padding-left: 10px; padding-right: 10px; }
+}

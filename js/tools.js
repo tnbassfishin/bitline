@@ -359,7 +359,7 @@
     var cv = $("shCanvas"), g = cv.getContext("2d"), p = B.spot(), tip = B.tip, f = C.fees;
     var gr = g.createLinearGradient(0, 0, 1200, 630); gr.addColorStop(0, "#1e232b"); gr.addColorStop(1, "#14171c"); g.fillStyle = gr; g.fillRect(0, 0, 1200, 630);
     g.strokeStyle = "rgba(160,180,210,.18)"; g.lineWidth = 2; g.strokeRect(24, 24, 1152, 582);
-    g.fillStyle = "#f7931a"; g.font = "700 38px system-ui, sans-serif"; g.fillText("₿  Bitline", 70, 100);
+    g.fillStyle = "#c9a24a"; g.font = "700 38px system-ui, sans-serif"; g.fillText("₿  Bitline", 70, 100);
     g.fillStyle = "#8f98a8"; g.font = "400 26px system-ui, sans-serif"; g.fillText(new Date().toLocaleDateString([], { weekday: "long", month: "long", day: "numeric", year: "numeric" }), 70, 140);
     g.fillStyle = "#f1f3f6"; g.font = "700 120px ui-rounded, system-ui, sans-serif"; g.fillText(p ? F.usd0(p) : "—", 70, 300);
     if (B.change != null) { g.fillStyle = B.change >= 0 ? "#55b87b" : "#d9675f"; g.font = "600 40px system-ui, sans-serif"; g.fillText(F.pct(B.change, 2) + "  past 24 hours", 74, 360); }

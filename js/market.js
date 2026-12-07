@@ -725,7 +725,7 @@
     loadCmp();
     schedule();
     if (ws) { ws.onclose = null; try { ws.close(); } catch (x) {} }
-    setState(false, "Connecting");
+    setState(false, "Waiting for data");
     loadHistory(myGen).catch(function (err) {
       msg.style.display = "grid";
       msg.textContent = "Couldn't load price history from Kraken (" + err.message + "). Reload to try again.";

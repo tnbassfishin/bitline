@@ -193,12 +193,12 @@
     }
   }
   var painted = null;
-  function paintAgo() { if (painted) $("atAgo").textContent = (painted.exact ? "At " + F.time(painted.t) + " · " : "") + F.ago(painted.t); }
+  function paintAgo() { if (painted) $("atAgo").innerHTML = B.parts([painted.exact ? esc("At " + F.time(painted.t)) : "", esc(F.ago(painted.t))]); }
   function paintTime(h, t, exact) {
     painted = { t: t, exact: exact };
     $("dialD").textContent = (exact ? "" : "about ") + new Date(t * 1000).toLocaleDateString([], { month: "short", day: "numeric", year: "numeric" });
     $("atWhen").innerHTML = esc(new Date(t * 1000).toLocaleDateString([], { month: "short", day: "numeric", year: "numeric" })) + (exact ? "" : "<small>estimated</small>");
-    $("atAgo").textContent = (exact ? "At " + F.time(t) + " · " : "") + F.ago(t);
+    $("atAgo").innerHTML = B.parts([exact ? esc("At " + F.time(t)) : "", esc(F.ago(t))]);
     var p = Date.now() / 1000 - t < 2 * DAY && B.spot() ? B.spot() : S.priceAt(t);
     $("atPrice").textContent = p ? F.usd(p) : h < 70000 ? "No market price yet" : "—";
   }
@@ -319,7 +319,7 @@
       var past = h <= tip, t = estimateTime(h).t;
       var when = (past ? "reached at block " : "expected at block ") + F.int(h);
       var date = h >= 6900000 ? "around 2140" : (past ? "" : "about ") + esc(new Date(t * 1000).toLocaleDateString([], past ? { month: "short", year: "numeric" } : { year: "numeric" }));
-      return '<section class="card tile mile' + (past ? " done" : "") + '"><div class="t-label">' + (past ? "Reached" : "Ahead") + '</div><div class="t-big">' + esc(m[0]) + '</div><div class="t-sub">' + when + " · " + date + '</div></section>';
+      return '<section class="card tile mile' + (past ? " done" : "") + '"><div class="t-label">' + (past ? "Reached" : "Ahead") + '</div><div class="t-big">' + esc(m[0]) + '</div><div class="t-sub">' + B.parts([esc(when), date]) + '</div></section>';
     }).join("");
   }
   function heightForSupply(target) {

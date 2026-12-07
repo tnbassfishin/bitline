@@ -24,8 +24,8 @@
 <link rel="icon" href="logo.svg?v=2" type="image/svg+xml">
 <link rel="icon" href="apple-touch-icon.png?v=2" type="image/png" sizes="180x180">
 <link rel="preload" href="fonts/archivo-latin-wdth-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="css/bitline.css?v=dial2">
-<script src="js/core.js?v=dial2"></script>
+<link rel="stylesheet" href="css/bitline.css?v=dial3">
+<script src="js/core.js?v=dial3"></script>
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -62,16 +62,17 @@
     </div>
     <nav class="sb-nav" aria-label="Sections">
       <div class="sb-head">Bitcoin</div>
-      <button class="sb-item" data-view="overview" type="button"><svg><use href="#i-grid"/></svg>Overview<kbd>⌘1</kbd></button>
-      <button class="sb-item" data-view="timechain" type="button"><svg><use href="#i-dial"/></svg>Timechain<kbd>⌘2</kbd></button>
-      <button class="sb-item" data-view="market" type="button"><svg><use href="#i-market"/></svg>Market<kbd>⌘3</kbd></button>
-      <button class="sb-item" data-view="blocks" type="button"><svg><use href="#i-blocks"/></svg>Blocks<kbd>⌘4</kbd></button>
-      <button class="sb-item" data-view="mempool" type="button"><svg><use href="#i-mempool"/></svg>Mempool<kbd>⌘5</kbd></button>
-      <button class="sb-item" data-view="charts" type="button"><svg><use href="#i-chart"/></svg>Charts<kbd>⌘7</kbd></button>
+      <button class="sb-item" data-view="overview" type="button"><svg><use href="#i-grid"/></svg>Overview</button>
+      <button class="sb-item" data-view="timechain" type="button"><svg><use href="#i-dial"/></svg>Timechain</button>
+      <button class="sb-item" data-view="market" type="button"><svg><use href="#i-market"/></svg>Market</button>
+      <button class="sb-item" data-view="blocks" type="button"><svg><use href="#i-blocks"/></svg>Blocks</button>
+      <button class="sb-item" data-view="mempool" type="button"><svg><use href="#i-mempool"/></svg>Mempool</button>
+      <button class="sb-item" data-view="charts" type="button"><svg><use href="#i-chart"/></svg>Charts</button>
       <div class="sb-head">Tools</div>
-      <button class="sb-item" data-view="portfolio" type="button"><svg><use href="#i-wallet"/></svg>Portfolio<kbd>⌘8</kbd></button>
-      <button class="sb-item" data-view="calc" type="button"><svg><use href="#i-calc"/></svg>Calculators<kbd>⌘9</kbd></button>
-      <button class="sb-item" id="clockBtn" type="button"><svg><use href="#i-clock"/></svg>Block Clock<kbd>⌘6</kbd></button>
+      <button class="sb-item" data-view="portfolio" type="button"><svg><use href="#i-wallet"/></svg>Portfolio</button>
+      <button class="sb-item" data-view="calc" type="button"><svg><use href="#i-calc"/></svg>Calculators</button>
+      <button class="sb-item" id="clockBtn" type="button"><svg><use href="#i-clock"/></svg>Block Clock</button>
+      <button class="sb-item" id="keysBtn" type="button"><svg><use href="#i-search"/></svg>Shortcuts<kbd>?</kbd></button>
       <button class="sb-item" id="alertBtn" type="button"><svg><use href="#i-bell"/></svg>Alerts<kbd id="alertCount"></kbd></button>
     </nav>
     <div class="sb-foot">
@@ -79,7 +80,7 @@
       <div class="mini"><span>Block</span><b id="sbBlock">—</b></div>
       <label class="mini cursel"><span>Currency</span><select id="curSel" aria-label="Display currency"></select></label>
       <label class="mini cursel"><span>Theme</span><select id="themeSel" aria-label="Color theme"><option value="auto">Auto</option><option value="light">Light</option><option value="dark">Dark</option></select></label>
-      <div class="status"><span class="dot" id="dot"></span><span id="state">Connecting</span></div>
+      <div class="status"><span class="dot" id="dot"></span><span id="state">Waiting for data</span></div>
       <div class="status off" id="offline" role="status" hidden></div>
     </div>
   </aside>
@@ -390,6 +391,14 @@
   </div>
 </div>
 
+<!-- Keyboard shortcuts -->
+<div class="scrim top" id="keys" role="dialog" aria-modal="true" aria-labelledby="kyTitle">
+  <div class="sheet narrow">
+    <div class="sheet-head"><h2 id="kyTitle">Keyboard shortcuts</h2><button class="btn icon" data-close type="button" aria-label="Close"><svg><use href="#i-close"/></svg></button></div>
+    <div class="ky-body" id="kyList"></div>
+  </div>
+</div>
+
 <!-- Customize -->
 <div class="scrim top" id="customize" role="dialog" aria-modal="true" aria-labelledby="czTitle">
   <div class="sheet narrow">
@@ -464,24 +473,24 @@
 </div>
 
 <script src="js/vendor/lightweight-charts.standalone.production.js"></script>
-<script src="js/market.js?v=dial2"></script>
-<script src="js/chain.js?v=dial2"></script>
-<script src="js/blocks.js?v=dial2"></script>
-<script src="js/mempool.js?v=dial2"></script>
-<script src="js/stats.js?v=dial2"></script>
-<script src="js/alerts.js?v=dial2"></script>
-<script src="js/charts.js?v=dial2"></script>
-<script src="js/network.js?v=dial2"></script>
-<script src="js/xpub.js?v=dial2"></script>
-<script src="js/tools.js?v=dial2"></script>
-<script src="js/push-config.js?v=dial2"></script>
-<script src="js/push.js?v=dial2"></script>
-<script src="js/palette.js?v=dial2"></script>
-<script src="js/history.js?v=dial2"></script>
-<script src="js/rail.js?v=dial2"></script>
-<script src="js/overview.js?v=dial2"></script>
-<script src="js/customize.js?v=dial2"></script>
-<script src="js/timechain.js?v=dial2"></script>
-<script src="js/app.js?v=dial2"></script>
+<script src="js/market.js?v=dial3"></script>
+<script src="js/chain.js?v=dial3"></script>
+<script src="js/blocks.js?v=dial3"></script>
+<script src="js/mempool.js?v=dial3"></script>
+<script src="js/stats.js?v=dial3"></script>
+<script src="js/alerts.js?v=dial3"></script>
+<script src="js/charts.js?v=dial3"></script>
+<script src="js/network.js?v=dial3"></script>
+<script src="js/xpub.js?v=dial3"></script>
+<script src="js/tools.js?v=dial3"></script>
+<script src="js/push-config.js?v=dial3"></script>
+<script src="js/push.js?v=dial3"></script>
+<script src="js/palette.js?v=dial3"></script>
+<script src="js/history.js?v=dial3"></script>
+<script src="js/rail.js?v=dial3"></script>
+<script src="js/overview.js?v=dial3"></script>
+<script src="js/customize.js?v=dial3"></script>
+<script src="js/timechain.js?v=dial3"></script>
+<script src="js/app.js?v=dial3"></script>
 </body>
 </html>

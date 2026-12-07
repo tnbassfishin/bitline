@@ -150,6 +150,7 @@
       if (clockEl.classList.contains("on")) { closeClock(); return; }
       if (document.querySelector(".scrim.on")) { B.closeSheet(); return; }
     }
+    if (e.key === "?" && !/^(INPUT|TEXTAREA|SELECT)$/.test((e.target || {}).tagName || "") && !(e.target && e.target.isContentEditable)) { e.preventDefault(); B.openKeys(); return; }
     var mod = e.metaKey || e.ctrlKey;
     if (!mod || e.altKey || e.shiftKey) return;
     var map = { "1": "overview", "2": "timechain", "3": "market", "4": "blocks", "5": "mempool", "6": "clock", "7": "charts", "8": "portfolio", "9": "calc", "f": "search", "k": "palette" };
@@ -157,6 +158,16 @@
     var name = map[key];
     if (name) { e.preventDefault(); command(name); }
   });
+
+  // Keyboard shortcuts sheet (the sidebar shows no per-page key hints)
+  var MAC = /Mac|iPhone|iPad/.test(navigator.platform), MOD = MAC ? "⌘" : "Ctrl ";
+  B.openKeys = function () {
+    var rows = [["1", "Overview"], ["2", "Timechain"], ["3", "Market"], ["4", "Blocks"], ["5", "Mempool"], ["6", "Block Clock"], ["7", "Charts"], ["8", "Portfolio"], ["9", "Calculators"], ["F", "Search the chain"], ["K", "Command palette"]];
+    $("kyList").innerHTML = rows.map(function (r) { return '<div class="kv"><span>' + B.esc(r[1]) + '</span><b><kbd>' + MOD + r[0] + '</kbd></b></div>'; }).join("") +
+      '<div class="kv"><span>This list</span><b><kbd>?</kbd></b></div><div class="kv"><span>Close a sheet</span><b><kbd>Esc</kbd></b></div>';
+    B.openSheet("keys");
+  };
+  $("keysBtn").addEventListener("click", B.openKeys);
 
   // Show Ctrl instead of ⌘ on Windows and Linux
   [].forEach.call(document.querySelectorAll(".sb-item kbd"), function (k) {

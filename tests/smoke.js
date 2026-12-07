@@ -207,6 +207,11 @@ const { mocks, now } = require("./mocks");
   await page.evaluate(() => window.Bitline.setRail(false));
   checks.push(["block rail can be hidden", await page.evaluate(() => document.getElementById("rail").hidden)]);
   await page.evaluate(() => window.Bitline.setRail(true));
+  await page.keyboard.press("Shift+Slash"); await page.waitForTimeout(200);
+  checks.push(["? opens the shortcuts sheet", await page.evaluate(() => document.getElementById("keys").classList.contains("on") && document.querySelectorAll("#kyList .kv").length >= 10)]);
+  await page.keyboard.press("Escape"); await page.waitForTimeout(150);
+  checks.push(["overview has no per-page key hints in the sidebar", await page.evaluate(() => !document.querySelector('.sb-item[data-view="overview"] kbd'))]);
+  checks.push(["overview groups sections under two headings", await page.evaluate(() => [].map.call(document.querySelectorAll("#v-overview .group-title"), e => e.textContent).join("|") === "On the market|On the chain")]);
   // fee-cheap alert: the browser uses the same maths as the Worker
   const chk = await page.evaluate(() => {
     const row = (t, b) => ({ added: t, vsizes: Array.from({ length: 39 }, (_, i) => i === b ? 5e6 : 0) });

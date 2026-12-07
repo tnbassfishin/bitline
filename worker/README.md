@@ -41,6 +41,12 @@ You need a free Cloudflare account and Node 20 or newer.
 
 `node tests/worker.js` tests the rule logic, the input cleaning and the signing, and runs the whole flow against a fake store.
 
+## Abuse limits
+
+- Only real web-push services (Google, Mozilla, Apple, Microsoft) are accepted as a push address, so nobody can point your Worker at someone else's website. Stored records are checked again before anything is sent.
+- `POST` calls must carry your `ALLOWED_ORIGIN`. Other programs can forge that header, so also enable the rate limiter block in `wrangler.toml` (the commented `[[unsafe.bindings]]` section) and keep `MAX_SUBS` low.
+- A device's id is keyed with your private key, so knowing someone's push address does not let you read or clear their alerts.
+
 ## Honest limits
 
 - It has not been run against Cloudflare or a real push service from the build environment, only against the fake store and network in the tests. Deploy it and send yourself a test alert first.

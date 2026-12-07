@@ -29,7 +29,7 @@ self.addEventListener("fetch", function (e) {
 
 // Background alerts: the push carries no text, so ask the alert service what to show.
 self.addEventListener("message", function (e) {
-  if (e.data && e.data.type === "push-config") e.waitUntil(caches.open("bitline-push").then(function (c) { return c.put("config", new Response(JSON.stringify({ url: e.data.url, id: e.data.id }))); }));
+  if (e.data && e.data.type === "push-config" && /^https:\/\/[^\s]+$/.test(String(e.data.url)) && /^[0-9a-f]{32}$/.test(String(e.data.id))) e.waitUntil(caches.open("bitline-push").then(function (c) { return c.put("config", new Response(JSON.stringify({ url: e.data.url, id: e.data.id }))); }));
 });
 self.addEventListener("push", function (e) {
   e.waitUntil(caches.open("bitline-push").then(function (c) { return c.match("config"); }).then(function (r) { return r ? r.json() : null; }).then(function (cfg) {

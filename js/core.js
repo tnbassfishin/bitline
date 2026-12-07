@@ -183,7 +183,40 @@
 
   // Settings stored in this browser (or the app)
   var KEY = "bitline";
-  B.load = function () { try { return JSON.parse(localStorage.getItem(KEY) || "{}") || {}; } catch (e) { return {}; } };
+  // Settings come from storage or from a restored file, so check their shape before any module trusts them.
+  // Anything of the wrong type is dropped, which means the app falls back to its default instead of failing to start.
+  var isObj = function (x) { return x && typeof x === "object" && !Array.isArray(x); };
+  var str = function (max) { return function (x) { return typeof x === "string" && x.length <= max; }; };
+  var num = function (x) { return typeof x === "number" && isFinite(x); };
+  var listOf = function (ok, max) { return function (x) { return Array.isArray(x) ? x.filter(ok).slice(0, max) : undefined; }; };
+  var DATE = /^\d{4}-\d{2}-\d{2}$/, TYPES = ["", "p2pkh", "p2wpkh", "p2sh-p2wpkh", "p2tr"];
+  var SCHEMA = {
+    accent: str(20), chRange: str(20), cur: str(5), hsMetric: str(10), hsRange: str(5), ovRange: str(10), theme: str(5), view: str(20),
+    interval: num, blockNotify: function (x) { return typeof x === "boolean"; },
+    hidden: listOf(str(60), 200),
+    alerts: listOf(function (a) { return isObj(a) && num(a.price) && a.price > 0 && (a.dir === "above" || a.dir === "below"); }, 100),
+    netAlerts: listOf(function (a) { return isObj(a) && /^(feeBelow|feeAbove|feeCheap|height|tx|addr)$/.test(a.kind) && (num(a.v) || str(120)(a.v)) && (a.n == null || num(a.n)); }, 200),
+    portfolio: listOf(function (e) { return isObj(e) && str(40)(e.id) && DATE.test(e.date) && num(e.btc) && num(e.price) && e.price > 0; }, 2000),
+    watchlist: listOf(function (w) {
+      return isObj(w) && (w.n == null || str(30)(w.n)) && (w.al == null || (Array.isArray(w.al) && w.al.every(str(120)))) && (w.t == null || TYPES.indexOf(w.t) >= 0) &&
+        (str(120)(w.a) || (str(2000)(w.x) && w.x.length > 20));
+    }, 25),
+    drawings: listOf(isObj, 500),
+    layouts: function (x) { return isObj(x) ? x : undefined; },
+    mode: function (x) { return isObj(x) ? x : undefined; },
+    push: function (x) { return x === null || (isObj(x) && /^[0-9a-f]{32}$/.test(x.id)) ? x : undefined; }
+  };
+  B.sanitize = function (o) {
+    var out = {};
+    if (!isObj(o)) return out;
+    Object.keys(o).forEach(function (k) {
+      if (k === "__proto__" || k === "constructor" || k === "prototype" || !Object.prototype.hasOwnProperty.call(SCHEMA, k)) return; // unknown keys are not kept
+      var r = SCHEMA[k](o[k]);
+      if (r === true) out[k] = o[k]; else if (r !== false && r !== undefined) out[k] = r;
+    });
+    return out;
+  };
+  B.load = function () { try { return B.sanitize(JSON.parse(localStorage.getItem(KEY) || "{}")); } catch (e) { return {}; } };
   B.save = function (patch) {
     try { var s = B.load(); Object.assign(s, patch); localStorage.setItem(KEY, JSON.stringify(s)); } catch (e) {}
   };

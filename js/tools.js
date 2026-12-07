@@ -113,7 +113,7 @@
     var sc = wScan[wk(w)], p = B.spot(), bal = sc && sc.done ? sc.sats / 1e8 : null;
     if (bal != null) wlTotal += bal;
     var kind = sc && sc.type === "multi" ? "multisig" : { "p2wpkh": "native SegWit", "p2sh-p2wpkh": "wrapped SegWit", "p2pkh": "legacy", "p2tr": "taproot" }[sc && sc.type] || "wallet";
-    var sub = sc ? (sc.err ? esc(sc.err) : sc.done ? sc.used + " used address" + (sc.used === 1 ? "" : "es") + " · " + kind : "Scanning… " + sc.checked + " checked") : "Waiting";
+    var sub = sc ? (sc.err ? esc(sc.err) : sc.done ? sc.used + " used address" + (sc.used === 1 ? "" : "es") + " · " + kind + (sc.capped ? " · scan limit reached, the balance may be incomplete" : "") : "Scanning… " + sc.checked + " checked") : "Waiting";
     return '<tr><td><b>' + esc(w.n || "Wallet") + '</b><br><code class="muted" style="font-size:11px">' + esc(w.x.length > 40 ? w.x.slice(0, 14) : w.x.slice(0, 8)) + '…' + esc(w.x.slice(-6)) + '</code><br><span class="muted" style="font-size:11px">' + sub + '</span></td><td class="r">' + (bal != null ? F.fixed(bal, 8) + ' BTC' : "…") + '</td><td class="r hide-s">' + (bal != null && p ? money(bal * p) : "—") + '</td><td class="r hide-s">' + (sc && sc.done ? F.int(sc.tx) : "—") + '</td><td class="r"><button class="btn icon" data-wbell="' + i + '" type="button" aria-pressed="' + !!w.al + '" aria-label="Alert me to new activity on this wallet" title="Alert me to new activity">' + BELL + '</button><button class="btn icon" data-wdel="' + i + '" type="button" aria-label="Stop following this wallet">×</button></td></tr>';
   }
   function wlScan(w) {
@@ -123,7 +123,8 @@
       function chain(change) {
         var gap = 0, idx = 0, GAP = 20, MAX = 200;
         function batch() {
-          if (gap >= GAP || idx >= MAX) return Promise.resolve();
+          if (gap >= GAP) return Promise.resolve();
+          if (idx >= MAX) { sc.capped = true; return Promise.resolve(); } // gave up before finding a long enough run of unused addresses
           return X.addresses(node, change, idx, 10).then(function (list) {
             idx += list.length;
             return Promise.all(list.map(function (a) { return C.address(a.address).then(function (d) { return { i: a.index, d: d, a: a.address }; }); }));
@@ -264,7 +265,7 @@
     f.text().then(function (t) {
       var j = JSON.parse(t);
       if (!Array.isArray(j) || !j.every(function (x) { return x && x.btc && x.price > 0 && /^\d{4}-\d\d-\d\d$/.test(x.date); })) throw 0;
-      pf = j.map(function (x, i) { return { id: String(x.id || Date.now() + i), date: x.date, btc: +x.btc, price: +x.price }; }); pfSave(); pfRender(); B.toast("Imported " + pf.length + " transactions.");
+      pf = B.sanitize({ portfolio: j.map(function (x, i) { return { id: String(x.id || Date.now() + i).slice(0, 40), date: x.date, btc: +x.btc, price: +x.price }; }) }).portfolio || []; pfSave(); pfRender(); B.toast("Imported " + pf.length + " transactions.");
     }).catch(function () { B.toast("That file isn't a Bitline portfolio."); });
     this.value = "";
   });

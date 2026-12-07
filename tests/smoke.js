@@ -185,6 +185,18 @@ const { mocks, now } = require("./mocks");
   await page.evaluate(t => window.Bitline.restoreBackup(t), txt); 
   checks.push(["restore keeps data and ignores push registration", await page.evaluate(n => { const o = window.Bitline.load(); return (o.watchlist || []).length === n && !o.push; }, bk.n)]);
   checks.push(["restore rejects other files", await page.evaluate(() => { try { window.Bitline.restoreBackup('{"x":1}'); return false; } catch (e) { return /isn't a Bitline/.test(e.message); } })]);
+  // a crafted or damaged backup can't break the app: wrong shapes and unknown keys are dropped
+  const hostile = await page.evaluate(() => {
+    const B = window.Bitline, errs = [];
+    window.addEventListener("error", e => errs.push(e.message));
+    const n = B.restoreBackup(JSON.stringify({ bitline: 1, data: { watchlist: "oops", portfolio: { a: 1 }, netAlerts: [{ kind: "evil", v: 1 }, { kind: "height", v: 5 }], evil: "<img src=x onerror=alert(1)>", theme: "dark", accent: 5, ["__proto__"]: { polluted: 1 } } }));
+    const o = B.load();
+    return { n, keys: Object.keys(o).sort().join(","), polluted: ({}).polluted === undefined, alerts: (o.netAlerts || []).length };
+  });
+  checks.push(["restore keeps only known settings of the right shape (" + hostile.keys + ")", hostile.keys === "netAlerts,theme" && hostile.alerts === 1 && hostile.polluted]);
+  await page.reload(); await page.waitForTimeout(1200);
+  checks.push(["app still starts after a hostile restore", await page.evaluate(() => !!document.getElementById("wlForm") && !!document.querySelector(".sb-item"))]);
+  await page.evaluate(() => window.Bitline.setTheme("auto"));
   // fee-cheap alert: the browser uses the same maths as the Worker
   const chk = await page.evaluate(() => {
     const row = (t, b) => ({ added: t, vsizes: Array.from({ length: 39 }, (_, i) => i === b ? 5e6 : 0) });

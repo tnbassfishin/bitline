@@ -37,7 +37,7 @@
     { id: "utxo", t: "UTXO set", d: "Unspent coins that exist", fmt: num, s: bc("utxo-count") },
     { id: "supply", t: "Circulating supply", d: "Bitcoin mined so far", fmt: function (v) { return F.fixed(v / 1e6, 3) + "M BTC"; }, s: bc("total-bitcoins", 1e-8) },
     { id: "ln", t: "Lightning capacity", d: "Bitcoin locked in Lightning channels", fmt: function (v) { return F.int(Math.round(v)) + " BTC"; }, s: { src: "ln", key: "total_capacity", mul: 1e-8 } },
-    { id: "lnn", t: "Lightning nodes", d: "Public nodes on the network", fmt: num, s: { src: "ln", key: "node_count", mul: 1 } }
+    { id: "lnn", t: "Lightning nodes", d: "Public nodes on the network", fmt: num, s: { src: "ln", key: "nodes", mul: 1 } }
   ];
 
   var cache = {}, cards = {}, queue = [], busy = 0, lastOk = 0;
@@ -46,7 +46,10 @@
     var r = RANGES.filter(function (x) { return x[0] === range; })[0];
     if (c.s.src === "ln") {
       return B.getJSON("https://mempool.space/api/v1/lightning/statistics/" + r[2]).then(function (j) {
-        return (Array.isArray(j) ? j : []).map(function (p) { return [+p.added, +p[c.s.key] * c.s.mul]; });
+        return (Array.isArray(j) ? j : []).map(function (p) {
+          var v = c.s.key === "nodes" ? (p.node_count != null ? +p.node_count : (+p.tor_nodes || 0) + (+p.clearnet_nodes || 0) + (+p.unannounced_nodes || 0) + (+p.clearnet_tor_nodes || 0)) : +p[c.s.key];
+          return [+p.added, v * c.s.mul];
+        });
       });
     }
     var url = "https://api.blockchain.info/charts/" + c.s.name + "?timespan=" + r[0] + "&sampled=true&format=json&cors=true";

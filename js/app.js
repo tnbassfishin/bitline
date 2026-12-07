@@ -71,7 +71,15 @@
   var clockEl = $("clock"), timer = null, wake = null;
   var h12 = new Intl.DateTimeFormat([], { hour: "numeric" }).resolvedOptions().hour12;
   function pad(n) { return (n < 10 ? "0" : "") + n; }
+  var LAST_BLOCK = 6929999, lastAt = 0; // the final block that still pays a subsidy, in about the year 2140
+  function lastCountdown() {
+    if (!lastAt) return;
+    var s = Math.max(0, Math.floor((lastAt - Date.now()) / 1000)), y = Math.floor(s / 31557600); s -= y * 31557600;
+    var d = Math.floor(s / 86400); s -= d * 86400; var h = Math.floor(s / 3600); s -= h * 3600; var m = Math.floor(s / 60); s -= m * 60;
+    $("kLast").textContent = y + "y " + d + "d " + pad(h) + ":" + pad(m) + ":" + pad(s);
+  }
   function tick() {
+    lastCountdown();
     var d = new Date(), h = d.getHours();
     $("kHM").textContent = (h12 ? (h % 12 || 12) : pad(h)) + ":" + pad(d.getMinutes());
     $("kS").textContent = pad(d.getSeconds()) + (h12 ? " " + (h < 12 ? "AM" : "PM") : "");
@@ -86,6 +94,7 @@
       var h = B.tip.height;
       $("kBlock").textContent = F.int(h);
       var nh = (Math.floor(h / 210000) + 1) * 210000, left = nh - h;
+      lastAt = Date.now() + Math.max(0, LAST_BLOCK - h) * 600000; lastCountdown();
       $("kHalv").textContent = F.int(left) + " blocks · " + new Date(Date.now() + left * 600000).toLocaleDateString([], { month: "short", year: "numeric" });
     }
     if (C.fees) $("kFee").textContent = F.rate(C.fees.fastestFee) + " sat/vB";

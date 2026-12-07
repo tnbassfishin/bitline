@@ -107,7 +107,7 @@
   function build(c) {
     var el = document.createElement("section");
     el.className = "card cc"; el.dataset.id = c.id;
-    el.innerHTML = '<div class="cc-head"><div><h3>' + esc(c.t) + '</h3><span class="cc-sub">' + esc(c.d) + '</span></div>' +
+    el.innerHTML = '<div class="cc-head"><div><h3 aria-level="2">' + esc(c.t) + '</h3><span class="cc-sub">' + esc(c.d) + '</span></div>' +
       '<div class="cc-val"><b>—</b><span>—</span></div></div><div class="cc-plot"></div><div class="cc-msg"><span class="spinner"></span>Loading</div>';
     root.appendChild(el);
     el.querySelector(".cc-head").insertAdjacentHTML("beforeend", '<button class="cc-exp" type="button" aria-label="Expand ' + esc(c.t) + '"><svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.5 2.5h4v4M13.5 2.5 9 7M6.5 13.5h-4v-4M2.5 13.5 7 9"/></svg></button>');

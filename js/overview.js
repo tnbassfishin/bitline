@@ -234,7 +234,7 @@
     var m = S.models;
     if (!m || !m.monthly) return;
     var years = Object.keys(m.monthly).map(Number).sort(function (a, b) { return b - a; });
-    var head = "<thead><tr><th></th>" + MONTHS.map(function (x) { return "<th>" + x + "</th>"; }).join("") + "<th>Year</th></tr></thead>";
+    var head = "<thead><tr><th><span class=\"sr\">Year</span></th>" + MONTHS.map(function (x) { return "<th>" + x + "</th>"; }).join("") + "<th>Year</th></tr></thead>";
     var rows = years.map(function (y) {
       var cells = "";
       for (var mo = 0; mo < 12; mo++) cells += cell(m.monthly[y][mo]);

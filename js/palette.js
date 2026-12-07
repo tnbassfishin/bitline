@@ -13,6 +13,7 @@
     pages.forEach(function (p) { out.push({ label: p[1], hint: "Page", run: function () { B.go(p[0]); } }); });
     (B.chartList || []).forEach(function (c) { out.push({ label: c.title + " chart", hint: "Chart", run: function () { B.routes.chart(c.id); } }); });
     out.push({ label: "Block Clock", hint: "Tool", run: function () { B.command("clock"); } });
+    out.push({ label: "Customize Overview and accent color", hint: "Setting", run: function () { B.openCustomize(); } });
     out.push({ label: "Alerts", hint: "Tool", run: function () { B.command("alerts"); } });
     out.push({ label: "Turn block sound " + ($("sndBtn") && $("sndBtn").classList.contains("off") ? "on" : "off"), hint: "Setting", run: function () { $("sndBtn").click(); } });
     (B.currencies || []).forEach(function (c) { out.push({ label: "Show amounts in " + c, hint: "Currency", run: function () { B.setCurrency(c); } }); });

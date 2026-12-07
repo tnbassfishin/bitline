@@ -1228,3 +1228,14 @@ kbd { font: 600 12px var(--font); padding: 2px 7px; border-radius: 5px; backgrou
 }
 .dialcard { background: transparent; }
 .sb-item[aria-current="page"] { border-radius: 0; }
+
+/* ═══ Polish pass ═══ */
+.btn.primary { background: var(--accent); color: #17140d; }
+.btn.primary:hover { filter: brightness(1.08); }
+input[type=checkbox], input[type=radio], input[type=range], progress { accent-color: var(--accent); }
+::placeholder { color: var(--label-3); opacity: 1; }
+.scrim { background: rgba(10, 8, 4, .5); }
+.sheet { background: color-mix(in srgb, var(--card) 90%, var(--label) 10%); border: 1px solid var(--rule); border-radius: 4px; }
+.pal-row[aria-selected="true"] { background: var(--sel); box-shadow: inset 2px 0 0 var(--accent); border-radius: 0; }
+.pal input { font-family: var(--font); }
+::selection { background: rgba(var(--accent-rgb), .3); color: inherit; }

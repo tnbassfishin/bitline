@@ -48,12 +48,16 @@ export function evaluate(rules, state) {
 }
 
 // Accepts only what the app sends, with sane limits, so strangers can't store junk.
+export const MAX_LOOKUPS = { tx: 10, addr: 30 }; // addresses: enough for a followed wallet
 export function cleanRules(input) {
   if (!Array.isArray(input)) return [];
-  const out = [];
+  const out = [], seen = { tx: 0, addr: 0 };
   for (const r of input.slice(0, 50)) {
     if (!r || typeof r !== "object") continue;
     const v = Number(r.v);
+    // Each transaction or address rule costs one request to mempool.space every minute, so a device gets only a few.
+    if ((r.t === "tx" || r.t === "addr") && seen[r.t] >= MAX_LOOKUPS[r.t]) continue;
+    if (r.t === "tx" || r.t === "addr") seen[r.t]++;
     if (r.t === "price" && (r.dir === "above" || r.dir === "below") && v > 0 && v < 1e9) out.push({ t: "price", dir: r.dir, v });
     else if ((r.t === "feeBelow" || r.t === "feeAbove") && v >= 0 && v < 1e6) out.push({ t: r.t, v });
     else if (r.t === "feeCheap" && v >= 50 && v <= 95) out.push({ t: "feeCheap", v: Math.round(v) });

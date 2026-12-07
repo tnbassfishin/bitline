@@ -34,6 +34,8 @@ const path = require("path");
   r = evaluate([{ t: "feeCheap", v: 70 }, { t: "feeCheap", v: 90 }], { cheap: ch });
   ok("feeCheap fires only past its threshold and is one-shot", r.fired.length === 1 && r.keep.length === 1 && r.keep[0].v === 90);
   ok("neededState flags feeCheap", neededState([{ t: "feeCheap", v: 70 }]).cheap === true && neededState([{ t: "block" }]).cheap === false);
+  const many = cleanRules([{ t: "block" }, ...Array.from({ length: 12 }, (_, i) => ({ t: "tx", v: i.toString(16).padStart(64, "0") })), ...Array.from({ length: 36 }, () => ({ t: "addr", v: "bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq", n: 0 }))]);
+  ok("a device gets at most 10 transaction and 30 address lookups", many.filter(r => r.t === "tx").length === 10 && many.filter(r => r.t === "addr").length === 30 && many.some(r => r.t === "block"));
   ok("feeCheap cleaned to 50-95", cleanRules([{ t: "feeCheap", v: 70 }, { t: "feeCheap", v: 10 }, { t: "feeCheap", v: 99 }]).length === 1);
 
   // VAPID: sign, then verify the JWT with the public key

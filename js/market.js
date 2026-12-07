@@ -361,8 +361,8 @@
       if (alt) chart.removeSeries(alt);
       var o = { priceLineVisible: true, lastValueVisible: true };
       alt = mode.type === "bars" ? chart.addBarSeries({ upColor: UP, downColor: DOWN })
-        : mode.type === "line" ? chart.addLineSeries({ color: B.css("--accent") || "#f7931a", lineWidth: 2 })
-        : mode.type === "area" ? chart.addAreaSeries({ lineColor: B.css("--accent") || "#f7931a", topColor: "rgba(247,147,26,.35)", bottomColor: "rgba(247,147,26,0)", lineWidth: 2 })
+        : mode.type === "line" ? chart.addLineSeries({ color: B.css("--accent") || "#c9a24a", lineWidth: 2 })
+        : mode.type === "area" ? chart.addAreaSeries({ lineColor: B.css("--accent") || "#c9a24a", topColor: "rgba(201,162,74,.35)", bottomColor: "rgba(201,162,74,0)", lineWidth: 2 })
         : mode.type === "baseline" ? chart.addBaselineSeries({ topLineColor: UP, bottomLineColor: DOWN, topFillColor1: UPA + ".25)", topFillColor2: UPA + ".02)", bottomFillColor1: DOWNA + ".02)", bottomFillColor2: DOWNA + ".25)", baseValue: { type: "price", price: data.length ? data[0].close : 0 } })
         : chart.addCandlestickSeries({ borderVisible: false, upColor: UP, downColor: DOWN, wickUpColor: UP, wickDownColor: DOWN }); // ha and renko
       alt.applyOptions(o); altType = mode.type;

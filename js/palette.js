@@ -23,11 +23,14 @@
     out.push({ label: "Block Clock", hint: "Tool", run: function () { B.command("clock"); } });
     out.push({ label: "Broadcast raw transaction", hint: "Tool", run: function () { if (B.openBroadcast) B.openBroadcast(); } });
     out.push({ label: "Offline raw tx, PSBT & xpub decoder", hint: "Tool", run: function () { B.go("calc"); setTimeout(function () { var el = $("calcDecode"); if (el) el.scrollIntoView({ behavior: "smooth", block: "start" }); }, 80); } });
+    out.push({ label: "Stuck-tx RBF / CPFP fee bump calculator", hint: "Tool", run: function () { B.go("calc"); setTimeout(function () { var el = $("calcBump"); if (el) el.scrollIntoView({ behavior: "smooth", block: "start" }); }, 80); } });
     out.push({ label: "System & data health diagnostics", hint: "Tool", run: function () { if (B.openHealth) B.openHealth(); } });
     out.push({ label: "Custom chain node / Esplora backend", hint: "Setting", run: function () { B.openCustomize(); setTimeout(function () { var el = $("nodeIn"); if (el) el.focus(); }, 80); } });
     out.push({ label: "Embeddable widgets", hint: "Tool", run: function () { if (B.openEmbedBuilder) B.openEmbedBuilder(); } });
     out.push({ label: "Customize Overview, presets and accent color", hint: "Setting", run: function () { B.openCustomize(); } });
     out.push({ label: "Save or restore a backup (plain or encrypted)", hint: "Setting", run: function () { B.openCustomize(); } });
+    out.push({ label: (B.isSatsFirst && B.isSatsFirst() ? "Turn off" : "Turn on") + " sats-first display", hint: "Setting", run: function () { if (B.setSatsFirst) B.setSatsFirst(!B.isSatsFirst()); B.toast(B.isSatsFirst() ? "Sats-first display on" : "BTC-first display on"); } });
+    out.push({ label: (B.isTabTicker && B.isTabTicker() ? "Hide" : "Show") + " live price & fee in browser tab", hint: "Setting", run: function () { if (B.setTabTicker) B.setTabTicker(!B.isTabTicker()); B.toast(B.isTabTicker() ? "Live tab ticker on" : "Live tab ticker off"); } });
     out.push({ label: (B.load().rail === false ? "Show" : "Hide") + " the block rail", hint: "Setting", run: function () { B.setRail(B.load().rail === false); } });
     out.push({ label: "Keyboard shortcuts", hint: "Help", run: function () { B.openKeys(); } });
     out.push({ label: "Alerts", hint: "Tool", run: function () { B.command("alerts"); } });

@@ -88,8 +88,12 @@
       }
     });
     $("czList").innerHTML = h;
+    if ($("czTabTicker")) $("czTabTicker").checked = B.isTabTicker ? B.isTabTicker() : true;
+    if ($("czSatsFirst")) $("czSatsFirst").checked = B.isSatsFirst ? B.isSatsFirst() : false;
     paintNodeStatus();
   }
+  if ($("czTabTicker")) $("czTabTicker").addEventListener("change", function () { if (B.setTabTicker) B.setTabTicker(this.checked); });
+  if ($("czSatsFirst")) $("czSatsFirst").addEventListener("change", function () { if (B.setSatsFirst) B.setSatsFirst(this.checked); });
   $("czSw").addEventListener("click", function (e) {
     var b = e.target.closest("[data-c]"); if (!b) return;
     accent = b.dataset.c; B.save({ accent: accent }); applyAccent();

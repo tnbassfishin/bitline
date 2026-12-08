@@ -1,5 +1,5 @@
 /* Bitline service worker: lets the app install and open offline. */
-const CACHE = "bitline-shell-v21";
+const CACHE = "bitline-shell-v22";
 // On install, save the page and everything it loads, so the app opens offline even for views never visited.
 self.addEventListener("install", function (e) {
   self.skipWaiting();

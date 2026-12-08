@@ -1769,10 +1769,16 @@ html.embed-mode .app, html.embed-mode .tabbar, html.embed-mode .scrim, html.embe
 
 .pb-bands { display: flex; height: 14px; border-radius: 3px; overflow: hidden; border: 1px solid var(--sep); margin-top: 6px; }
 .pb-seg { flex: 1; }
+.pb-map { display: block; width: 100%; height: auto; margin-top: 6px; border: 1px solid var(--sep); border-radius: 4px; background: var(--bg); padding: 4px; box-sizing: border-box; }
+.pb-empty { fill: var(--fill); stroke: var(--sep); stroke-width: .7; }
+.tx-bump { margin-top: 12px; padding: 10px 12px; border: 1px solid var(--sep); border-radius: 4px; background: var(--bg); }
+.tx-bump .sec-head { margin-bottom: 8px; flex-wrap: wrap; gap: 6px; }
+.pf-print-hdr { display: none; }
+#pfBenchBtn[aria-pressed="true"] { border-color: var(--accent-stroke); color: var(--accent-text); background: var(--accent-soft); }
 .mp-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 6px; vertical-align: middle; }
 #mpRecentList tbody tr { cursor: pointer; }
 #mpRecentList tbody tr:hover td { background: var(--fill); }
-#mpLiveCard .card-head, #calcDecode .card-head { flex-wrap: wrap; row-gap: 8px; }
+#mpLiveCard .card-head, #calcDecode .card-head, #v-calc .card-head { flex-wrap: wrap; row-gap: 8px; }
 .bc-prev { margin-top: 10px; padding: 10px; border: 1px solid var(--sep); border-radius: 4px; background: var(--bg); }
 .dec-pane { padding: 12px 18px 8px; }
 .dec-tools { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
@@ -1793,7 +1799,8 @@ html.embed-mode .app, html.embed-mode .tabbar, html.embed-mode .scrim, html.embe
 @media print {
   :root { --window: #fff; --bg: #fff; --card: #fff; --label: #000; --label-strong: #000; --label-2: #333; --label-3: #555; --sep: #bbb; --rule: #000; }
   html, body { height: auto; overflow: visible; background: #fff; }
-  .sidebar, .tabbar, .toolbar, .rail, #toast, .scrim, .btn, button.chip, .seg, .ov-jumps { display: none !important; }
+  .sidebar, .tabbar, .toolbar, .rail, #toast, .scrim, .btn, button.chip, .seg, .ov-jumps, #pfForm, #wlForm, .pf-tools, .pf-act { display: none !important; }
+  .pf-print-hdr { display: block; font-size: 12px; border-bottom: 2px solid #000; padding-bottom: 8px; margin-bottom: 12px; color: #000; }
   .card, .tile { box-shadow: none !important; break-inside: avoid; border-color: #000; }
   .table th { border-bottom: 2px solid #000; background: #fff; }
   .table tbody tr:nth-child(even) td { background: #f2f2f2; }

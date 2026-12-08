@@ -292,7 +292,7 @@
     costBasis: function (x) { return ["fifo", "lifo", "hifo", "avg"].indexOf(x) >= 0; },
     venue: function (x) { return ["kraken", "coinbase", "okx"].indexOf(x) >= 0; },
     nodeUrl: function (x) { if (typeof x !== "string") return undefined; var v = B.validateNodeUrl(x); return v === null ? undefined : v; },
-    interval: tf, rail: bool, blockNotify: bool, clockOled: bool,
+    interval: tf, rail: bool, blockNotify: bool, clockOled: bool, tabTicker: bool, satsFirst: bool,
     hidden: listOf(str(60), 200),
     alerts: listOf(function (a) { return isObj(a) && num(a.price) && a.price > 0 && (a.dir === "above" || a.dir === "below"); }, 100),
     netAlerts: listOf(function (a) { return isObj(a) && /^(feeBelow|feeAbove|feeCheap|height|tx|addr)$/.test(a.kind) && (num(a.v) || str(120)(a.v)) && (a.n == null || num(a.n)); }, 200),
@@ -480,5 +480,67 @@
   B.health = {};
   B.markHealth = function (key, ok, detail) {
     B.health[key] = { ok: !!ok, ts: Date.now(), detail: detail || "" };
+  };
+
+  // Display preferences: live browser tab title ticker & sats-first unit formatting
+  B.isTabTicker = function () { return B.load().tabTicker !== false; };
+  B.updateTitle = function () {
+    if (!B.isTabTicker()) { document.title = "Bitline — Bitcoin"; return; }
+    var p = B.spot ? B.spot() : B.price;
+    var fee = B.chain && B.chain.fees && B.chain.fees.fastestFee;
+    if (!(p > 0)) { document.title = "Bitline — Bitcoin"; return; }
+    document.title = B.fmt.usd0(p) + (fee != null ? " · " + B.fmt.rate(fee) + " sat/vB" : "") + " · Bitline";
+  };
+  B.setTabTicker = function (on) {
+    B.save({ tabTicker: !!on });
+    B.updateTitle();
+    B.emit("prefs", "tabTicker");
+  };
+  B.isSatsFirst = function () { return !!B.load().satsFirst; };
+  B.setSatsFirst = function (on) {
+    B.save({ satsFirst: !!on });
+    B.emit("units", !!on);
+  };
+  B.fmtAmt = function (btc, dec) {
+    var d = dec != null ? dec : 6;
+    if (B.isSatsFirst()) return B.fmt.int(Math.round(btc * 1e8)) + " sats";
+    return B.fmt.fixed(btc, d) + " BTC";
+  };
+  B.fmtAmtSub = function (btc, dec) {
+    var d = dec != null ? dec : 6;
+    if (B.isSatsFirst()) return B.fmt.fixed(btc, d) + " BTC";
+    return B.fmt.int(Math.round(btc * 1e8)) + " sats";
+  };
+  B.on("chain", function (p) { if (p === "fees") B.updateTitle(); });
+  B.on("currency", B.updateTitle);
+
+  // BIP125 RBF & CPFP fee-bump calculator (pure consensus/relay math)
+  B.calcFeeBump = function (parentVb, parentFeeSats, targetRate, childVb) {
+    var pVb = Math.max(1, Number(parentVb) || 0);
+    var pFee = Math.max(0, Number(parentFeeSats) || 0);
+    var tRate = Math.max(1, Number(targetRate) || 1);
+    var cVb = Math.max(60, Number(childVb) || 110);
+    var curRate = pFee / pVb;
+    // BIP125 Rule 4: replacement must pay >= 1 sat/vB * replacement_vsize more than original
+    var rbfTotal = Math.max(Math.ceil(pVb * tRate), pFee + Math.ceil(pVb));
+    var rbfExtra = Math.max(0, rbfTotal - pFee);
+    var rbfRate = rbfTotal / pVb;
+    // CPFP: package (parent + child) must achieve targetRate
+    var pkgVb = pVb + cVb;
+    var pkgTotal = Math.ceil(pkgVb * tRate);
+    var cpfpChildFee = Math.max(Math.ceil(cVb * tRate), pkgTotal - pFee);
+    var cpfpChildRate = cpfpChildFee / cVb;
+    var cpfpPkgRate = (pFee + cpfpChildFee) / pkgVb;
+    return {
+      curRate: curRate,
+      alreadyFast: curRate >= tRate,
+      rbfTotal: rbfTotal,
+      rbfExtra: rbfExtra,
+      rbfRate: rbfRate,
+      childVb: cVb,
+      cpfpChildFee: cpfpChildFee,
+      cpfpChildRate: cpfpChildRate,
+      cpfpPkgRate: cpfpPkgRate
+    };
   };
 })();

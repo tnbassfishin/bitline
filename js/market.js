@@ -177,7 +177,7 @@
     if ($("mobPrice")) $("mobPrice").textContent = F.usd0(p);
     $("alertNow").textContent = F.usdRaw(p);
     $("spd").textContent = F.int(1e8 / p);
-    document.title = "₿ " + new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 }).format(p) + " · Bitline";
+    if (B.updateTitle) B.updateTitle();
     checkAlerts(p);
     B.emit("price", p);
   }

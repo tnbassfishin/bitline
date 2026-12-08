@@ -335,6 +335,21 @@
     }).join("");
     if (vout.length > 20) outRows += '<div class="muted" data-s="font-size:12px">+ ' + F.int(vout.length - 20) + ' more outputs</div>';
 
+    var bumpHtml = "";
+    if (!st.confirmed && !isCoinbase && B.calcFeeBump) {
+      var defTarget = (C.fees && C.fees.fastestFee) || Math.max(5, Math.ceil((t.fee / vsize) * 1.5));
+      var b0 = B.calcFeeBump(vsize, t.fee || 0, defTarget, 110);
+      bumpHtml = '<div class="tx-bump" id="txBumpBox" data-vb="' + vsize.toFixed(2) + '" data-fee="' + (t.fee || 0) + '" data-rbf="' + (isRbf ? "1" : "0") + '">' +
+        '<div class="sec-head"><h2 class="section-title">Stuck-tx fee bump estimate</h2>' +
+        '<div class="seg net-seg" id="txBumpSpd" role="group" aria-label="Target confirmation speed">' +
+        '<button type="button" data-rate="' + ((C.fees && C.fees.fastestFee) || defTarget) + '" aria-pressed="true">Next block</button>' +
+        '<button type="button" data-rate="' + ((C.fees && C.fees.halfHourFee) || Math.max(2, Math.round(defTarget * 0.8))) + '" aria-pressed="false">30 min</button>' +
+        '<button type="button" data-rate="' + ((C.fees && C.fees.hourFee) || Math.max(1, Math.round(defTarget * 0.6))) + '" aria-pressed="false">1 hr</button></div></div>' +
+        '<div class="fields" id="txBumpOut">' +
+        field("RBF replacement" + (isRbf ? "" : " (not signaled)"), F.int(b0.rbfTotal) + " sats <span class=\"muted\">(+" + F.int(b0.rbfExtra) + " · " + F.rate(b0.rbfRate) + " sat/vB)</span>") +
+        field("CPFP child (110 vB)", F.int(b0.cpfpChildFee) + " sats <span class=\"muted\">(" + F.rate(b0.cpfpChildRate) + " sat/vB child)</span>") +
+        '</div></div>';
+    }
     var html = '<div class="big-h">' + F.btc(out, 8).replace(" BTC", "") + ' <span data-s="font-size:20px" class="muted">BTC</span></div>' +
       '<div class="muted">' + (st.confirmed ? "Confirmed " + esc(F.ago(st.block_time)) + " in block " + F.int(st.block_height) : "Waiting in the mempool to be mined") +
       (usdOf(out) ? " · about " + usdOf(out) + " today" : "") + '</div>' +
@@ -348,6 +363,7 @@
       field("Inputs / Outputs", F.int(vin.length) + " → " + F.int(vout.length)) +
       (t.locktime ? field("Locktime", F.int(t.locktime)) : "") +
       '</div>' +
+      bumpHtml +
       '<div class="hash"><code class="selectable">' + esc(txid || t.txid) + '</code><button class="btn icon" type="button" data-copy="' + esc(txid || t.txid) + '" aria-label="Copy transaction ID"><svg><use href="#i-copy"/></svg></button></div>' +
       '<div class="txio-grid"><div><div class="txio-h">Inputs (' + F.int(vin.length) + ')</div><div class="txio-list">' + inRows + '</div></div>' +
       '<div><div class="txio-h">Outputs (' + F.int(vout.length) + ')</div><div class="txio-list">' + outRows + '</div></div></div>' +
@@ -469,6 +485,26 @@
     });
   };
 
+  function blockWeightMapSvg(fr, fillPct) {
+    var cols = 12, rows = 4, total = cols * rows;
+    var filled = Math.max(1, Math.min(total, Math.round(fillPct / 100 * total)));
+    var w = 480, h = 112, cw = w / cols, ch = h / rows, pad = 2;
+    var rects = [];
+    for (var i = 0; i < total; i++) {
+      var col = i % cols, row = Math.floor(i / cols);
+      var x = col * cw + pad, y = row * ch + pad, rw = cw - pad * 2, rh = ch - pad * 2;
+      if (i < filled) {
+        var q = filled > 1 ? i / (filled - 1) : 0.5;
+        var pos = q * (fr.length - 1), lo = Math.floor(pos), hi = Math.min(fr.length - 1, lo + 1);
+        var rate = fr[lo] + (fr[hi] - fr[lo]) * (pos - lo);
+        rects.push('<rect x="' + x.toFixed(1) + '" y="' + y.toFixed(1) + '" width="' + rw.toFixed(1) + '" height="' + rh.toFixed(1) + '" rx="2" fill="' + B.feeColor(rate) + '"><title>~' + esc(F.rate(rate)) + ' sat/vB</title></rect>');
+      } else {
+        rects.push('<rect x="' + x.toFixed(1) + '" y="' + y.toFixed(1) + '" width="' + rw.toFixed(1) + '" height="' + rh.toFixed(1) + '" rx="2" class="pb-empty"><title>Open block space</title></rect>');
+      }
+    }
+    return '<svg id="pbMap" class="pb-map" viewBox="0 0 ' + w + ' ' + h + '" role="img" aria-label="Proportional fee-weight block map">' + rects.join("") + '</svg>';
+  }
+
   B.openProjectedBlock = function (m, idx) {
     if (!m) return;
     shown = null;
@@ -496,7 +532,9 @@
       field("Projected reward", F.btc(reward, 4) + (usdOf(reward) ? ' <span class="muted">· ' + usdOf(reward) + '</span>' : "")) +
       field("Virtual size", F.vb(m.blockVSize || 0) + (m.blockSize ? ' <span class="muted">· ' + F.bytes(m.blockSize) + ' raw</span>' : "")) +
       '</div>' +
-      (bands ? '<div class="sec-head" data-s="margin-top:14px"><h2 class="section-title">Fee quantile bands</h2><span class="muted">' + F.rate(fr[0]) + ' → ' + F.rate(fr[fr.length - 1]) + ' sat/vB</span></div><div class="pb-bands">' + bands + '</div>' : '') +
+      '<div class="sec-head" data-s="margin-top:14px"><h2 class="section-title">Fee-weight block map</h2><span class="muted">Each cell ≈ 20.8 kvB</span></div>' +
+      blockWeightMapSvg(fr, fillPct) +
+      (bands ? '<div class="sec-head" data-s="margin-top:12px"><h2 class="section-title">Fee quantile bands</h2><span class="muted">' + F.rate(fr[0]) + ' → ' + F.rate(fr[fr.length - 1]) + ' sat/vB</span></div><div class="pb-bands">' + bands + '</div>' : '') +
       '<p class="muted" data-s="margin:12px 0 0;font-size:12px">Mempool block templates recalculate live as higher-fee transactions arrive or a block is mined.</p>';
     B.openSheet("detail");
   };
@@ -567,6 +605,18 @@
     if (ad) { openAddress(ad.dataset.addr); return; }
     var lnp = e.target.closest("[data-lnpk]");
     if (lnp) { B.openLnNode(lnp.dataset.lnpk); return; }
+    var bsp = e.target.closest("#txBumpSpd button[data-rate]");
+    if (bsp && B.calcFeeBump) {
+      var box = $("txBumpBox"), outEl = $("txBumpOut");
+      if (!box || !outEl) return;
+      [].forEach.call($("txBumpSpd").children, function (x) { x.setAttribute("aria-pressed", String(x === bsp)); });
+      var b1 = B.calcFeeBump(+box.dataset.vb, +box.dataset.fee, +bsp.dataset.rate, 110);
+      var rbfFlag = box.dataset.rbf === "1";
+      outEl.innerHTML =
+        field("RBF replacement" + (rbfFlag ? "" : " (not signaled)"), F.int(b1.rbfTotal) + " sats <span class=\"muted\">(+" + F.int(b1.rbfExtra) + " · " + F.rate(b1.rbfRate) + " sat/vB)</span>") +
+        field("CPFP child (110 vB)", F.int(b1.cpfpChildFee) + " sats <span class=\"muted\">(" + F.rate(b1.cpfpChildRate) + " sat/vB child)</span>");
+      return;
+    }
     var g = e.target.closest("[data-goto]");
     if (g) { openHeight(+g.dataset.goto); return; }
     if (e.target.closest("#blkMoreTx")) { loadBlockTxs(blkTxState.bid, blkTxState.loaded); return; }

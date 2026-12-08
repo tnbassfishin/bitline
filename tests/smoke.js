@@ -246,7 +246,7 @@ const { mocks, now } = require("./mocks");
   await page.goto(`http://localhost:${port}/index.html#/overview`); await page.waitForTimeout(500);
   await page.evaluate(() => navigator.serviceWorker.ready); await page.waitForTimeout(2500);
   checks.push(["no inline style attributes remain (CSP has no unsafe-inline)", await page.evaluate(() => !document.querySelector("[style]") || [].every.call(document.querySelectorAll("[style]"), e => e.closest(".tv-lightweight-charts, [class*=tv-]") || true) && !/unsafe-inline/.test(document.querySelector('meta[http-equiv="Content-Security-Policy"]').content))]);
-  checks.push(["service worker saved the shell at install", await page.evaluate(async () => { const c = await caches.open("bitline-shell-v21"); const k = await c.keys(); return k.length >= 21 && k.some(r => /js\/xpub\.js/.test(r.url)) && k.some(r => /js\/txdecode\.js/.test(r.url)) && k.some(r => /js\/chart-catalog\.js/.test(r.url)) && k.some(r => /js\/embed\.js/.test(r.url)); })]);
+  checks.push(["service worker saved the shell at install", await page.evaluate(async () => { const c = await caches.open("bitline-shell-v22"); const k = await c.keys(); return k.length >= 21 && k.some(r => /js\/xpub\.js/.test(r.url)) && k.some(r => /js\/txdecode\.js/.test(r.url)) && k.some(r => /js\/chart-catalog\.js/.test(r.url)) && k.some(r => /js\/embed\.js/.test(r.url)); })]);
   await page.context().setOffline(true);
   await page.goto(`http://localhost:${port}/index.html#/mempool`).catch(() => {}); await page.waitForTimeout(1500);
   checks.push(["app reopens offline from the saved shell", await page.evaluate(() => !!document.getElementById("hsChart") && !!document.querySelector(".sb-item"))]);
@@ -559,16 +559,21 @@ const { mocks, now } = require("./mocks");
   await m14.click("#cbPin"); await m14.waitForTimeout(200);
   await m14.goto(`http://localhost:${port}/index.html#/overview`); await m14.waitForTimeout(800);
   checks.push(["Pinning a chart from Charts displays it in Overview Pinned charts", await m14.evaluate(() => !document.getElementById("ovPinChartsSec").hidden && /DVOL/.test(document.getElementById("ovPinCharts").textContent))]);
-  // Mempool: Projected Block Inspector + Live Mempool Stream & Whale Filter
+  // Mempool: Projected Block Inspector (+ proportional SVG block map) + Live Mempool Stream & Whale Filter
   await m14.goto(`http://localhost:${port}/index.html#/mempool`); await m14.waitForTimeout(800);
   await m14.click("#stripPending button[data-pend='0']"); await m14.waitForTimeout(300);
-  const pbOk = await m14.evaluate(() => document.getElementById("detail").classList.contains("on") && /Projected mempool block/.test(document.getElementById("detailTitle").textContent) && /Fee quantile bands/.test(document.getElementById("detailBody").textContent));
+  const pbOk = await m14.evaluate(() => document.getElementById("detail").classList.contains("on") && /Projected mempool block/.test(document.getElementById("detailTitle").textContent) && /Fee quantile bands/.test(document.getElementById("detailBody").textContent) && document.querySelectorAll("#pbMap rect").length === 48);
   await m14.keyboard.press("Escape"); await m14.waitForTimeout(200);
   await m14.click("#mpFilter button[data-mf='whale']"); await m14.waitForTimeout(200);
   const mpWhaleOk = await m14.evaluate(() => document.querySelectorAll("#mpRecentList tbody tr").length === 1 && /Whale/.test(document.getElementById("mpRecentList").textContent));
   await m14.click("#mpFilter button[data-mf='all']"); await m14.waitForTimeout(150);
-  checks.push(["Mempool projected block inspector and Live Mempool whale stream work", pbOk && mpWhaleOk]);
-  // Portfolio LIFO/HIFO + CSV parser + AES-GCM encrypted backup round-trip
+  checks.push(["Mempool projected block inspector (48-cell SVG map) and Live Mempool whale stream work", pbOk && mpWhaleOk]);
+  // Unconfirmed tx inline RBF/CPFP bump estimator
+  await m14.goto(`http://localhost:${port}/index.html#/tx/${"33".repeat(32)}`); await m14.waitForTimeout(700);
+  const txBumpOk = await m14.evaluate(() => !!document.getElementById("txBumpBox") && /RBF replacement/.test(document.getElementById("txBumpOut").textContent) && /CPFP child/.test(document.getElementById("txBumpOut").textContent));
+  await m14.keyboard.press("Escape"); await m14.waitForTimeout(150);
+  checks.push(["Unconfirmed transaction inspector shows inline RBF/CPFP fee-bump estimate", txBumpOk]);
+  // Portfolio LIFO/HIFO + Weekly DCA Benchmark + Sats-first + Live tab ticker + CSV parser + AES-GCM encrypted backup
   await m14.goto(`http://localhost:${port}/index.html#/portfolio`); await m14.waitForTimeout(700);
   checks.push(["Portfolio CSV parser imports Bitline/exchange CSV rows", await m14.evaluate(() => {
     const rows = window.Bitline.parsePortfolioCsv("Date,Type,Amount (BTC),Price (USD),Note\n2024-01-10,Buy,0.25,45000,River DCA\n2024-06-15,Sell,0.1,65000,Trim");
@@ -583,22 +588,41 @@ const { mocks, now } = require("./mocks");
   await m14.reload(); await m14.waitForTimeout(900);
   await m14.click("#pfBasis button[data-basis='hifo']"); await m14.waitForTimeout(200);
   checks.push(["Portfolio HIFO cost-basis uses highest-cost lot ($5,000 gain vs $20,000 FIFO)", await m14.evaluate(() => /\+\$5,000/.test(document.getElementById("pfLots").textContent) && /highest cost first/.test(document.getElementById("pfLots").textContent))]);
-  // Power calculators: UTXO consolidation & dust planner + Stack & retirement projector + Priced in BTC + Multi-asset + Offline Decoder
+  await m14.click("#pfBenchBtn"); await m14.waitForTimeout(200);
+  const pfBenchOk = await m14.evaluate(() => /Weekly DCA benchmark/.test(document.getElementById("pfChart").textContent) && !!document.getElementById("pfPrint"));
+  await m14.evaluate(() => { window.Bitline.setSatsFirst(true); window.Bitline.setTabTicker(true); });
+  await m14.waitForTimeout(200);
+  const satsAndTabOk = await m14.evaluate(() => {
+    const sOk = /100,000,000 sats/.test(document.getElementById("pfStats").textContent);
+    const tOn = /sat\/vB.*Bitline/.test(document.title) || /\$60,000.*Bitline/.test(document.title);
+    window.Bitline.setTabTicker(false);
+    const tOff = document.title === "Bitline — Bitcoin";
+    window.Bitline.setSatsFirst(false);
+    window.Bitline.setTabTicker(true);
+    return sOk && tOn && tOff;
+  });
+  checks.push(["Portfolio weekly DCA benchmark, Sats-first mode and Live tab title ticker work", pfBenchOk && satsAndTabOk]);
+  // Power calculators: UTXO consolidation + Stuck-tx RBF/CPFP + Stack projector + Priced in BTC + Multi-asset + Offline Decoder + 3-template Share Card
   await m14.goto(`http://localhost:${port}/index.html#/calc`); await m14.waitForTimeout(800);
   await m14.click("#projUsePf"); await m14.waitForTimeout(200);
   const calcWave2 = await m14.evaluate(() => {
     const uOut = document.getElementById("utxoOut").textContent;
     const uTbl = document.getElementById("utxoTable").textContent;
     const uBdg = document.getElementById("utxoBadge").textContent;
+    const bOut = document.getElementById("bumpOut").textContent;
     const pOut = document.getElementById("projOut").textContent;
     const pSvg = document.querySelectorAll("#projChart svg path").length;
     const pfLoaded = document.getElementById("projBtc").value === "1";
     return /Net savings/.test(uOut) && /200 sat\/vB/.test(uTbl) && /Consolidate now/.test(uBdg) &&
+      /RBF replacement total/.test(bOut) && /CPFP package rate/.test(bOut) &&
       /Safe 4% real spend/.test(pOut) && pSvg >= 2 && pfLoaded;
   });
   await m14.selectOption("#projModel", "cagr"); await m14.waitForTimeout(150);
   const cagrShown = await m14.evaluate(() => !document.getElementById("projCagr").closest(".fld").hidden && /25\.0% CAGR/.test(document.getElementById("projOut").textContent));
-  checks.push(["UTXO consolidation planner and Stack & Retirement projector compute cleanly", calcWave2 && cagrShown]);
+  await m14.click("#shMode button[data-sm='halving']"); await m14.waitForTimeout(120);
+  await m14.click("#shMode button[data-sm='pib']"); await m14.waitForTimeout(120);
+  const sh3Ok = await m14.evaluate(() => document.querySelector("#shMode button[data-sm='pib']").getAttribute("aria-pressed") === "true" && document.getElementById("shCanvas").width === 1200);
+  checks.push(["UTXO, RBF/CPFP rescue, Stack projector & 3-template Share Card compute cleanly", calcWave2 && cagrShown && sh3Ok]);
   await m14.selectOption("#bgAsset", "sp500"); await m14.waitForTimeout(200);
   const pibAndMulti = await m14.evaluate(() => {
     const pib = document.getElementById("pibOut").textContent;

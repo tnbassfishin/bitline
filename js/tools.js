@@ -23,10 +23,11 @@
   function stat(label, value, sub, c) { return '<div class="stat2"><span>' + label + '</span><b class="' + (c || "") + '">' + value + '</b>' + (sub ? '<em>' + sub + '</em>' : "") + '</div>'; }
 
   /* ───────────── Portfolio ───────────── */
-  var pf = Array.isArray(B.load().portfolio) ? B.load().portfolio : [], editId = null;
+  var pf = Array.isArray(B.load().portfolio) ? B.load().portfolio : [], editId = null, pfBench = false;
   function pfSave() { B.save({ portfolio: pf }); }
   var vp = $("v-portfolio");
-  vp.innerHTML = '<div class="stack"><section class="card"><div class="card-head"><h2>Your holdings</h2><span class="muted">Stored only in this browser. Nothing is sent anywhere.</span></div><div class="stat-row" id="pfStats"></div><div class="tl" id="pfChart"></div></section>' +
+  vp.innerHTML = '<div class="stack"><div class="pf-print-hdr" id="pfPrintMeta"></div>' +
+    '<section class="card"><div class="card-head"><h2>Your holdings</h2><div class="pf-tools"><button class="btn" id="pfBenchBtn" type="button" aria-pressed="false">Compare vs weekly DCA</button></div></div><div class="stat-row" id="pfStats"></div><div class="tl" id="pfChart"></div></section>' +
     '<section class="card"><div class="card-head"><h2 id="pfFormTitle">Add a transaction</h2><span class="muted" id="pfHint"></span></div><form class="form" id="pfForm" autocomplete="off">' +
     field("pfType", "Type", '<select id="ID"><option value="buy">Bought</option><option value="sell">Sold</option></select>') +
     field("pfDate", "Date", '<input id="ID" type="date" max="' + today() + '" value="' + today() + '">') +
@@ -35,7 +36,7 @@
     field("pfPrice", "Price per bitcoin (USD)", '<input id="ID" type="text" inputmode="decimal" placeholder="Filled in from history">') +
     field("pfNote", "Note (optional)", '<input id="ID" type="text" maxlength="60" placeholder="e.g. Monthly DCA">') +
     '<button class="btn primary" id="pfSubmit" type="submit">Add</button><button class="btn" id="pfCancel" type="button" hidden>Cancel</button></form></section>' +
-    '<section class="card"><div class="card-head"><h2>Transactions</h2><div class="pf-tools"><button class="btn" id="pfExport" type="button">Export</button><label class="btn" for="pfImport">Import JSON</label><input id="pfImport" type="file" accept="application/json" hidden><label class="btn" for="pfCsvIn">Import CSV</label><input id="pfCsvIn" type="file" accept=".csv,text/csv" hidden></div></div><div id="pfList"></div></section>' +
+    '<section class="card"><div class="card-head"><h2>Transactions</h2><div class="pf-tools"><button class="btn" id="pfPrint" type="button">Print / PDF audit</button><button class="btn" id="pfExport" type="button">Export</button><label class="btn" for="pfImport">Import JSON</label><input id="pfImport" type="file" accept="application/json" hidden><label class="btn" for="pfCsvIn">Import CSV</label><input id="pfCsvIn" type="file" accept=".csv,text/csv" hidden></div></div><div id="pfList"></div></section>' +
     '<section class="card"><div class="card-head"><h2>Watchlist</h2><span class="muted">Addresses and wallets you follow, read only</span></div><form class="form" id="wlForm" autocomplete="off"><label class="fld"><span>Address, wallet key or multisig descriptor</span><input id="wlAddr" type="text" spellcheck="false" placeholder="bc1…, zpub… or wsh(sortedmulti(…))"></label><label class="fld"><span>Label (optional)</span><input id="wlName" type="text" maxlength="30"></label><label class="fld"><span>Address type (plain xpub only)</span><select id="wlType"><option value="">Legacy (1…)</option><option value="p2wpkh">Native SegWit (bc1q…)</option><option value="p2sh-p2wpkh">Wrapped SegWit (3…)</option><option value="p2tr">Taproot (bc1p…)</option></select></label><button class="btn primary" type="submit">Add</button></form><div id="wlList"></div><h3 class="wl-h">Recent activity</h3><div id="wlAct"></div><p class="muted" id="wlPrivacy" data-s="margin:10px 0 0;font-size:12px"></p></section></div>';
 
   function holdings() {
@@ -65,12 +66,45 @@
       pts.push([t, Math.max(0, btc * pr)]);
       invPts.push([t, Math.max(0, net)]);
     }
-    var svg = lineChart([{ pts: pts, color: "var(--up)", area: true }, { pts: invPts, color: "var(--label-3)" }], 800, 160);
-    el.innerHTML = svg ? svg + '<div class="tl-key"><span><i data-s="background:var(--up)"></i>Value</span><span><i data-s="background:var(--label-3)"></i>Net invested</span></div>' : "";
+    var series = [{ pts: pts, color: "var(--up)", area: true }, { pts: invPts, color: "var(--label-3)" }];
+    var benchKey = "";
+    if (pfBench && net > 0) {
+      // Simulate investing the exact same net USD in equal weekly buys from t0 to tEnd
+      var weeks = Math.max(1, Math.floor((tEnd - t0) / (7 * 86400)) + 1);
+      var perWk = net / weeks, dcaBtc = 0, nextW = t0, benchPts = [];
+      for (var k = 0; k < times.length; k++) {
+        var tk = times[k][0], pk = times[k][1];
+        while (nextW <= tk && nextW <= tEnd && dcaBtc * 0 === 0) {
+          var wp = S.priceAt(nextW) || pk;
+          if (wp > 0) dcaBtc += perWk / wp;
+          nextW += 7 * 86400;
+        }
+        benchPts.push([tk, Math.max(0, dcaBtc * pk)]);
+      }
+      series.push({ pts: benchPts, color: "var(--accent)" });
+      var endPort = pts[pts.length - 1][1], endBench = benchPts[benchPts.length - 1][1];
+      var diff = endPort - endBench, diffPct = endBench > 0 ? (diff / endBench) * 100 : 0;
+      benchKey = '<span><i data-s="background:var(--accent)"></i>Weekly DCA benchmark (' + money(endBench) + ' · <b class="' + cls(diff) + '">' + sgn(diff, money) + ' / ' + F.pct(diffPct, 1) + '</b>)</span>';
+    }
+    var svg = lineChart(series, 800, 160);
+    el.innerHTML = svg ? svg + '<div class="tl-key"><span><i data-s="background:var(--up)"></i>Value</span><span><i data-s="background:var(--label-3)"></i>Net invested</span>' + benchKey + '</div>' : "";
   }
+  $("pfBenchBtn").addEventListener("click", function () {
+    pfBench = !pfBench;
+    this.setAttribute("aria-pressed", String(pfBench));
+    pfRenderChart();
+  });
+  $("pfPrint").addEventListener("click", function () {
+    var pm = $("pfPrintMeta"), p = B.spot();
+    if (pm) pm.innerHTML = '<b>Bitline Cold-Storage &amp; Holdings Audit</b> · Generated ' + esc(new Date().toLocaleString()) + (p ? ' · Spot ' + F.usd0(p) : '') + ' · Public balances only (no private keys)';
+    window.print();
+  });
   function pfRender() {
     var h = holdings(), p = B.spot(), val = p ? h.btc * p : null, pl = val != null ? val - h.net : null;
-    $("pfStats").innerHTML = pf.length ? stat("Holdings", +h.btc.toFixed(8) + " BTC", F.int(Math.round(h.btc * 1e8)) + " sats") +
+    var satsFirst = B.isSatsFirst && B.isSatsFirst();
+    var holdMain = satsFirst ? F.int(Math.round(h.btc * 1e8)) + " sats" : (+h.btc.toFixed(8)) + " BTC";
+    var holdSub = satsFirst ? (+h.btc.toFixed(8)) + " BTC" : F.int(Math.round(h.btc * 1e8)) + " sats";
+    $("pfStats").innerHTML = pf.length ? stat("Holdings", holdMain, holdSub) +
       stat("Value today", val != null ? money(val) : "—", p ? "at " + F.usd0(p) + " per bitcoin" : "") +
       stat("Net invested", money(h.net), "bought minus sold") +
       stat("Profit or loss", pl != null ? sgn(pl, money) : "—", pl != null && h.net > 0 ? F.pct(pl / h.net * 100, 1) : "", cls(pl)) +
@@ -79,7 +113,8 @@
     $("pfList").innerHTML = pf.length ? '<div class="tbl-x"><table class="table"><thead><tr><th>Date</th><th>Type</th><th class="r">Amount</th><th class="r hide-s">Price</th><th class="r hide-s">Now</th><th><span class="sr-only">Actions</span></th></tr></thead><tbody>' +
       pf.slice().sort(function (a, b) { return b.date < a.date ? -1 : 1; }).map(function (e) {
         var now = p ? (p / e.price - 1) * 100 * (e.btc > 0 ? 1 : -1) : null;
-        return '<tr><td>' + esc(e.date) + '</td><td>' + (e.btc > 0 ? "Bought" : "Sold") + (e.note ? '<div class="pf-note">' + esc(e.note) + '</div>' : '') + '</td><td class="r">' + F.fixed(Math.abs(e.btc), 8) + ' BTC</td><td class="r hide-s">' + F.usd0(e.price) + '</td><td class="r hide-s ' + cls(now) + '">' + (now != null ? F.pct(now, 1) : "—") + '</td><td class="r"><span class="pf-act"><button class="btn icon" data-edit="' + esc(e.id) + '" type="button" aria-label="Edit this transaction" title="Edit"><svg aria-hidden="true"><use href="#i-edit"/></svg></button><button class="btn icon" data-del="' + esc(e.id) + '" type="button" aria-label="Remove this transaction" title="Remove">×</button></span></td></tr>';
+        var amtTxt = satsFirst ? F.int(Math.round(Math.abs(e.btc) * 1e8)) + ' sats' : F.fixed(Math.abs(e.btc), 8) + ' BTC';
+        return '<tr><td>' + esc(e.date) + '</td><td>' + (e.btc > 0 ? "Bought" : "Sold") + (e.note ? '<div class="pf-note">' + esc(e.note) + '</div>' : '') + '</td><td class="r">' + amtTxt + '</td><td class="r hide-s">' + F.usd0(e.price) + '</td><td class="r hide-s ' + cls(now) + '">' + (now != null ? F.pct(now, 1) : "—") + '</td><td class="r"><span class="pf-act"><button class="btn icon" data-edit="' + esc(e.id) + '" type="button" aria-label="Edit this transaction" title="Edit"><svg aria-hidden="true"><use href="#i-edit"/></svg></button><button class="btn icon" data-del="' + esc(e.id) + '" type="button" aria-label="Remove this transaction" title="Remove">×</button></span></td></tr>';
       }).join("") + '</tbody></table></div>' : "";
     lotsRender();
     $("pfHint").textContent = "Prices are in US dollars, as that is what history is recorded in.";
@@ -518,6 +553,12 @@
     field("utxoNow", "Consolidate now (sat/vB)", '<input id="ID" type="text" inputmode="decimal" value="3">') +
     field("utxoFuture", "Future fee surge (sat/vB)", '<input id="ID" type="text" inputmode="decimal" value="100">') +
     '</form><div class="stat-row" id="utxoOut"></div><div class="calc-tbl" id="utxoTable"></div><p class="note" data-s="padding:10px 18px 14px">Consolidating links UTXOs on-chain. Only combine coins from the same privacy context.</p></section>' +
+    '<section class="card" id="calcBump"><div class="card-head"><h2>Stuck-tx RBF / CPFP rescue</h2><span class="muted">Exact fee bump to clear in the next block</span></div><form class="form" id="bumpForm" autocomplete="off">' +
+    field("bumpVb", "Stuck tx size (vB)", '<input id="ID" type="text" inputmode="numeric" value="220">') +
+    field("bumpFee", "Current fee paid (sats)", '<input id="ID" type="text" inputmode="numeric" value="440">') +
+    field("bumpTarget", "Target fee rate (sat/vB)", '<input id="ID" type="text" inputmode="decimal" value="15">') +
+    field("bumpChildVb", "CPFP child size (vB)", '<input id="ID" type="text" inputmode="numeric" value="110">') +
+    '</form><div class="stat-row" id="bumpOut"></div><p class="note" data-s="padding:0 18px 14px">RBF requires the original tx to signal opt-in RBF (sequence &lt; 0xfffffffe) and add ≥ 1 sat/vB (BIP125). CPFP works on any spendable output.</p></section>' +
     '<section class="card" id="calcProj"><div class="card-head"><h2>Bitcoin stack &amp; retirement projector</h2><div class="proj-act"><button class="btn" id="projUsePf" type="button">Use portfolio</button></div></div><form class="form" id="projForm" autocomplete="off">' +
     field("projBtc", "Starting stack (BTC)", '<input id="ID" type="text" inputmode="decimal" value="0.25">') +
     field("projDca", "Monthly DCA (USD)", '<input id="ID" type="text" inputmode="decimal" value="500">') +
@@ -541,7 +582,7 @@
     field("mnPrice", "Electricity per kWh (<span id=\'mnCur\'>USD</span>)", '<input id="ID" type="text" inputmode="decimal" value="0.08">') +
     field("mnPool", "Pool fee (%)", '<input id="ID" type="text" inputmode="decimal" value="2">') +
     '</form><div class="stat-row" id="mnOut"></div><p class="note" data-s="padding:0 18px 14px">Ignores hardware cost, difficulty changes and price swings.</p></section>' +
-    '<section class="card"><div class="card-head"><h2>Share card</h2><span class="muted">A picture of today, ready to post</span></div><div class="shr"><canvas id="shCanvas" width="1200" height="630" aria-label="Preview of the share card"></canvas><div class="shr-actions"><button class="btn primary" id="shSave" type="button">Download image</button><button class="btn" id="shShare" type="button" hidden>Share</button></div></div></section></div>';
+    '<section class="card"><div class="card-head"><h2>Share card</h2><div class="seg net-seg" id="shMode" role="group" aria-label="Share card template"><button type="button" data-sm="today" aria-pressed="true">Bitcoin today</button><button type="button" data-sm="halving" aria-pressed="false">Halving</button><button type="button" data-sm="pib" aria-pressed="false">Priced in BTC</button></div></div><div class="shr"><canvas id="shCanvas" width="1200" height="630" aria-label="Preview of the share card"></canvas><div class="shr-actions"><button class="btn primary" id="shSave" type="button">Download image</button><button class="btn" id="shShare" type="button" hidden>Share</button></div></div></section></div>';
 
   /* What if */
   function whatIf() {
@@ -700,40 +741,89 @@
     var btcDay = share * 144 * reward * (1 - fee / 100), revDay = btcDay * p, kwhUsd = kwhLocal / B.cur.rate, cost = w / 1000 * 24 * kwhUsd, profit = revDay - cost;
     var breakKwh = w > 0 ? revDay / (w / 1000 * 24) * B.cur.rate : null, breakBtc = btcDay > 0 ? cost / btcDay : null;
     var after = C.da && C.da.difficultyChange != null ? revDay / (1 + C.da.difficultyChange / 100) - cost : 0;
-    $("mnOut").innerHTML = stat("Bitcoin per day", F.fixed(btcDay, 6), F.int(Math.round(btcDay * 1e8)) + " sats") + stat("Revenue per day", money(revDay), money(revDay * 30) + " a month") +
+    $("mnOut").innerHTML = stat("Bitcoin per day", B.fmtAmt ? B.fmtAmt(btcDay, 6) : F.fixed(btcDay, 6), B.fmtAmtSub ? B.fmtAmtSub(btcDay, 6) : F.int(Math.round(btcDay * 1e8)) + " sats") + stat("Revenue per day", money(revDay), money(revDay * 30) + " a month") +
       stat("Electricity per day", money(cost), money(cost * 30) + " a month") + stat("Profit per day", sgn(profit, money), sgn(profit * 30, money) + " a month", cls(profit)) +
       stat("Break-even power price", breakKwh != null ? B.fmt.sym() + F.fixed(breakKwh, 3) + " /kWh" : "—", "above this you lose money") + stat("Break-even bitcoin price", breakBtc ? F.usd0(breakBtc) : "—", "at today's difficulty") +
       (C.da && C.da.difficultyChange != null ? stat("Profit after the next difficulty change", sgn(after, money), F.pct(C.da.difficultyChange, 1) + " in " + F.int(C.da.remainingBlocks) + " blocks, per day", cls(after)) : "");
   }
   ["mnHash", "mnPower", "mnPrice", "mnPool"].forEach(function (id) { $(id).addEventListener("input", mining); });
 
-  /* Share card */
+  /* Share card (3 Broadsheet 1200x630 PNG templates) */
+  var shMode = "today";
   function drawCard() {
     var cv = $("shCanvas"), g = cv.getContext("2d"), p = B.spot(), tip = B.tip, f = C.fees;
     var gr = g.createLinearGradient(0, 0, 1200, 630); gr.addColorStop(0, "#141413"); gr.addColorStop(1, "#0c0c0b"); g.fillStyle = gr; g.fillRect(0, 0, 1200, 630);
     g.strokeStyle = "#242320"; g.lineWidth = 2; g.strokeRect(24, 24, 1152, 582);
-    g.fillStyle = "#f7931a"; g.font = '700 36px "IBM Plex Sans", system-ui, sans-serif'; g.fillText("₿  Bitline", 70, 100);
-    g.fillStyle = "#a39e95"; g.font = '400 24px "IBM Plex Sans", system-ui, sans-serif'; g.fillText(new Date().toLocaleDateString([], { weekday: "long", month: "long", day: "numeric", year: "numeric" }), 70, 140);
-    g.fillStyle = "#f6f4ee"; g.font = '700 116px "IBM Plex Mono", ui-monospace, monospace'; g.fillText(p ? F.usd0(p) : "—", 70, 300);
-    if (B.change != null) { g.fillStyle = B.change >= 0 ? "#3ca343" : "#d94f4f"; g.font = '600 38px "IBM Plex Mono", ui-monospace, monospace'; g.fillText(F.pct(B.change, 2) + "  past 24 hours", 74, 360); }
-    var items = [["Block", tip ? F.int(tip.height) : "—"], ["Fastest fee", f ? F.rate(f.fastestFee) + " sat/vB" : "—"], ["Hashrate", C.hr ? F.hash(C.hr.hashrate) : "—"], ["Sats per " + B.curUnit(), p ? F.int(1e8 / (p * B.cur.rate)) : "—"]];
-    items.forEach(function (it, i) {
-      var x = 70 + i * 285; g.fillStyle = "#a39e95"; g.font = '500 22px "IBM Plex Sans", system-ui, sans-serif'; g.fillText(it[0], x, 470);
-      g.fillStyle = "#f6f4ee"; g.font = '600 38px "IBM Plex Mono", ui-monospace, monospace'; g.fillText(it[1], x, 520);
-    });
-    g.fillStyle = "#8c877f"; g.font = '400 21px "IBM Plex Sans", system-ui, sans-serif'; g.fillText("Not financial advice", 70, 584);
+    g.fillStyle = "#f7931a"; g.font = '700 34px "IBM Plex Sans", system-ui, sans-serif'; g.fillText("₿  Bitline", 70, 96);
+    g.fillStyle = "#a39e95"; g.font = '400 22px "IBM Plex Sans", system-ui, sans-serif'; g.fillText(new Date().toLocaleDateString([], { weekday: "long", month: "long", day: "numeric", year: "numeric" }), 70, 134);
+
+    if (shMode === "halving") {
+      var h = tip ? tip.height : 900000;
+      var era = Math.floor(h / 210000), next = (era + 1) * 210000, left = next - h, pct = (h % 210000) / 210000;
+      var avg = C.da && C.da.timeAvg ? C.da.timeAvg / 1000 : 600;
+      var etaDate = new Date(Date.now() + left * avg * 1000).toLocaleDateString([], { month: "long", year: "numeric" });
+      g.fillStyle = "#a39e95"; g.font = '600 22px "IBM Plex Sans", system-ui, sans-serif'; g.fillText("NEXT HALVING COUNTDOWN · ERA " + (era + 1), 70, 210);
+      g.fillStyle = "#f7931a"; g.font = '700 108px "IBM Plex Mono", ui-monospace, monospace'; g.fillText(F.int(left), 70, 326);
+      g.fillStyle = "#a39e95"; g.font = '500 28px "IBM Plex Sans", system-ui, sans-serif'; g.fillText("blocks remaining  ·  around " + etaDate, 72, 376);
+      // Engraved halving ring on right
+      var cx = 975, cy = 285, rad = 112;
+      g.beginPath(); g.arc(cx, cy, rad, 0, Math.PI * 2); g.strokeStyle = "#2b2a27"; g.lineWidth = 14; g.stroke();
+      g.beginPath(); g.arc(cx, cy, rad, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * pct); g.strokeStyle = "#f7931a"; g.lineWidth = 14; g.stroke();
+      g.fillStyle = "#f6f4ee"; g.font = '700 40px "IBM Plex Mono", ui-monospace, monospace'; g.textAlign = "center";
+      g.fillText((pct * 100).toFixed(1) + "%", cx, cy + 14); g.textAlign = "left";
+      var sup = B.supply(h);
+      var hiItems = [["Current block", F.int(h)], ["Halving block", F.int(next)], ["Next subsidy", F.fixed(B.subsidy(next) / 1e8, 4) + " BTC"], ["21M issued", (sup / 21e14 * 100).toFixed(2) + "%"]];
+      hiItems.forEach(function (it, i) {
+        var x = 70 + i * 275; g.fillStyle = "#a39e95"; g.font = '500 20px "IBM Plex Sans", system-ui, sans-serif'; g.fillText(it[0], x, 474);
+        g.fillStyle = "#f6f4ee"; g.font = '600 34px "IBM Plex Mono", ui-monospace, monospace'; g.fillText(it[1], x, 520);
+      });
+    } else if (shMode === "pib") {
+      ensureMacro();
+      g.fillStyle = "#a39e95"; g.font = '600 22px "IBM Plex Sans", system-ui, sans-serif'; g.fillText("PRICED IN BITCOIN  ·  1 BTC = " + (p ? F.usd0(p) : "—"), 70, 200);
+      var rows = [
+        ["1 oz Gold", macroCache && macroCache.gold && macroCache.gold.length ? macroCache.gold[macroCache.gold.length - 1][1] : null],
+        ["1 oz Silver", macroCache && macroCache.silver && macroCache.silver.length ? macroCache.silver[macroCache.silver.length - 1][1] : null],
+        ["S&P 500 Index", macroCache && macroCache.sp500 && macroCache.sp500.length ? macroCache.sp500[macroCache.sp500.length - 1][1] : null],
+        ["$100,000 USD", 100000]
+      ];
+      rows.forEach(function (r, i) {
+        var y = 276 + i * 74;
+        g.strokeStyle = "#242320"; g.lineWidth = 1; g.beginPath(); g.moveTo(70, y + 20); g.lineTo(1130, y + 20); g.stroke();
+        g.fillStyle = "#c9c5bc"; g.font = '600 30px "IBM Plex Sans", system-ui, sans-serif'; g.fillText(r[0], 70, y);
+        var btcVal = p && r[1] ? r[1] / p : null;
+        g.fillStyle = "#f6f4ee"; g.font = '700 34px "IBM Plex Mono", ui-monospace, monospace';
+        g.fillText(btcVal != null ? (btcVal >= 1 ? F.fixed(btcVal, 3) : F.fixed(btcVal, 5)) + " BTC" : "—", 520, y);
+        g.fillStyle = "#f7931a"; g.font = '600 28px "IBM Plex Mono", ui-monospace, monospace';
+        g.fillText(btcVal != null ? F.int(Math.round(btcVal * 1e8)) + " sats" : "—", 860, y);
+      });
+    } else {
+      g.fillStyle = "#f6f4ee"; g.font = '700 116px "IBM Plex Mono", ui-monospace, monospace'; g.fillText(p ? F.usd0(p) : "—", 70, 300);
+      if (B.change != null) { g.fillStyle = B.change >= 0 ? "#3ca343" : "#d94f4f"; g.font = '600 38px "IBM Plex Mono", ui-monospace, monospace'; g.fillText(F.pct(B.change, 2) + "  past 24 hours", 74, 360); }
+      var items = [["Block", tip ? F.int(tip.height) : "—"], ["Fastest fee", f ? F.rate(f.fastestFee) + " sat/vB" : "—"], ["Hashrate", C.hr ? F.hash(C.hr.hashrate) : "—"], ["Sats per " + B.curUnit(), p ? F.int(1e8 / (p * B.cur.rate)) : "—"]];
+      items.forEach(function (it, i) {
+        var x = 70 + i * 285; g.fillStyle = "#a39e95"; g.font = '500 22px "IBM Plex Sans", system-ui, sans-serif'; g.fillText(it[0], x, 470);
+        g.fillStyle = "#f6f4ee"; g.font = '600 38px "IBM Plex Mono", ui-monospace, monospace'; g.fillText(it[1], x, 520);
+      });
+    }
+    g.fillStyle = "#8c877f"; g.font = '400 21px "IBM Plex Sans", system-ui, sans-serif'; g.fillText("Not financial advice · tnbassfishin.github.io/bitline", 70, 584);
   }
+  $("shMode").addEventListener("click", function (e) {
+    var b = e.target.closest("button[data-sm]"); if (!b) return;
+    shMode = b.dataset.sm;
+    [].forEach.call($("shMode").children, function (x) { x.setAttribute("aria-pressed", String(x === b)); });
+    drawCard();
+  });
   $("shSave").addEventListener("click", function () {
     drawCard(); $("shCanvas").toBlob(function (b) {
-      var a = document.createElement("a"); a.href = URL.createObjectURL(b); a.download = "bitline-" + today() + ".png"; document.body.appendChild(a); a.click(); a.remove();
+      var a = document.createElement("a"); a.href = URL.createObjectURL(b); a.download = "bitline-" + shMode + "-" + today() + ".png"; document.body.appendChild(a); a.click(); a.remove();
     });
   });
   if (navigator.canShare) {
     $("shShare").hidden = false;
     $("shShare").addEventListener("click", function () {
       drawCard(); $("shCanvas").toBlob(function (b) {
-        var file = new File([b], "bitline.png", { type: "image/png" });
-        if (navigator.canShare({ files: [file] })) navigator.share({ files: [file], title: "Bitcoin today" }).catch(function () {});
+        var file = new File([b], "bitline-" + shMode + ".png", { type: "image/png" });
+        if (navigator.canShare({ files: [file] })) navigator.share({ files: [file], title: "Bitline" }).catch(function () {});
         else B.toast("Sharing isn't available here. Use Download.");
       });
     });
@@ -959,15 +1049,38 @@
     var c = e.target.closest("[data-dcopy]"); if (c) B.copy(c.dataset.dcopy);
   });
 
-  function renderCalc() { whatIf(); btcVsGold(); pricedInBtc(); feeCalc(); hours(); utxoCalc(); projCalc(); mining(); drawCard(); }
+  /* Stuck-Tx RBF / CPFP Rescue Calculator */
+  var bumpTargetEdited = false;
+  function bumpCalc() {
+    if (!bumpTargetEdited && C.fees && C.fees.fastestFee > 0) {
+      $("bumpTarget").value = F.rate(C.fees.fastestFee);
+    }
+    var vb = num("bumpVb"), fee = num("bumpFee"), target = num("bumpTarget"), cvb = num("bumpChildVb") || 110;
+    if (!(vb > 0) || !(fee >= 0) || !(target > 0) || !B.calcFeeBump) {
+      $("bumpOut").innerHTML = '<div class="empty">Enter stuck tx size, fee paid, and target fee rate.</div>';
+      return;
+    }
+    var r = B.calcFeeBump(vb, fee, target, cvb), p = B.spot();
+    var fiat = function (sats) { return p ? " · " + money(sats / 1e8 * p) : ""; };
+    $("bumpOut").innerHTML =
+      stat("Current fee rate", F.rate(r.curRate) + " sat/vB", r.alreadyFast ? "Already meets target rate" : "Below " + F.rate(target) + " sat/vB target", r.alreadyFast ? "pos" : "neg") +
+      stat("RBF replacement total", F.int(r.rbfTotal) + " sats", "+" + F.int(r.rbfExtra) + " sats extra · " + F.rate(r.rbfRate) + " sat/vB" + fiat(r.rbfTotal)) +
+      stat("CPFP child fee (" + F.int(r.childVb) + " vB)", F.int(r.cpfpChildFee) + " sats", "Set child to " + F.rate(r.cpfpChildRate) + " sat/vB" + fiat(r.cpfpChildFee)) +
+      stat("CPFP package rate", F.rate(r.cpfpPkgRate) + " sat/vB", F.int(vb + r.childVb) + " vB combined · " + F.int(fee + r.cpfpChildFee) + " sats total");
+  }
+  $("bumpTarget").addEventListener("input", function () { bumpTargetEdited = true; bumpCalc(); });
+  ["bumpVb", "bumpFee", "bumpChildVb"].forEach(function (id) { $(id).addEventListener("input", bumpCalc); });
+
+  function renderCalc() { whatIf(); btcVsGold(); pricedInBtc(); feeCalc(); hours(); utxoCalc(); bumpCalc(); projCalc(); mining(); drawCard(); }
   B.on("view", function (v) {
     if (v === "portfolio") wlLoad();
     if (v === "portfolio") { fillPrice(); pfRender(); }
     if (v === "calc") renderCalc();
   });
-  B.on("price", function () { if (B.view === "portfolio") pfRender(); if (B.view === "calc") { pricedInBtc(); utxoCalc(); projCalc(); } });
+  B.on("price", function () { if (B.view === "portfolio") pfRender(); if (B.view === "calc") { pricedInBtc(); utxoCalc(); bumpCalc(); projCalc(); } });
   B.on("currency", function () { if (B.view === "portfolio") pfRender(); if (B.view === "calc") renderCalc(); });
-  B.on("stats", function (p) { if (p === "history") { if (B.view === "calc") { whatIf(); btcVsGold(); pricedInBtc(); projCalc(); } if (B.view === "portfolio") { fillPrice(); pfRender(); } } });
+  B.on("units", function () { if (B.view === "portfolio") pfRender(); if (B.view === "calc") renderCalc(); });
+  B.on("stats", function (p) { if (p === "history") { if (B.view === "calc") { whatIf(); btcVsGold(); pricedInBtc(); projCalc(); drawCard(); } if (B.view === "portfolio") { fillPrice(); pfRender(); } } });
   B.on("day", function () { if (B.view === "calc") hours(); });
-  B.on("chain", function (p) { if (B.view !== "calc") return; if (p === "fees") { feeCalc(); utxoCalc(); } if (p === "hr" || p === "blocks") mining(); if (p === "blocks") { hours(); drawCard(); } });
+  B.on("chain", function (p) { if (B.view !== "calc") return; if (p === "fees") { feeCalc(); utxoCalc(); bumpCalc(); } if (p === "hr" || p === "blocks") mining(); if (p === "blocks") { hours(); drawCard(); } });
 })();

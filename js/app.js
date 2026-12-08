@@ -65,16 +65,20 @@
 
   // ── Links: #/charts, #/clock, #/block/900000, #/tx/<id>, #/address/<a>, #/chart/hash/1year ──
   B.setHash = function (path) { try { history.replaceState(null, "", "#/" + path); } catch (e) {} };
+  function safeDecode(s) { try { return decodeURIComponent(s); } catch (e) { return null; } }
   function route() {
-    var parts = location.hash.replace(/^#\/?/, "").split("/").map(decodeURIComponent), head = parts[0];
+    var raw = location.hash.replace(/^#\/?/, "").split("/");
+    var parts = raw.map(safeDecode);
+    if (parts.some(function (x) { return x === null; })) return false;
+    var head = parts[0];
     if (!head) return false;
     if (head === "clock") { B.closeSheet(true); openClock(); return true; }
-    if (VIEWS[head]) {
+    if (Object.prototype.hasOwnProperty.call(VIEWS, head)) {
       closeClock(); B.closeSheet(true); go(head, true);
-      if (parts[1] && B.routes["view:" + head]) B.routes["view:" + head](parts[1]);
+      if (parts[1] && Object.prototype.hasOwnProperty.call(B.routes, "view:" + head)) B.routes["view:" + head](parts[1]);
       return true;
     }
-    if (B.routes[head] && parts[1]) { B.routes[head](parts[1], parts[2]); return true; }
+    if (Object.prototype.hasOwnProperty.call(B.routes, head) && parts[1]) { B.routes[head](parts[1], parts[2]); return true; }
     return false;
   }
   window.addEventListener("popstate", route);

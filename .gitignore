@@ -5,3 +5,5 @@ Thumbs.db
 *.swp
 node_modules/
 shots/
+worker/.vapid-private.jwk
+worker/.id-hmac.secret

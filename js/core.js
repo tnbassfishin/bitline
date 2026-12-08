@@ -1,6 +1,15 @@
 /* Bitline core: shared helpers, events and formatting. Loaded first. */
 (function () {
   "use strict";
+  // Clickjacking defense-in-depth for static hosts (e.g. GitHub Pages) that cannot send frame-ancestors/X-Frame-Options headers.
+  try {
+    if (window.self !== window.top) {
+      document.documentElement.style.display = "none";
+      try { window.top.location = window.self.location.href; } catch (e) {}
+    }
+  } catch (e) {
+    document.documentElement.style.display = "none";
+  }
   var B = window.Bitline = {
     price: null,
     change: null,
@@ -9,9 +18,21 @@
   B.routes = {}; // link handlers, e.g. B.routes.block(height), registered by each module
   B.$ = function (id) { return document.getElementById(id); };
 
-  // Inline styles without 'unsafe-inline': markup carries data-s="..." and this applies it through the
-  // CSSOM, which the CSP allows. Runs as a microtask, before the next paint.
-  function applyS(el) { var v = el.getAttribute && el.getAttribute("data-s"); if (v != null) el.style.cssText = v; }
+  // Inline styles without 'unsafe-inline': markup carries data-s="..." and this applies only allowlisted
+  // CSS properties through the CSSOM, blocking url(), fixed overlays, and arbitrary CSS injection.
+  var SAFE_STYLE = { "--c": 1, background: 1, color: 1, display: 1, "flex-wrap": 1, "font-size": 1, gap: 1, height: 1, left: 1, margin: 1, "margin-top": 1, padding: 1, position: 1, width: 1 };
+  function applyS(el) {
+    var v = el.getAttribute && el.getAttribute("data-s");
+    if (v == null) return;
+    v.split(";").forEach(function (part) {
+      var i = part.indexOf(":"); if (i < 1) return;
+      var prop = part.slice(0, i).trim().toLowerCase(), val = part.slice(i + 1).trim();
+      if (!Object.prototype.hasOwnProperty.call(SAFE_STYLE, prop) || !val) return;
+      if (/url\s*\(|expression\s*\(|@import|\\/i.test(val)) return;
+      if (prop === "position" && val !== "absolute") return;
+      el.style.setProperty(prop, val);
+    });
+  }
   function applyTree(n) { if (n.nodeType !== 1) return; applyS(n); [].forEach.call(n.querySelectorAll("[data-s]"), applyS); }
   B.applyStyles = function (root) { applyTree(root || document.documentElement); };
   B.applyStyles(); document.addEventListener("DOMContentLoaded", function () { B.applyStyles(); });
@@ -257,10 +278,32 @@
         return o;
       });
     },
-    watchlist: listOf(function (w) {
-      return isObj(w) && (w.n == null || str(30)(w.n)) && (w.al == null || (Array.isArray(w.al) && w.al.every(str(120)))) && (w.t == null || TYPES.indexOf(w.t) >= 0) &&
-        (str(120)(w.a) || (str(2000)(w.x) && w.x.length > 20));
-    }, 25),
+    watchlist: function (x) {
+      if (!Array.isArray(x)) return undefined;
+      function hasPrivateKey(raw) {
+        var s = String(raw || "").trim();
+        if (/^[xyztuvXYZTUV]prv/.test(s) || /^[5KL9c][1-9A-HJ-NP-Za-km-z]{50,51}$/.test(s)) return true;
+        if (window.BitlineXpub && window.BitlineXpub.b58decode) {
+          var tokens = s.match(/[1-9A-HJ-NP-Za-km-z]{100,120}/g) || [];
+          for (var i = 0; i < tokens.length; i++) {
+            try { var b = window.BitlineXpub.b58decode(tokens[i]); if (b.length === 82 && b[45] === 0) return true; } catch (e) {}
+          }
+        }
+        return false;
+      }
+      return x.filter(function (w) {
+        return isObj(w) && (w.n == null || str(30)(w.n)) && (w.al == null || (Array.isArray(w.al) && w.al.every(str(120)))) && (w.t == null || TYPES.indexOf(w.t) >= 0) &&
+          ((str(120)(w.a) && !hasPrivateKey(w.a)) || (str(2000)(w.x) && w.x.length > 20 && !hasPrivateKey(w.x)));
+      }).slice(0, 25).map(function (w) {
+        var o = {};
+        if (w.n != null) o.n = w.n;
+        if (str(120)(w.a)) o.a = w.a;
+        else if (str(2000)(w.x)) o.x = w.x;
+        if (w.t) o.t = w.t;
+        if (Array.isArray(w.al)) o.al = w.al.slice(0, 30);
+        return o;
+      });
+    },
     drawings: function (x) { return Array.isArray(x) ? x.filter(drawing).slice(0, 500).map(cleanDraw) : undefined; },
     layouts: chartLayouts,
     mode: chartMode,
@@ -272,7 +315,18 @@
       ["overview", "markets", "network", "wallet"].forEach(function (h) { if (typeof x[h] === "string" && ok[x[h]] === 1) out[h] = x[h]; });
       return out;
     },
-    push: function (x) { return x === null || (isObj(x) && /^[0-9a-f]{32}$/.test(x.id)) ? x : undefined; }
+    push: function (x) {
+      if (x === null) return null;
+      if (isObj(x) && /^[0-9a-f]{32}$/.test(x.id) && /^[0-9a-f]{64}$/.test(x.token)) return { id: x.id, token: x.token };
+      return undefined;
+    }
+  };
+  B.normalizeAddress = function (raw) {
+    if (typeof raw !== "string") return null;
+    if (window.BitlineXpub && window.BitlineXpub.normalizeAddress) return window.BitlineXpub.normalizeAddress(raw);
+    if (/^(bc1[qpzry9x8gf2tvdw0s3jn54khce6mua7l]{11,87}|BC1[QPZRY9X8GF2TVDW0S3JN54KHCE6MUA7L]{11,87})$/.test(raw)) return raw.toLowerCase();
+    if (/^[13][1-9A-HJ-NP-Za-km-z]{25,34}$/.test(raw)) return raw;
+    return null;
   };
   B.sanitize = function (o) {
     var out = {};

@@ -18,16 +18,21 @@
     if (st.blockNotify) r.push({ t: "block" });
     return r;
   }
-  function post(path, body) { return fetch(cfg.url.replace(/\/$/, "") + path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }); }
-  function tellSw(reg, id) { var w = reg.active || navigator.serviceWorker.controller; if (w) w.postMessage({ type: "push-config", url: cfg.url, id: id }); }
+  function post(path, body, token) {
+    var headers = { "content-type": "application/json" };
+    if (token) headers.authorization = "Bearer " + token;
+    return fetch(cfg.url.replace(/\/$/, "") + path, { method: "POST", headers: headers, body: JSON.stringify(body) });
+  }
+  function tellSw(reg, p) { var w = reg.active || navigator.serviceWorker.controller; if (w && p && p.id && p.token) w.postMessage({ type: "push-config", url: cfg.url, id: p.id, token: p.token }); }
 
   var timer = null;
   function sync() {
     clearTimeout(timer);
     timer = setTimeout(function () {
-      if (!B.load().push) return;
+      var p = B.load().push;
+      if (!p || !p.token) return;
       navigator.serviceWorker.ready.then(function (reg) { return reg.pushManager.getSubscription(); }).then(function (sub) {
-        if (sub) return post("/subscribe", { subscription: sub.toJSON(), rules: rules() });
+        if (sub) return post("/subscribe", { subscription: sub.toJSON(), rules: rules() }, p.token);
       }).catch(function () {});
     }, 1500);
   }
@@ -38,15 +43,18 @@
     var box = this;
     if (!box.checked) {
       var st = B.load().push;
-      navigator.serviceWorker.ready.then(function (reg) { return reg.pushManager.getSubscription(); }).then(function (sub) { if (sub) sub.unsubscribe(); if (st) post("/unsubscribe", { id: st.id }); }).catch(function () {});
+      navigator.serviceWorker.ready.then(function (reg) { return reg.pushManager.getSubscription(); }).then(function (sub) { if (sub) sub.unsubscribe(); if (st) post("/unsubscribe", { id: st.id }, st.token); }).catch(function () {});
       B.save({ push: null }); show(); return;
     }
     Notification.requestPermission().then(function (perm) {
       if (perm !== "granted") { box.checked = false; note("Notifications are blocked for this site. Allow them in your browser's settings."); return; }
       return navigator.serviceWorker.ready.then(function (reg) {
         return reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key(cfg.publicKey) }).then(function (sub) {
-          return post("/subscribe", { subscription: sub.toJSON(), rules: rules() }).then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); }).then(function (j) {
-            B.save({ push: { id: j.id } }); tellSw(reg, j.id); show(); B.toast("Background alerts are on");
+          var prev = B.load().push;
+          return post("/subscribe", { subscription: sub.toJSON(), rules: rules() }, prev && prev.token).then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); }).then(function (j) {
+            var next = { id: j.id, token: j.token || (prev && prev.token) };
+            if (!next.token) throw new Error("Missing push token");
+            B.save({ push: next }); tellSw(reg, next); show(); B.toast("Background alerts are on");
           });
         });
       });
@@ -54,5 +62,5 @@
   });
   B.on("alertcount", sync); B.on("netalerts", sync);
   show();
-  if (B.load().push) navigator.serviceWorker.ready.then(function (reg) { tellSw(reg, B.load().push.id); });
+  if (B.load().push) navigator.serviceWorker.ready.then(function (reg) { tellSw(reg, B.load().push); });
 })();

@@ -8,6 +8,7 @@
   var GX = 0x79BE667EF9DCBBAC55A06295CE870B07029BFCDB2DCE28D959F2815B16F81798n;
   var GY = 0x483ADA7726A3C4655DA4FBFC0E1108A8FD17B448A68554199C47D08FFB10D4B8n;
 
+  // Note: BigInt EC arithmetic below is variable-time and strictly for public-key derivation (never private scalars).
   function mod(a, m) { a %= m; return a < 0n ? a + m : a; }
   function inv(a, m) { // extended Euclid
     var r0 = mod(a, m), r1 = m, s0 = 1n, s1 = 0n;
@@ -160,10 +161,11 @@
     if (PRIVATE.test(str)) return Promise.reject(privateKeyError());
     return Promise.resolve().then(function () { return b58check(str); }).then(function (b) {
       if (b.length !== 78) throw new Error("Not a valid extended key");
-      if (PRIVATE_VERSIONS[hex(b.subarray(0, 4))]) throw privateKeyError();
-      var type = VERSIONS[hex(b.subarray(0, 4))];
+      var ver = hex(b.subarray(0, 4));
+      if (PRIVATE_VERSIONS[ver] || b[45] === 0) throw privateKeyError();
+      var type = VERSIONS[ver];
       if (!type) throw new Error("Only xpub, ypub and zpub keys are supported");
-      if (as && TYPES[as]) type = as;
+      if (as && ver === "0488b21e" && TYPES[as]) type = as;
       return { type: type, chain: b.slice(13, 45), key: decompress(b.slice(45, 78)) };
     });
   }
@@ -232,8 +234,9 @@
     if (t.length > (isDesc ? MAX_DESC : MAX_KEY)) return Promise.reject(new Error("That is too long to be a wallet key"));
     return Promise.resolve().then(function () { return isDesc ? parseDescriptor(str) : parseKey(str, as); });
   }
-  // BIP32 public child derivation (non-hardened)
+  // BIP32 public child derivation (non-hardened only: 0 <= index < 2^31)
   function child(node, index) {
+    if (!Number.isInteger(index) || index < 0 || index >= 0x80000000) return Promise.reject(new Error("Invalid child index"));
     var data = concat(compress(node.key), toBytes(BigInt(index), 4));
     return hmac512(node.chain, data).then(function (I) {
       var il = toBig(I.subarray(0, 32));
@@ -248,11 +251,14 @@
   }
   function enc(str) { var o = new Uint8Array(str.length); for (var i = 0; i < str.length; i++) o[i] = str.charCodeAt(i); return o; }
   function taproot(node) { // BIP86: key-path only, no script tree
-    var a = affine(node.key), x = a[0], y = a[1] & 1n ? P - a[1] : a[1], xb = toBytes(x, 32);
+    var a = affine(node.key);
+    if (!a) return Promise.reject(new Error("Invalid public key"));
+    var x = a[0], y = a[1] & 1n ? P - a[1] : a[1], xb = toBytes(x, 32);
     return tagged("TapTweak", xb).then(function (t) {
       var tw = toBig(t);
       if (tw >= N) throw new Error("Invalid tweak");
       var q = affine(add(mul(tw, [GX, GY, 1n]), [x, y, 1n]));
+      if (!q) throw new Error("Invalid tweak");
       return bech32("bc", 1, toBytes(q[0], 32));
     });
   }
@@ -296,6 +302,78 @@
     });
   }
 
-  root.BitlineXpub = { parse: parse, descriptorChecksum: descriptorChecksum, multiScript: multiScript, multiAddress: multiAddress, child: child, addresses: addresses, toAddress: toAddress, ripemd160: ripemd160, hex: hex, b58encode: b58encode, b58decode: b58decode, compress: compress };
+  // Synchronous Bitcoin mainnet address validator: BIP173/BIP350 Bech32/Bech32m and Base58Check.
+  var SHA_K = [
+    0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,
+    0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,
+    0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,
+    0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,
+    0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,
+    0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,
+    0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,
+    0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2
+  ];
+  function sha256Sync(msg) {
+    var len = msg.length, padLen = ((len + 9 + 63) >> 6) << 6, m = new Uint8Array(padLen), i, j;
+    m.set(msg); m[len] = 0x80;
+    var bits = len * 8;
+    for (i = 0; i < 4; i++) m[padLen - 1 - i] = (bits >>> (8 * i)) & 255;
+    var H = [0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19];
+    var W = new Uint32Array(64);
+    function rotr(x, n) { return (x >>> n) | (x << (32 - n)); }
+    for (var off = 0; off < padLen; off += 64) {
+      for (i = 0; i < 16; i++) W[i] = ((m[off + 4 * i] << 24) | (m[off + 4 * i + 1] << 16) | (m[off + 4 * i + 2] << 8) | m[off + 4 * i + 3]) >>> 0;
+      for (i = 16; i < 64; i++) {
+        var s0 = (rotr(W[i - 15], 7) ^ rotr(W[i - 15], 18) ^ (W[i - 15] >>> 3)) >>> 0;
+        var s1 = (rotr(W[i - 2], 17) ^ rotr(W[i - 2], 19) ^ (W[i - 2] >>> 10)) >>> 0;
+        W[i] = (W[i - 16] + s0 + W[i - 7] + s1) >>> 0;
+      }
+      var a = H[0], b = H[1], c = H[2], d = H[3], e = H[4], f = H[5], g = H[6], h = H[7];
+      for (i = 0; i < 64; i++) {
+        var S1 = (rotr(e, 6) ^ rotr(e, 11) ^ rotr(e, 25)) >>> 0;
+        var ch = ((e & f) ^ (~e & g)) >>> 0;
+        var t1 = (h + S1 + ch + SHA_K[i] + W[i]) >>> 0;
+        var S0 = (rotr(a, 2) ^ rotr(a, 13) ^ rotr(a, 22)) >>> 0;
+        var maj = ((a & b) ^ (a & c) ^ (b & c)) >>> 0;
+        var t2 = (S0 + maj) >>> 0;
+        h = g; g = f; f = e; e = (d + t1) >>> 0; d = c; c = b; b = a; a = (t1 + t2) >>> 0;
+      }
+      H[0] = (H[0] + a) >>> 0; H[1] = (H[1] + b) >>> 0; H[2] = (H[2] + c) >>> 0; H[3] = (H[3] + d) >>> 0;
+      H[4] = (H[4] + e) >>> 0; H[5] = (H[5] + f) >>> 0; H[6] = (H[6] + g) >>> 0; H[7] = (H[7] + h) >>> 0;
+    }
+    var out = new Uint8Array(32);
+    for (i = 0; i < 8; i++) for (j = 0; j < 4; j++) out[4 * i + j] = (H[i] >>> (24 - 8 * j)) & 255;
+    return out;
+  }
+  function normalizeAddress(raw) {
+    if (typeof raw !== "string" || raw.length < 14 || raw.length > 90) return null;
+    if (/^(bc1|BC1)/.test(raw)) {
+      if (raw !== raw.toLowerCase() && raw !== raw.toUpperCase()) return null;
+      var s = raw.toLowerCase(), rest = s.slice(3), data = [], i;
+      if (rest.length < 7) return null;
+      for (i = 0; i < rest.length; i++) { var v = BECH.indexOf(rest[i]); if (v < 0) return null; data.push(v); }
+      var ver = data[0];
+      if (ver > 16) return null;
+      if (polymod([3, 3, 0, 2, 3].concat(data)) !== (ver === 0 ? 1 : 0x2bc830a3)) return null;
+      var prog5 = data.slice(1, -6), acc = 0, bits = 0, progLen = 0;
+      for (i = 0; i < prog5.length; i++) { acc = (acc << 5) | prog5[i]; bits += 5; while (bits >= 8) { bits -= 8; progLen++; } }
+      if (bits >= 5 || (acc & ((1 << bits) - 1)) !== 0) return null;
+      if (progLen < 2 || progLen > 40) return null;
+      if (ver === 0 && progLen !== 20 && progLen !== 32) return null;
+      if (ver === 1 && progLen !== 32) return null;
+      return s;
+    }
+    if (/^[13][1-9A-HJ-NP-Za-km-z]{25,34}$/.test(raw)) {
+      var bytes; try { bytes = b58decode(raw); } catch (e) { return null; }
+      if (bytes.length !== 25) return null;
+      if ((raw[0] === "1" && bytes[0] !== 0) || (raw[0] === "3" && bytes[0] !== 5)) return null;
+      var chk = sha256Sync(sha256Sync(bytes.subarray(0, 21)));
+      for (var k = 0; k < 4; k++) if (chk[k] !== bytes[21 + k]) return null;
+      return raw;
+    }
+    return null;
+  }
+
+  root.BitlineXpub = { parse: parse, descriptorChecksum: descriptorChecksum, multiScript: multiScript, multiAddress: multiAddress, child: child, addresses: addresses, toAddress: toAddress, ripemd160: ripemd160, hex: hex, b58encode: b58encode, b58decode: b58decode, compress: compress, normalizeAddress: normalizeAddress };
   if (typeof module !== "undefined") module.exports = root.BitlineXpub;
 })(typeof window !== "undefined" ? window : globalThis);

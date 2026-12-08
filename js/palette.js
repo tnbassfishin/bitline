@@ -8,7 +8,7 @@
     var out = [], t = q.trim(), raw = t.replace(/[,\s]/g, "");
     if (/^\d{1,8}$/.test(raw)) out.push({ label: "Open block " + Number(raw).toLocaleString(), hint: "Search", run: function () { B.go("blocks"); B.search(raw); } });
     else if (/^[0-9a-fA-F]{64}$/.test(raw)) out.push({ label: "Look up " + raw.slice(0, 12) + "…", hint: "Block or transaction", run: function () { B.go("blocks"); B.search(raw); } });
-    else if (/^(bc1|BC1)[0-9a-zA-Z]{11,87}$/.test(raw) || /^[13][a-km-zA-HJ-NP-Z1-9]{25,34}$/.test(raw)) out.push({ label: "Look up address " + raw.slice(0, 12) + "…", hint: "Address", run: function () { B.go("blocks"); B.search(raw); } });
+    else if (B.normalizeAddress(raw)) out.push({ label: "Look up address " + raw.slice(0, 12) + "…", hint: "Address", run: function () { B.go("blocks"); B.search(raw); } });
     var pages = [["overview", "Overview"], ["timechain", "Timechain"], ["market", "Market"], ["blocks", "Blocks"], ["mempool", "Mempool"], ["charts", "Charts"], ["portfolio", "Portfolio"], ["calc", "Calculators"]];
     pages.forEach(function (p) { out.push({ label: p[1], hint: "Page", run: function () { B.go(p[0]); } }); });
     (B.chartList || []).forEach(function (c) { out.push({ label: c.title + " chart", hint: "Chart", run: function () { B.routes.chart(c.id); } }); });

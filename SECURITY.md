@@ -16,7 +16,14 @@ What does leave the browser:
   IP address.
 - Addresses added to the watchlist, and the addresses derived from a wallet
   key, are looked up on mempool.space, which can therefore link them to the
-  visitor. Private keys (xprv, yprv, zprv) are refused.
+  visitor. Private keys (xprv, yprv, zprv, WIF) are refused and cleared.
 - Push alerts, if the visitor turns them on, register the browser's push
   endpoint and the alert rules with the Cloudflare Worker the site owner
-  deploys. Nothing else is sent to it.
+  deploys. If you turn on background alerts for a followed wallet, up to 13
+  of its derived addresses are included in those alert rules. Nothing else is
+  sent to it.
+
+Deployment note: if you self-host Bitline and store xpubs or portfolio data,
+serve it from its own dedicated domain or subdomain rather than a shared
+`<user>.github.io` origin, because browsers share `localStorage` across every
+path on the same origin.

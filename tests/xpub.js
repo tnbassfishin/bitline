@@ -83,6 +83,33 @@ const enc = s => new TextEncoder().encode(s);
   const orig = `wsh(sortedmulti(1,[d34db33f/48h/0h/0h/2h]${dz}/<0;1>/*,[a0b1c2d3/48'/0'/0'/2']${dx}/0/*))`;
   const withOrigin = await X.parse(orig + "#" + X.descriptorChecksum(orig));
   checks.push(["key origins are read past and give the same addresses", (await X.addresses(withOrigin, 0, 0, 1))[0].address === (await X.addresses(d1, 0, 0, 1))[0].address]);
+
+  // Additional audit regressions
+  const zAsTr = await X.parse(dz, "p2tr");
+  checks.push(["zpub ignores plain-xpub address-type override", zAsTr.type === "p2wpkh"]);
+  const yAsTr = await X.parse("ypub6Ww3ibxVfGzLrAH1PNcjyAWenMTbbAosGNB6VvmSEgytSER9azLDWCxoJwW7Ke7icmizBMXrzBx9979FfaHxHcrArf3zbeJJJUZPf663zsP", "p2tr");
+  checks.push(["ypub ignores plain-xpub address-type override", yAsTr.type === "p2sh-p2wpkh"]);
+  const customPriv = withVersion("019d9cfe"); // unknown version bytes with b[45] === 0x00
+  let cpErr = null; try { await X.parse(customPriv); } catch (e) { cpErr = e; }
+  checks.push(["extended private key with unlisted version (0x00 prefix) triggers privateKey warning", !!(cpErr && cpErr.privateKey)]);
+  let idxBad = true;
+  for (const badIdx of [-1, 1.5, 0x80000000, 0xffffffff]) {
+    let rejected = false;
+    try { await X.child(z, badIdx); } catch (e) { rejected = /Invalid child index/.test(e.message); }
+    if (!rejected) idxBad = false;
+  }
+  checks.push(["child() rejects negative, non-integer, and hardened indices", idxBad]);
+  checks.push(["normalizeAddress validates checksums and rejects malformed addresses",
+    X.normalizeAddress("bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq") === "bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq" &&
+    X.normalizeAddress("BC1QAR0SRRR7XFKVY5L643LYDNW9RE59GTZZWF5MDQ") === "bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq" &&
+    X.normalizeAddress("1LqBGSKuX5yYUonjxT5qGfpUsXKYYWeabA") === "1LqBGSKuX5yYUonjxT5qGfpUsXKYYWeabA" &&
+    X.normalizeAddress("bc1p5cyxnuxmeuwuvkwfem96lqzszd02n6xdcjrs20cac6yqjjwudpxqkedrcr") === "bc1p5cyxnuxmeuwuvkwfem96lqzszd02n6xdcjrs20cac6yqjjwudpxqkedrcr" &&
+    !X.normalizeAddress("bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdr") &&
+    !X.normalizeAddress("Bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq") &&
+    !X.normalizeAddress("1LqBGSKuX5yYUonjxT5qGfpUsXKYYWeabB") &&
+    !X.normalizeAddress("1OlI00000000000000000000000000000")
+  ]);
+
   let bad = 0;
   checks.forEach(([n, ok]) => { console.log((ok ? "ok   " : "FAIL ") + n); if (!ok) bad++; });
   process.exit(bad ? 1 : 0);

@@ -83,6 +83,8 @@
         '</section>' +
       '</div>' +
     '</div>' +
+    '<div class="sec"><div class="sec-head"><h2 class="section-title">Post-halving cycle comparison</h2><span class="muted">Price multiple vs. halving day (1.0×) on a log scale</span></div>' +
+      '<section class="card" id="tcCycleCard"><div class="tc-cyc-wrap" id="tcCycleBody"><div class="empty">Loading historical cycle data…</div></div></section></div>' +
     '<div class="sec"><div class="sec-head"><h2 class="section-title">Halvings</h2><span class="muted">Every 210,000 blocks the reward for mining a block is cut in half</span></div>' +
       '<section class="card"><table class="table" id="halvings"><thead><tr><th>Era</th><th class="r">Starts at block</th><th>Date</th><th class="r">Block reward</th><th class="r">Bitcoin issued at the start</th></tr></thead><tbody></tbody></table></section></div>' +
     '<div class="sec"><div class="sec-head"><h2 class="section-title">Supply milestones</h2></div><div class="tiles" id="miles"></div></div>' +
@@ -372,12 +374,135 @@
     var it = e.target.closest("[data-h]"); if (it) { e.preventDefault(); select(+it.dataset.h); root.scrollTo({ top: 0, behavior: "smooth" }); }
   });
 
+  // ── Post-halving cycle comparison ──
+  var CYCLES = [
+    { era: 2, label: "Era 2 (2012)", cls: "cyc-e2", t0: utc(2012, 11, 28), t1: utc(2016, 7, 9), anchor: 12.35, fallback: [[0, 1], [133, 18.6], [220, 6.1], [367, 91.5], [550, 47.0], [780, 17.4], [1080, 29.1], [1319, 52.6]] },
+    { era: 3, label: "Era 3 (2016)", cls: "cyc-e3", t0: utc(2016, 7, 9), t1: utc(2020, 5, 11), anchor: 650.63, fallback: [[0, 1], [180, 1.48], [365, 3.87], [526, 30.0], [720, 9.53], [889, 4.96], [1082, 19.4], [1343, 7.68], [1402, 13.2]] },
+    { era: 4, label: "Era 4 (2020)", cls: "cyc-e4", t0: utc(2020, 5, 11), t1: utc(2024, 4, 20), anchor: 8601, fallback: [[0, 1], [180, 1.79], [338, 7.38], [436, 3.46], [548, 7.86], [770, 2.21], [924, 1.83], [1140, 3.53], [1403, 8.50], [1440, 7.42]] },
+    { era: 5, label: "Era 5 (2024)", cls: "cyc-e5", t0: utc(2024, 4, 20), t1: null, anchor: 63850, fallback: null }
+  ];
+  function sampleCycle(pts, maxN) {
+    if (pts.length <= maxN) return pts;
+    var peakIdx = 0;
+    for (var i = 1; i < pts.length; i++) if (pts[i][1] > pts[peakIdx][1]) peakIdx = i;
+    var out = [], step = (pts.length - 1) / (maxN - 1);
+    for (var k = 0; k < maxN; k++) out.push(pts[Math.round(k * step)]);
+    if (out.every(function (p) { return p[0] !== pts[peakIdx][0]; })) {
+      out.push(pts[peakIdx]);
+      out.sort(function (a, b) { return a[0] - b[0]; });
+    }
+    return out;
+  }
+  function interpAt(pts, day) {
+    if (!pts.length) return null;
+    if (day <= pts[0][0]) return pts[0][1];
+    if (day >= pts[pts.length - 1][0]) return pts[pts.length - 1][1];
+    for (var i = 1; i < pts.length; i++) {
+      if (pts[i][0] >= day) {
+        var a = pts[i - 1], b = pts[i], f = (day - a[0]) / (b[0] - a[0] || 1);
+        return a[1] + f * (b[1] - a[1]);
+      }
+    }
+    return pts[pts.length - 1][1];
+  }
+  function fmtMult(v) {
+    if (!(v > 0)) return "—";
+    return (v >= 10 ? v.toFixed(1) : v.toFixed(2)) + "×";
+  }
+  function renderCycle() {
+    var body = $("tcCycleBody");
+    if (!body) return;
+    var hist = (S && S.history) || [], nowSec = Date.now() / 1000, spot = B.spot ? B.spot() : 0;
+    var dayNow = Math.max(0, Math.min(1460, Math.floor((nowSec - CYCLES[3].t0) / DAY)));
+    var series = CYCLES.map(function (c) {
+      var endT = c.t1 || nowSec, base = c.anchor;
+      if (hist.length && hist[0][0] <= c.t0 + 5 * DAY) {
+        var p0 = S.priceAt(c.t0);
+        if (p0 > 0) base = p0;
+      }
+      var pts = [];
+      for (var i = 0; i < hist.length; i++) {
+        var t = hist[i][0], p = hist[i][1];
+        if (t >= c.t0 && t <= endT && p > 0) {
+          var d = (t - c.t0) / DAY;
+          if (d <= 1460) pts.push([d, p / base]);
+        }
+      }
+      if (!c.t1 && spot > 0) {
+        var dLive = Math.min(1460, Math.max(0, (nowSec - c.t0) / DAY));
+        if (!pts.length || dLive > pts[pts.length - 1][0] + 0.25) pts.push([dLive, spot / base]);
+        else pts[pts.length - 1] = [dLive, spot / base];
+        if (pts.length === 1 && dLive > 1) pts.unshift([0, 1]);
+      }
+      var liveData = pts.length >= 2;
+      if (!liveData && c.fallback) pts = c.fallback.slice();
+      var peak = pts.reduce(function (m, p) { return p[1] > m[1] ? p : m; }, [0, 0]);
+      return { c: c, base: base, pts: sampleCycle(pts, 120), raw: pts, peak: peak, live: liveData };
+    });
+
+    var maxMult = 100;
+    series.forEach(function (s) { if (s.peak[1] > maxMult) maxMult = s.peak[1]; });
+    var W = 720, H = 248, padL = 44, padR = 16, padT = 16, padB = 26;
+    var minY = 0.5, maxY = Math.max(100, maxMult * 1.12);
+    var logMin = Math.log10(minY), logSpan = Math.log10(maxY) - logMin;
+    function sx(d) { return padL + (Math.max(0, Math.min(1460, d)) / 1460) * (W - padL - padR); }
+    function sy(v) {
+      var lv = Math.log10(Math.max(minY, v));
+      return padT + (1 - (lv - logMin) / logSpan) * (H - padT - padB);
+    }
+
+    var grid = "";
+    [1, 3, 10, 30, 100].forEach(function (v) {
+      if (v > maxY) return;
+      var y = sy(v).toFixed(1);
+      grid += '<line x1="' + padL + '" y1="' + y + '" x2="' + (W - padR) + '" y2="' + y + '" class="' + (v === 1 ? "tc-cyc-base" : "tc-cyc-grid") + '"/>' +
+        '<text x="' + (padL - 6) + '" y="' + (+y + 3.5).toFixed(1) + '" text-anchor="end" class="tc-cyc-lbl">' + v + '×</text>';
+    });
+    [[0, "Halving"], [365, "1y"], [730, "2y"], [1095, "3y"], [1460, "4y"]].forEach(function (tk) {
+      var x = sx(tk[0]).toFixed(1);
+      grid += '<line x1="' + x + '" y1="' + padT + '" x2="' + x + '" y2="' + (H - padB) + '" class="tc-cyc-grid"/>' +
+        '<text x="' + x + '" y="' + (H - 8) + '" text-anchor="' + (tk[0] === 0 ? "start" : tk[0] === 1460 ? "end" : "middle") + '" class="tc-cyc-lbl">' + tk[1] + '</text>';
+    });
+
+    var xNow = sx(dayNow).toFixed(1);
+    var nowGuide = '<line x1="' + xNow + '" y1="' + padT + '" x2="' + xNow + '" y2="' + (H - padB) + '" class="tc-cyc-now"/>';
+    var paths = "", dot = "";
+    series.forEach(function (s) {
+      if (s.pts.length < 2) return;
+      var d = s.pts.map(function (p, idx) { return (idx ? "L" : "M") + sx(p[0]).toFixed(1) + " " + sy(p[1]).toFixed(1); }).join(" ");
+      paths += '<path class="tc-cyc-line ' + s.c.cls + '" d="' + d + '"><title>' + esc(s.c.label) + ' · peak ' + fmtMult(s.peak[1]) + '</title></path>';
+      if (s.c.era === 5) {
+        var last = s.pts[s.pts.length - 1];
+        dot = '<circle class="tc-cyc-dot" cx="' + sx(last[0]).toFixed(1) + '" cy="' + sy(last[1]).toFixed(1) + '" r="4"/>';
+      }
+    });
+
+    var legend = '<div class="tc-cyc-head"><div class="tc-cyc-key">' +
+      series.map(function (s) { return '<span><i class="' + s.c.cls + '"></i>' + esc(s.c.label) + '</span>'; }).join("") +
+      '</div><span class="muted">Day ' + F.int(dayNow) + ' of Era 5</span></div>';
+    var kpis = '<div class="tc-cyc-kpis">' + series.slice().reverse().map(function (s) {
+      var isNow = s.c.era === 5;
+      var atNow = isNow ? (s.raw.length ? s.raw[s.raw.length - 1][1] : null) : interpAt(s.raw, dayNow);
+      var sub = isNow
+        ? "Halving " + F.usd0(s.base) + " · peak " + fmtMult(s.peak[1])
+        : "Peak " + fmtMult(s.peak[1]) + " (Day " + F.int(Math.round(s.peak[0])) + ")";
+      return '<div class="tc-cyc-kpi"><div class="k-h"><i class="' + s.c.cls + '"></i>' +
+        esc(isNow ? "Era 5 · Day " + F.int(dayNow) : "Era " + s.c.era + " at Day " + F.int(dayNow)) +
+        '</div><b>' + fmtMult(atNow) + '</b><span>' + esc(sub) + '</span></div>';
+    }).join("") + '</div>';
+
+    body.innerHTML = legend +
+      '<svg class="tc-cyc-svg" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Post-halving cycle price multiples normalized to halving day">' +
+        grid + nowGuide + paths + dot +
+      '</svg>' + kpis;
+  }
+
   // ── Live updates ──
   var built = false;
   function full() {
     if (!B.tip) return;
     if (!built) { drawTicks(); renderHistory(); built = true; }
-    drawMarks(); renderTables(); renderOtd(); show();
+    drawMarks(); renderTables(); renderOtd(); renderCycle(); show();
   }
   B.on("chain", function (part) {
     if (part !== "blocks" || B.view !== "timechain") return;
@@ -385,7 +510,8 @@
     if (selected == null) show(); else { $("tcSlider").max = tipH(); $("tcMode").textContent = F.int(tipH() - selected) + " blocks ago"; }
   });
   B.on("day", function () { if (B.view === "timechain" && selected == null) drawDay(); });
-  B.on("stats", function (p) { if (p === "history" && B.view === "timechain") show(); });
+  B.on("stats", function (p) { if (p === "history" && B.view === "timechain") { show(); renderCycle(); } });
+  B.on("price", function () { if (B.view === "timechain") renderCycle(); });
   B.on("view", function (v) { if (v === "timechain") full(); });
   setInterval(function () { if (B.view === "timechain" && !document.hidden && selected == null) drawDay(); }, 30000);
   setInterval(function () { if (B.view === "timechain" && !document.hidden) paintAgo(); }, 15000);

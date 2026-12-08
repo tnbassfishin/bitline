@@ -2,7 +2,7 @@
   "id": "./",
   "name": "Bitline",
   "short_name": "Bitline",
-  "description": "A live Bitcoin dashboard: price, blocks, mempool, fees, mining and charts.",
+  "description": "A live Bitcoin chronometer ledger: multi-exchange markets, 144 charts, mempool, Lightning, institutional flows, portfolio and offline tx/PSBT tools.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
@@ -13,6 +13,11 @@
     { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
     { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" },
     { "src": "icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "screenshots": [
+    { "src": "docs/screenshots/dashboard.png", "sizes": "1440x900", "type": "image/png", "form_factor": "wide", "label": "Bitline Broadsheet Dashboard" },
+    { "src": "docs/screenshots/market.png", "sizes": "1440x1020", "type": "image/png", "form_factor": "wide", "label": "Multi-Exchange Market Terminal" },
+    { "src": "docs/screenshots/phone.png", "sizes": "390x844", "type": "image/png", "form_factor": "narrow", "label": "Bitline Mobile Dashboard" }
   ],
   "shortcuts": [
     { "name": "Block Clock", "short_name": "Clock", "url": "./#/clock", "icons": [{ "src": "icon-192.png", "sizes": "192x192", "type": "image/png" }] },

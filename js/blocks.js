@@ -416,7 +416,8 @@
       '<div class="fields">' +
       field("Total received", F.btc(c.funded_txo_sum, 4)) + field("Total sent", F.btc(c.spent_txo_sum, 4)) +
       field("Transactions", F.int(c.tx_count + m.tx_count)) + field("Unspent outputs", F.int(c.funded_txo_count - c.spent_txo_count)) + '</div>' +
-      '<div class="hash"><code class="selectable">' + esc(a) + '</code><button class="btn icon" type="button" data-copy="' + esc(a) + '" aria-label="Copy address"><svg><use href="#i-copy"/></svg></button></div>' +
+      '<div class="hash"><code class="selectable">' + esc(a) + '</code><button class="btn icon" type="button" data-qr="' + esc("bitcoin:" + a) + '" aria-label="Show QR code" title="Show QR code"><svg><use href="#i-qr"/></svg></button><button class="btn icon" type="button" data-copy="' + esc(a) + '" aria-label="Copy address"><svg><use href="#i-copy"/></svg></button></div>' +
+      '<div id="detQrBox" class="qr-inline" hidden></div>' +
       (rows ? '<div class="sec-head" data-s="margin-top:14px"><h2 class="section-title">Latest transactions</h2></div><div class="atxs">' + rows + '</div>' : "") +
       '<div class="sheet-actions"><button class="btn" type="button" data-watch-addr="' + esc(a) + '">Notify on new activity</button><span class="tb-space"></span>' + explorerLink("/address/" + encodeURIComponent(a)) + '</div>';
     B.openSheet("detail");
@@ -439,6 +440,7 @@
     var socks = String(n.sockets || "").split(",").filter(Boolean);
     var hasTor = socks.some(function (s) { return /\.onion/i.test(s); });
     var hasClear = socks.some(function (s) { return !/\.onion/i.test(s); });
+    var lnUri = pk ? (socks[0] ? pk + "@" + socks[0].trim() : pk) : "";
     $("detailBody").innerHTML = '<div class="big-h">' + esc(n.alias || pk.slice(0, 14) || "Unnamed node") + '</div>' +
       '<div class="muted">' + (loc ? esc(loc) + ' · ' : '') + (hasTor && hasClear ? "Clearnet + Tor" : hasTor ? "Tor only" : hasClear ? "Clearnet" : "Public Lightning node") + '</div>' +
       '<div class="fields">' +
@@ -449,7 +451,7 @@
       (n.updated_at ? field("Last update", esc(F.ago(n.updated_at))) : "") +
       (n.as_organization ? field("Network / ISP", esc(n.as_organization)) : "") +
       '</div>' +
-      (pk ? '<div class="hash"><code class="selectable">' + esc(pk) + '</code><button class="btn icon" type="button" data-copy="' + esc(pk) + '" aria-label="Copy node public key"><svg><use href="#i-copy"/></svg></button></div>' : '') +
+      (pk ? '<div class="hash"><code class="selectable">' + esc(pk) + '</code><button class="btn icon" type="button" data-qr="' + esc(lnUri) + '" aria-label="Show node URI QR code" title="Show node QR code"><svg><use href="#i-qr"/></svg></button><button class="btn icon" type="button" data-copy="' + esc(pk) + '" aria-label="Copy node public key"><svg><use href="#i-copy"/></svg></button></div><div id="detQrBox" class="qr-inline" hidden></div>' : '') +
       (pk ? '<div class="sec-head" data-s="margin-top:14px"><h2 class="section-title">Largest open channels</h2><span class="muted" id="lnChNote">Loading…</span></div><div class="atxs" id="lnChList"></div>' : '') +
       '<div class="sheet-actions"><span class="tb-space"></span>' + (pk ? explorerLink("/lightning/node/" + encodeURIComponent(pk)) : '') + '</div>';
     B.openSheet("detail");
@@ -595,6 +597,26 @@
   $("detailBody").addEventListener("click", function (e) {
     var c = e.target.closest("[data-copy]");
     if (c) { B.copy(c.dataset.copy); return; }
+    var qr = e.target.closest("[data-qr]");
+    if (qr && B.qrSvg) {
+      var qbox = $("detQrBox");
+      if (qbox) {
+        if (!qbox.hidden && qbox.dataset.val === qr.dataset.qr) {
+          qbox.hidden = true;
+          qr.setAttribute("aria-pressed", "false");
+        } else {
+          try {
+            qbox.innerHTML = B.qrSvg(qr.dataset.qr, "QR code") + '<div class="muted">' + esc(qr.dataset.qr) + '</div>';
+            qbox.dataset.val = qr.dataset.qr;
+            qbox.hidden = false;
+            qr.setAttribute("aria-pressed", "true");
+          } catch (err) {
+            B.toast(err && err.message || "Value too long for QR code.");
+          }
+        }
+      }
+      return;
+    }
     var wt = e.target.closest("[data-watch-tx]");
     if (wt) { B.watch.tx(wt.dataset.watchTx); return; }
     var wa = e.target.closest("[data-watch-addr]");

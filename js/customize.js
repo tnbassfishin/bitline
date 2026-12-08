@@ -159,9 +159,17 @@
     hidden = (o.hide || "").split("+").filter(function (x) { return x.length <= 60 && /^(tile-[a-z0-9]+|sec:[^+]{1,56})$/i.test(x); }).slice(0, 200);
     applyAccent(); applyHidden(); B.setHash("overview");
   };
+  function shareLookUrl() {
+    return location.origin + location.pathname + "#/overview/" + encodeURIComponent("accent=" + accent + ";hide=" + hidden.join("+"));
+  }
   $("czShare").addEventListener("click", function () {
-    var url = location.origin + location.pathname + "#/overview/" + encodeURIComponent("accent=" + accent + ";hide=" + hidden.join("+"));
+    var url = shareLookUrl();
     (navigator.clipboard && navigator.clipboard.writeText ? navigator.clipboard.writeText(url) : Promise.reject()).then(function () { B.toast("Link copied"); }, function () { window.prompt("Copy this link", url); });
+  });
+  if ($("czQr")) $("czQr").addEventListener("click", function () {
+    if (!B.openQr) return;
+    B.closeSheet();
+    setTimeout(function () { B.openQr("Scan to open this look", shareLookUrl(), "Opens Bitline on another device with your accent & layout"); }, 40);
   });
 
   // Backup: plain JSON or WebCrypto PBKDF2-SHA256 + AES-256-GCM passphrase-encrypted backup

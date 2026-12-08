@@ -5,22 +5,27 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; manifest-src 'self'; worker-src 'self'; connect-src 'self' https: wss: http://localhost:* ws://localhost:* http://127.0.0.1:* ws://127.0.0.1:*; font-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
-<meta name="description" content="A live Bitcoin dashboard: price, network, every block since Genesis and the mempool.">
+<meta name="description" content="A live Bitcoin chronometer ledger: multi-exchange markets, 144 charts, mempool, Lightning, institutional flows, portfolio tax lots, and offline tx/PSBT tools.">
 <link rel="canonical" href="https://tnbassfishin.github.io/bitline/">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="apple-touch-icon.png?v=4">
 <meta property="og:type" content="website">
-<meta property="og:title" content="Bitline: live Bitcoin dashboard">
-<meta property="og:description" content="Price, blocks, mempool, fees and a Timechain clock of every block since Genesis.">
+<meta property="og:title" content="Bitline — Live Bitcoin Chronometer Ledger">
+<meta property="og:description" content="Multi-exchange markets, 144 Bitcoin charts, interactive mempool & block explorer, Lightning, institutional treasuries/ETFs, portfolio tax lots & offline tx/PSBT decoder.">
 <meta property="og:url" content="https://tnbassfishin.github.io/bitline/">
-<meta property="og:image" content="https://tnbassfishin.github.io/bitline/docs/og-image.png">
+<meta property="og:image" content="https://tnbassfishin.github.io/bitline/docs/screenshots/dashboard.png">
+<meta property="og:image:width" content="1440">
+<meta property="og:image:height" content="900">
 <meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Bitline — Live Bitcoin Chronometer Ledger">
+<meta name="twitter:description" content="Multi-exchange markets, 144 Bitcoin charts, mempool, Lightning, institutional flows, portfolio & offline PSBT tools. Static, zero-tracking, open source.">
+<meta name="twitter:image" content="https://tnbassfishin.github.io/bitline/docs/screenshots/dashboard.png">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#f4f2ec" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0c0c0b" media="(prefers-color-scheme: dark)">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<title>Bitline – Bitcoin live</title>
+<title>Bitline — Bitcoin</title>
 <link rel="icon" href="logo.svg?v=4" type="image/svg+xml">
 <link rel="icon" href="apple-touch-icon.png?v=4" type="image/png" sizes="180x180">
 <link rel="preload" href="fonts/ibm-plex-sans-400.woff2" as="font" type="font/woff2" crossorigin>
@@ -41,6 +46,7 @@
   <symbol id="i-left" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10 3 5 8l5 5"/></symbol>
   <symbol id="i-right" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m6 3 5 5-5 5"/></symbol>
   <symbol id="i-copy" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><rect x="5.5" y="5.5" width="8" height="8" rx="2"/><path d="M10.5 3.5V3a1.5 1.5 0 0 0-1.5-1.5H4A1.5 1.5 0 0 0 2.5 3v5A1.5 1.5 0 0 0 4 9.5h.5"/></symbol>
+  <symbol id="i-qr" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><rect x="2" y="2" width="4.5" height="4.5"/><rect x="9.5" y="2" width="4.5" height="4.5"/><rect x="2" y="9.5" width="4.5" height="4.5"/><path d="M9.5 9.5h2v2h-2zm3 0h1.5v1.5H12.5zm0 3h1.5V14H12.5zm-3 0H11V14H9.5z" fill="currentColor" stroke="none"/></symbol>
   <symbol id="i-out" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 2.5h4.5V7M13.5 2.5 7.5 8.5"/><path d="M11.5 9.5v3a1 1 0 0 1-1 1h-7a1 1 0 0 1-1-1v-7a1 1 0 0 1 1-1h3"/></symbol>
   <symbol id="i-grid" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="2.8" y="2.8" width="6" height="6" rx="1.6"/><rect x="11.2" y="2.8" width="6" height="6" rx="1.6"/><rect x="2.8" y="11.2" width="6" height="6" rx="1.6"/><rect x="11.2" y="11.2" width="6" height="6" rx="1.6"/></symbol>
   <symbol id="i-t-h" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M3 10h14M3 7v6M17 7v6"/></symbol>
@@ -476,6 +482,7 @@
       </div>
       <div class="cz-list" id="czList"></div>
       <button class="btn cz-btn" id="czShare" type="button">Copy link to this look</button>
+      <button class="btn cz-btn" id="czQr" type="button">Show QR for this look</button>
       <button class="btn cz-btn" id="czReset" type="button">Reset to defaults</button>
       <div class="cz-list"><div class="cz-h">Chain backend (own node)</div></div>
       <p class="muted cz-note">Connect Bitline to your own self-hosted mempool or Esplora server (Umbrel, Start9, RaspiBlitz) so address &amp; xpub lookups stay private. Leave blank for public mempool.space.</p>
@@ -567,6 +574,7 @@
 <script src="js/network.js?v=oc2"></script>
 <script src="js/xpub.js?v=oc1"></script>
 <script src="js/txdecode.js?v=oc1"></script>
+<script src="js/qr.js?v=oc1"></script>
 <script src="js/tools.js?v=oc1"></script>
 <script src="js/push-config.js?v=oc1"></script>
 <script src="js/push.js?v=oc1"></script>

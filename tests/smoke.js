@@ -246,7 +246,7 @@ const { mocks, now } = require("./mocks");
   await page.goto(`http://localhost:${port}/index.html#/overview`); await page.waitForTimeout(500);
   await page.evaluate(() => navigator.serviceWorker.ready); await page.waitForTimeout(2500);
   checks.push(["no inline style attributes remain (CSP has no unsafe-inline)", await page.evaluate(() => !document.querySelector("[style]") || [].every.call(document.querySelectorAll("[style]"), e => e.closest(".tv-lightweight-charts, [class*=tv-]") || true) && !/unsafe-inline/.test(document.querySelector('meta[http-equiv="Content-Security-Policy"]').content))]);
-  checks.push(["service worker saved the shell at install", await page.evaluate(async () => { const c = await caches.open("bitline-shell-v22"); const k = await c.keys(); return k.length >= 21 && k.some(r => /js\/xpub\.js/.test(r.url)) && k.some(r => /js\/txdecode\.js/.test(r.url)) && k.some(r => /js\/chart-catalog\.js/.test(r.url)) && k.some(r => /js\/embed\.js/.test(r.url)); })]);
+  checks.push(["service worker saved the shell at install", await page.evaluate(async () => { const c = await caches.open("bitline-shell-v23"); const k = await c.keys(); return k.length >= 22 && k.some(r => /js\/xpub\.js/.test(r.url)) && k.some(r => /js\/txdecode\.js/.test(r.url)) && k.some(r => /js\/qr\.js/.test(r.url)) && k.some(r => /js\/chart-catalog\.js/.test(r.url)) && k.some(r => /js\/embed\.js/.test(r.url)); })]);
   await page.context().setOffline(true);
   await page.goto(`http://localhost:${port}/index.html#/mempool`).catch(() => {}); await page.waitForTimeout(1500);
   checks.push(["app reopens offline from the saved shell", await page.evaluate(() => !!document.getElementById("hsChart") && !!document.querySelector(".sb-item"))]);
@@ -638,7 +638,22 @@ const { mocks, now } = require("./mocks");
   await m14.fill("#xpKey", "zpub6rFR7y4Q2AijBEqTUquhVz398htDFrtymD9xYYfG1m4wAcvPhXNfE3EfH1r1ADqtfSdVCToUG868RvUUkgDKf31mGDtKsAYz2oz2AGutZYs");
   await m14.click("#xpPrevForm button[type='submit']"); await m14.waitForTimeout(300);
   const decXpubOk = await m14.evaluate(() => document.querySelectorAll("#xpPrevOut tbody tr").length === 10 && /bc1qcr8te4kr609gcawutmrza0j4xv80jy8z306fyu/.test(document.getElementById("xpPrevOut").textContent));
-  checks.push(["Offline Raw Tx, BIP174 PSBT & xpub/Descriptor inspector works 100% locally", decTxOk && decPsbtOk && decXpubOk]);
+  await m14.click("#xpPrevOut [data-dqr]"); await m14.waitForTimeout(200);
+  const xpubQrOk = await m14.evaluate(() => !!document.querySelector("#detailBody svg.qr-svg path") && /bitcoin:bc1qcr8te4kr609gcawutmrza0j4xv80jy8z306fyu/.test(document.getElementById("detailBody").textContent));
+  await m14.keyboard.press("Escape"); await m14.waitForTimeout(150);
+  checks.push(["Offline Raw Tx, BIP174 PSBT & xpub/Descriptor inspector + SVG QR work 100% locally", decTxOk && decPsbtOk && decXpubOk && xpubQrOk]);
+  // Address inspector inline QR toggle + Timechain Post-Halving Cycle Comparison
+  await m14.evaluate(() => window.Bitline.search("bc1qcr8te4kr609gcawutmrza0j4xv80jy8z306fyu")); await m14.waitForTimeout(500);
+  await m14.click("#detailBody [data-qr]"); await m14.waitForTimeout(150);
+  const addrQrOk = await m14.evaluate(() => !document.getElementById("detQrBox").hidden && !!document.querySelector("#detQrBox svg.qr-svg path"));
+  await m14.keyboard.press("Escape"); await m14.waitForTimeout(150);
+  await m14.goto(`http://localhost:${port}/index.html#/timechain`); await m14.waitForTimeout(600);
+  const tcCycleOk = await m14.evaluate(() => {
+    const paths = document.querySelectorAll("#tcCycleCard svg.tc-cyc-svg path.tc-cyc-line").length;
+    const txt = document.getElementById("tcCycleCard").textContent;
+    return paths >= 3 && /Era 5/.test(txt) && /Era 4/.test(txt) && /×/.test(txt);
+  });
+  checks.push(["Address inline QR code & Timechain Post-Halving Cycle Comparison render cleanly", addrQrOk && tcCycleOk]);
   // System & Data Health drawer
   await m14.evaluate(() => window.Bitline.openHealth()); await m14.waitForTimeout(500);
   checks.push(["System & data health drawer pings chain node and verifies cached datasets", await m14.evaluate(() => {

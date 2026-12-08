@@ -1035,9 +1035,9 @@
     window.BitlineXpub.parse(clean, ty).then(function (node) {
       var branch = node.recvOnly ? 0 : ch;
       return window.BitlineXpub.addresses(node, branch, 0, 10).then(function (list) {
-        $("xpPrevOut").innerHTML = '<div class="tbl-x"><table class="table"><thead><tr><th>Path</th><th>Address</th><th class="r">Copy</th></tr></thead><tbody>' +
+        $("xpPrevOut").innerHTML = '<div class="tbl-x"><table class="table"><thead><tr><th>Path</th><th>Address</th><th class="r">Actions</th></tr></thead><tbody>' +
           list.map(function (a) {
-            return '<tr><td><code>/' + branch + '/' + a.index + '</code></td><td><code class="selectable">' + esc(a.address) + '</code></td><td class="r"><button class="btn icon" type="button" data-dcopy="' + esc(a.address) + '" aria-label="Copy address"><svg><use href="#i-copy"/></svg></button></td></tr>';
+            return '<tr><td><code>/' + branch + '/' + a.index + '</code></td><td><code class="selectable">' + esc(a.address) + '</code></td><td class="r"><span class="xp-acts"><button class="btn icon" type="button" data-dqr="' + esc(a.address) + '" data-dpath="/' + branch + '/' + a.index + '" aria-label="Show QR code"><svg><use href="#i-qr"/></svg></button><button class="btn icon" type="button" data-dcopy="' + esc(a.address) + '" aria-label="Copy address"><svg><use href="#i-copy"/></svg></button></span></td></tr>';
           }).join("") + '</tbody></table></div>';
       });
     }).catch(function (err) {
@@ -1046,6 +1046,8 @@
     });
   });
   $("xpPrevOut").addEventListener("click", function (e) {
+    var q = e.target.closest("[data-dqr]");
+    if (q && B.openQr) { B.openQr("Derived address", "bitcoin:" + q.dataset.dqr, "Path " + (q.dataset.dpath || "")); return; }
     var c = e.target.closest("[data-dcopy]"); if (c) B.copy(c.dataset.dcopy);
   });
 

@@ -350,6 +350,7 @@
   function paintTheme() {
     var root = document.documentElement;
     if (B.themePref === "auto") root.removeAttribute("data-theme"); else root.setAttribute("data-theme", B.themePref);
+    root.setAttribute("data-resolved-theme", B.isDark() ? "dark" : "light");
     var m = document.querySelector('meta[name="color-scheme"]');
     if (m) m.setAttribute("content", B.themePref === "auto" ? "light dark" : B.themePref);
     var tc = document.querySelectorAll('meta[name="theme-color"]');
@@ -364,7 +365,7 @@
     B.themePref = t === "light" || t === "dark" ? t : "auto";
     B.save({ theme: B.themePref }); paintTheme(); B.emit("theme", B.themePref);
   };
-  if (darkMq.addEventListener) darkMq.addEventListener("change", function () { if (B.themePref === "auto") B.emit("theme", "auto"); });
+  if (darkMq.addEventListener) darkMq.addEventListener("change", function () { if (B.themePref === "auto") { paintTheme(); B.emit("theme", "auto"); } });
 
   // Toast
   var toastT = null;

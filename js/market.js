@@ -6,7 +6,7 @@
 
   B.thumb = function (seg) {
     var b = seg && seg.querySelector('button[aria-pressed="true"]');
-    if (!b || !b.offsetWidth) return;
+    if (!b || !b.offsetWidth) { if (seg) seg.style.setProperty("--w", "0px"); return; }
     seg.style.setProperty("--x", b.offsetLeft + "px");
     seg.style.setProperty("--w", b.offsetWidth + "px");
   };
@@ -120,7 +120,7 @@
     var cls = "dot" + (live ? " live" : "");
     $("dot").className = cls;
     $("state").textContent = text;
-    if ($("tbDot")) { $("tbDot").className = cls; $("tbDot").title = text; }
+    if ($("tbDot")) { $("tbDot").className = cls; $("tbDot").title = text; $("tbDot").setAttribute("aria-label", text); }
     if ($("mobDot")) $("mobDot").className = cls;
     if ($("mobState")) $("mobState").textContent = text;
   }
@@ -382,7 +382,7 @@
       var accRgb = B.css("--accent-rgb") || "247, 147, 26";
       alt = mode.type === "bars" ? chart.addBarSeries({ upColor: UP, downColor: DOWN })
         : mode.type === "line" ? chart.addLineSeries({ color: ACC, lineWidth: 2 })
-        : mode.type === "area" ? chart.addAreaSeries({ lineColor: ACC, topColor: "rgba(" + accRgb + ",.08)", bottomColor: "rgba(" + accRgb + ",.01)", lineWidth: 2 })
+        : mode.type === "area" ? chart.addAreaSeries({ lineColor: ACC, topColor: "rgba(" + accRgb + ",.05)", bottomColor: "rgba(" + accRgb + ",.05)", lineWidth: 2 })
         : mode.type === "baseline" ? chart.addBaselineSeries({ topLineColor: UP, bottomLineColor: DOWN, topFillColor1: UPA + ".10)", topFillColor2: UPA + ".01)", bottomFillColor1: DOWNA + ".01)", bottomFillColor2: DOWNA + ".10)", baseValue: { type: "price", price: data.length ? data[0].close : 0 } })
         : chart.addCandlestickSeries({ borderVisible: false, upColor: UP, downColor: DOWN, wickUpColor: UP, wickDownColor: DOWN }); // ha and renko
       alt.applyOptions(o); altType = mode.type;
@@ -462,8 +462,13 @@
     var b = e.target.closest("button"); if (!b) return;
     if (b.dataset.tool) setTool(b.dataset.tool);
     else if (b.id === "dClear") { clearDraw(); draws = []; saveDraw(); setTool(null); }
-    else if (b.id === "dShot") chart.takeScreenshot().toBlob(function (bl) { if (!bl) return; var a = document.createElement("a"); a.href = URL.createObjectURL(bl); a.download = "bitline-btc-" + interval + "m.png"; a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000); });
-    else if (b.id === "dFull") { var el = document.querySelector(".chartcard"); if (document.fullscreenElement) document.exitFullscreen(); else if (el.requestFullscreen) el.requestFullscreen(); }
+  });
+  if ($("dShot")) $("dShot").addEventListener("click", function () {
+    chart.takeScreenshot().toBlob(function (bl) { if (!bl) return; var a = document.createElement("a"); a.href = URL.createObjectURL(bl); a.download = "bitline-btc-" + interval + "m.png"; a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000); });
+  });
+  if ($("dFull")) $("dFull").addEventListener("click", function () {
+    var el = document.querySelector(".chartcard");
+    if (document.fullscreenElement) document.exitFullscreen(); else if (el.requestFullscreen) el.requestFullscreen();
   });
   if ($("ctype")) { $("ctype").addEventListener("change", function () { mode.type = this.value; save(); applyType(); }); $("cscale").addEventListener("change", function () { mode.scale = this.value; save(); applyType(); }); }
   setTimeout(function () { draws.forEach(paintDraw); }, 0);

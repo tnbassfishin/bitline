@@ -193,7 +193,7 @@
   function paint(st) {
     var up = st.data.length > 1 && st.data[st.data.length - 1].value >= st.data[0].value;
     var rgb = B.css(up ? "--up-rgb" : "--down-rgb"), col = B.css(up ? "--up" : "--down");
-    st.series.applyOptions({ lineColor: col, topColor: "rgba(" + rgb + ",.07)", bottomColor: "rgba(" + rgb + ",.01)" });
+    st.series.applyOptions({ lineColor: col, topColor: "rgba(" + rgb + ",.045)", bottomColor: "rgba(" + rgb + ",.045)" });
     st.chart.applyOptions({
       layout: { textColor: B.css("--label-2") },
       grid: { vertLines: { visible: false }, horzLines: { color: B.css("--grid") },},
@@ -285,7 +285,7 @@
   function paintBig() {
     var st = cards[bigId], b = ensureBig();
     var up = st.data.length > 1 && st.data[st.data.length - 1].value >= st.data[0].value;
-    b.main.applyOptions({ lineColor: B.css(up ? "--up" : "--down"), topColor: "rgba(" + B.css(up ? "--up-rgb" : "--down-rgb") + ",.07)", bottomColor: "rgba(" + B.css(up ? "--up-rgb" : "--down-rgb") + ",.01)", priceFormat: { type: "custom", formatter: st.c.fmt, minMove: 0.0001 } });
+    b.main.applyOptions({ lineColor: B.css(up ? "--up" : "--down"), topColor: "rgba(" + B.css(up ? "--up-rgb" : "--down-rgb") + ",.045)", bottomColor: "rgba(" + B.css(up ? "--up-rgb" : "--down-rgb") + ",.045)", priceFormat: { type: "custom", formatter: st.c.fmt, minMove: 0.0001 } });
     b.cmp.applyOptions({ color: B.css("--accent-stroke") || "#f7931a" });
     b.chart.applyOptions({
       layout: { textColor: B.css("--label-2") },

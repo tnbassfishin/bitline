@@ -8,7 +8,7 @@ const { mocks } = require("./mocks");
 
 const SIZES = [[320, 640], [390, 844], [768, 1024], [1024, 768], [1440, 900]];
 const ROUTES = ["overview", "market", "charts", "blocks", "mempool", "timechain", "portfolio", "calc"];
-const SCROLLERS = ".seg, .jumps, .strip, .ov-jumps, .tbl-x, .tb-tools, #tf, .heat-wrap, .chips, .rail, #hsMetric, .marks, #ovRange, #chRange, .ch-cats, .timeline, .mtools, svg, .table-wrap, .tabs, .pc-changes";
+const SCROLLERS = ".seg, .jumps, .strip, .ov-jumps, .tbl-x, .tb-tools, #tf, .heat-wrap, .chips, .rail, #hsMetric, .marks, #ovRange, #chRange, .ch-cats, .ch-cats-wrap, .timeline, .mtools, svg, .table-wrap, .tabs, .pc-changes";
 
 (async () => {
   const server = http.createServer((q, r) => {

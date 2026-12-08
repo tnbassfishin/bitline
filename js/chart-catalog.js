@@ -34,22 +34,42 @@
   var fOz = function (v) { return isFinite(v) ? v.toFixed(2) + " oz" : "—"; };
   var fSats = function (v) { return isFinite(v) ? F.int(Math.round(v)) + " sats" : "—"; };
 
-  // Ledger-compatible series palette
+  // Dual-theme archival chart ink tokens (resolved via B.css() at render time)
   var C = {
-    btc: "#f7931a",
-    up: "#3fa847",
-    down: "#e56363",
-    blue: "#3b82f6",
-    cyan: "#06b6d4",
-    teal: "#14b8a6",
-    gold: "#eab308",
-    amber: "#f59e0b",
-    violet: "#8b5cf6",
-    pink: "#ec4899",
-    slate: "#94a3b8",
-    muted: "#78746c"
+    price: "var(--ch-price)",
+    btc: "var(--ch-amber)",
+    up: "var(--ch-green)",
+    down: "var(--ch-red)",
+    blue: "var(--ch-blue)",
+    cyan: "var(--ch-teal)",
+    teal: "var(--ch-teal)",
+    gold: "var(--ch-ochre)",
+    amber: "var(--ch-amber)",
+    violet: "var(--ch-violet)",
+    pink: "var(--ch-red)",
+    slate: "var(--ch-slate)",
+    muted: "var(--label-3)"
   };
-  var RAINBOW = ["#2b6cb0", "#0891b2", "#16a34a", "#65a30d", "#eab308", "#f97316", "#dc2626"];
+  var RAINBOW = ["var(--ch-blue)", "var(--ch-teal)", "var(--ch-green)", "var(--ch-olive)", "var(--ch-ochre)", "var(--ch-amber)", "var(--ch-red)"];
+
+  function modelVerdict(modelVal, spotVal, label) {
+    if (!(modelVal > 0 && spotVal > 0)) return null;
+    var diff = (spotVal / modelVal - 1) * 100;
+    return {
+      val: fPrice(modelVal),
+      sub: (diff >= 0 ? "+" : "") + diff.toFixed(0) + "% vs " + (label || "model"),
+      cls: diff <= 0 ? "pos" : "neg"
+    };
+  }
+  function bandVerdict(spotVal, thresholds, names) {
+    var idx = 0;
+    for (var i = 0; i < thresholds.length; i++) if (spotVal >= thresholds[i]) idx = i;
+    return {
+      val: names[idx] || "Fair",
+      sub: "Spot " + fPrice(spotVal),
+      cls: idx <= 2 ? "pos" : idx >= 5 ? "neg" : ""
+    };
+  }
 
   var CATEGORIES = [
     { id: "all", label: "All" },
@@ -223,44 +243,18 @@
 
     // ═══════════ 1. PRICE PROJECTION CHARTS (9) ═══════════
     {
-      id: "cycle-repeat", cat: "projections", src: "cm", log: true, fmt: fPrice,
-      t: "Cycle Repeat", d: "Projects BTC price from today by repeating the prior halving cycle",
-      compute: function (range) {
-        return D.getCmBtc().then(function (rows) {
-          var pts = cmPrices(rows), last = pts[pts.length - 1], shift = 1460 * DAY;
-          var anchorT = last[0] - shift, base = null;
-          for (var i = 0; i < pts.length; i++) { if (pts[i][0] >= anchorT) { base = pts[i][1]; break; } }
-          var proj = [];
-          if (base > 0) {
-            for (var j = 0; j < pts.length; j++) {
-              if (pts[j][0] >= anchorT && pts[j][0] <= anchorT + 730 * DAY) {
-                proj.push([pts[j][0] + shift, last[1] * (pts[j][1] / base)]);
-              }
-            }
-          }
-          var sPrice = D.sliceRange(pts, range);
-          return {
-            primary: sPrice, kind: "line", logDefault: true,
-            series: [
-              { type: "line", name: "BTC Price", color: C.slate, width: 2, data: sPrice },
-              { type: "line", name: "Cycle Repeat Projection", color: C.btc, width: 2, dash: 2, data: proj }
-            ]
-          };
-        });
-      }
-    },
-    {
-      id: "long-term-power-law", cat: "projections", src: "cm", log: true, fmt: fPrice,
+      id: "long-term-power-law", cat: "projections", lead: true, src: "cm", log: true, fmt: fPrice,
       t: "Long Term Power Law", d: "Bitcoin's natural long-term power-law corridor of growth",
       compute: function (range) {
         return D.getCmBtc().then(function (rows) {
-          var pts = cmPrices(rows), pl = D.fitPowerLaw(pts), lastT = pts[pts.length - 1][0];
-          var ts = pts.map(function (p) { return p[0]; }).concat(D.futureTimestamps(lastT, 5, 14));
+          var pts = cmPrices(rows), pl = D.fitPowerLaw(pts), last = pts[pts.length - 1], lastT = last[0];
+          var ts = pts.map(function (p) { return p[0]; }).concat(D.futureTimestamps(lastT, 3, 1));
           var fair = ts.map(function (t) { return [t, pl.evalAt(t)]; });
           var sup = ts.map(function (t) { return [t, pl.evalAt(t) * Math.pow(10, pl.lo)]; });
           var res = ts.map(function (t) { return [t, pl.evalAt(t) * Math.pow(10, pl.hi)]; });
           return {
             primary: D.sliceRange(pts, range), kind: "line", logDefault: true,
+            headline: modelVerdict(pl.evalAt(lastT), last[1], "fair value"),
             series: slicedSeries([
               { type: "line", name: "BTC Price", color: C.btc, width: 2, data: pts },
               { type: "line", name: "Fair Value", color: C.gold, width: 2, dash: 2, data: fair },
@@ -272,16 +266,48 @@
       }
     },
     {
+      id: "cycle-repeat", cat: "projections", src: "cm", log: true, fmt: fPrice,
+      t: "Cycle Repeat", d: "Projects BTC price from today by repeating the prior halving cycle",
+      compute: function (range) {
+        return D.getCmBtc().then(function (rows) {
+          var pts = cmPrices(rows), last = pts[pts.length - 1], shift = 1460 * DAY;
+          var anchorT = last[0] - shift, base = null;
+          for (var i = 0; i < pts.length; i++) { if (pts[i][0] >= anchorT) { base = pts[i][1]; break; } }
+          var proj = [], projPeak = last[1];
+          if (base > 0) {
+            for (var j = 0; j < pts.length; j++) {
+              if (pts[j][0] >= anchorT && pts[j][0] <= anchorT + 730 * DAY) {
+                var pv = last[1] * (pts[j][1] / base);
+                if (pv > projPeak) projPeak = pv;
+                proj.push([pts[j][0] + shift, pv]);
+              }
+            }
+          }
+          var sPrice = D.sliceRange(pts, range);
+          var upPct = (projPeak / last[1] - 1) * 100;
+          return {
+            primary: sPrice, kind: "line", logDefault: true,
+            headline: { val: fPrice(projPeak), sub: "2Y repeat peak (" + (upPct >= 0 ? "+" : "") + upPct.toFixed(0) + "%)", cls: upPct >= 0 ? "pos" : "neg" },
+            series: [
+              { type: "line", name: "BTC Price", color: C.slate, width: 2, data: sPrice },
+              { type: "line", name: "Cycle Repeat", color: C.btc, width: 2, dash: 2, data: proj }
+            ]
+          };
+        });
+      }
+    },
+    {
       id: "stock-to-income", cat: "projections", src: "cm", log: true, fmt: fPrice,
       t: "Stock to Income", d: "Daily price projection model incorporating block subsidy plus fees",
       compute: function (range) {
         return D.getCmBtc().then(function (rows) {
-          var pts = cmPrices(rows), s2i = fitS2I(rows);
+          var pts = cmPrices(rows), s2i = fitS2I(rows), last = pts[pts.length - 1], mLast = s2i[s2i.length - 1];
           return {
             primary: D.sliceRange(s2i, range), kind: "line", logDefault: true,
+            headline: modelVerdict(mLast[1], last[1], "S2I model"),
             series: slicedSeries([
               { type: "line", name: "BTC Price", color: C.slate, width: 2, data: pts },
-              { type: "line", name: "Stock-to-Income Model", color: C.btc, width: 2, data: s2i }
+              { type: "line", name: "Stock-to-Income", color: C.btc, width: 2, data: s2i }
             ], range)
           };
         });
@@ -292,15 +318,20 @@
       t: "Bitcoin Rainbow Chart", d: "Halving-date-anchored HPR rainbow regression bands",
       compute: function (range) {
         return D.getCmBtc().then(function (rows) {
-          var pts = cmPrices(rows), hpr = hprModel(pts), lastT = pts[pts.length - 1][0];
-          var ts = pts.map(function (p) { return p[0]; }).concat(D.futureTimestamps(lastT, 3, 14));
+          var pts = cmPrices(rows), hpr = hprModel(pts), last = pts[pts.length - 1], lastT = last[0];
+          var ts = pts.map(function (p) { return p[0]; }).concat(D.futureTimestamps(lastT, 2, 1));
           var mults = [0.35, 0.55, 0.85, 1.25, 1.85, 2.75, 4.1];
           var names = ["Fire Sale", "Buy", "Accumulate", "Hold", "Warm", "FOMO", "Bubble"];
           var ser = mults.map(function (m, idx) {
-            return { type: "line", name: names[idx], color: RAINBOW[idx], width: 1.5, data: ts.map(function (t) { return [t, hpr.evalAt(t) * m]; }) };
+            return { type: "line", name: names[idx], color: RAINBOW[idx], width: 1.4, data: ts.map(function (t) { return [t, hpr.evalAt(t) * m]; }) };
           });
-          ser.push({ type: "line", name: "BTC Price", color: "#e6e3db", width: 2, data: pts });
-          return { primary: D.sliceRange(pts, range), kind: "line", logDefault: true, series: slicedSeries(ser, range) };
+          ser.push({ type: "line", name: "BTC Price", color: C.price, width: 2, data: pts });
+          var curBase = hpr.evalAt(lastT);
+          return {
+            primary: D.sliceRange(pts, range), kind: "line", logDefault: true,
+            headline: bandVerdict(last[1], mults.map(function (m) { return curBase * m; }), names),
+            series: slicedSeries(ser, range)
+          };
         });
       }
     },
@@ -310,16 +341,19 @@
       compute: function (range) {
         return D.getCmBtc().then(function (rows) {
           var pts = cmPrices(rows), pl = D.fitPowerLaw(pts), hpr = hprModel(pts), s2i = fitS2I(rows), sf = s2fRatio(rows);
-          var lastT = pts[pts.length - 1][0], fut = D.futureTimestamps(lastT, 4, 14);
+          var last = pts[pts.length - 1], lastT = last[0], fut = D.futureTimestamps(lastT, 2, 1);
           var allT = pts.map(function (p) { return p[0]; }).concat(fut);
           var s2fPts = sf.map(function (p) { return [p[0], s2fPrice(p[1])]; }).concat(fut.map(function (t) {
             var r = D.supplyAt(t) / (D.dailyIssuanceAt(t) * 365);
             return [t, s2fPrice(r)];
           }));
+          var curVals = [pl.evalAt(lastT), s2fPrice(sf[sf.length - 1][1]), s2i[s2i.length - 1][1], hpr.evalAt(lastT)].sort(function (a, b) { return a - b; });
+          var med = (curVals[1] + curVals[2]) / 2;
           return {
             primary: D.sliceRange(pts, range), kind: "line", logDefault: true,
+            headline: modelVerdict(med, last[1], "4-model median"),
             series: slicedSeries([
-              { type: "line", name: "BTC Price", color: "#e6e3db", width: 2, data: pts },
+              { type: "line", name: "BTC Price", color: C.price, width: 2, data: pts },
               { type: "line", name: "Power Law", color: C.btc, width: 2, data: allT.map(function (t) { return [t, pl.evalAt(t)]; }) },
               { type: "line", name: "Stock-to-Flow", color: C.blue, width: 1.5, dash: 2, data: s2fPts },
               { type: "line", name: "Stock-to-Income", color: C.up, width: 1.5, data: s2i },
@@ -334,15 +368,20 @@
       t: "Original Rainbow Chart", d: "Classic Bitcoin logarithmic regression rainbow bands",
       compute: function (range) {
         return D.getCmBtc().then(function (rows) {
-          var pts = cmPrices(rows), rb = D.fitLogRainbow(pts), lastT = pts[pts.length - 1][0];
-          var ts = pts.map(function (p) { return p[0]; }).concat(D.futureTimestamps(lastT, 3, 14));
+          var pts = cmPrices(rows), rb = D.fitLogRainbow(pts), last = pts[pts.length - 1], lastT = last[0];
+          var ts = pts.map(function (p) { return p[0]; }).concat(D.futureTimestamps(lastT, 2, 1));
           var sigs = [-1.5, -1.0, -0.5, 0, 0.55, 1.1, 1.65];
           var names = ["Fire Sale", "Buy", "Accumulate", "Cheap", "HODL", "FOMO", "Bubble"];
           var ser = sigs.map(function (s, idx) {
-            return { type: "line", name: names[idx], color: RAINBOW[idx], width: 1.5, data: ts.map(function (t) { return [t, rb.evalAt(t) * Math.pow(10, s * rb.sigma)]; }) };
+            return { type: "line", name: names[idx], color: RAINBOW[idx], width: 1.4, data: ts.map(function (t) { return [t, rb.evalAt(t) * Math.pow(10, s * rb.sigma)]; }) };
           });
-          ser.push({ type: "line", name: "BTC Price", color: "#e6e3db", width: 2, data: pts });
-          return { primary: D.sliceRange(pts, range), kind: "line", logDefault: true, series: slicedSeries(ser, range) };
+          ser.push({ type: "line", name: "BTC Price", color: C.price, width: 2, data: pts });
+          var curBase = rb.evalAt(lastT);
+          return {
+            primary: D.sliceRange(pts, range), kind: "line", logDefault: true,
+            headline: bandVerdict(last[1], sigs.map(function (s) { return curBase * Math.pow(10, s * rb.sigma); }), names),
+            series: slicedSeries(ser, range)
+          };
         });
       }
     },
@@ -351,16 +390,21 @@
       t: "Power Law Rainbow", d: "Rainbow valuation bands built on the Bitcoin power law",
       compute: function (range) {
         return D.getCmBtc().then(function (rows) {
-          var pts = cmPrices(rows), pl = D.fitPowerLaw(pts), lastT = pts[pts.length - 1][0];
-          var ts = pts.map(function (p) { return p[0]; }).concat(D.futureTimestamps(lastT, 4, 14));
+          var pts = cmPrices(rows), pl = D.fitPowerLaw(pts), last = pts[pts.length - 1], lastT = last[0];
+          var ts = pts.map(function (p) { return p[0]; }).concat(D.futureTimestamps(lastT, 2, 1));
           var steps = [0, 1 / 6, 2 / 6, 3 / 6, 4 / 6, 5 / 6, 1];
           var names = ["Floor", "Deep Value", "Accumulate", "Fair", "Warm", "Hot", "Top"];
           var ser = steps.map(function (f, idx) {
             var off = pl.lo + (pl.hi - pl.lo) * f;
-            return { type: "line", name: names[idx], color: RAINBOW[idx], width: 1.5, data: ts.map(function (t) { return [t, pl.evalAt(t) * Math.pow(10, off)]; }) };
+            return { type: "line", name: names[idx], color: RAINBOW[idx], width: 1.4, data: ts.map(function (t) { return [t, pl.evalAt(t) * Math.pow(10, off)]; }) };
           });
-          ser.push({ type: "line", name: "BTC Price", color: "#e6e3db", width: 2, data: pts });
-          return { primary: D.sliceRange(pts, range), kind: "line", logDefault: true, series: slicedSeries(ser, range) };
+          ser.push({ type: "line", name: "BTC Price", color: C.price, width: 2, data: pts });
+          var curBase = pl.evalAt(lastT);
+          return {
+            primary: D.sliceRange(pts, range), kind: "line", logDefault: true,
+            headline: bandVerdict(last[1], steps.map(function (f) { return curBase * Math.pow(10, pl.lo + (pl.hi - pl.lo) * f); }), names),
+            series: slicedSeries(ser, range)
+          };
         });
       }
     },
@@ -396,7 +440,7 @@
           return {
             primary: D.sliceRange(pts, range), kind: "line", logDefault: true,
             series: slicedSeries([
-              { type: "line", name: "BTC Price", color: "#e6e3db", width: 2, data: pts },
+              { type: "line", name: "BTC Price", color: C.price, width: 2, data: pts },
               { type: "line", name: "111DMA", color: C.btc, width: 1.5, data: ma111 },
               { type: "line", name: "350DMA × 2", color: C.up, width: 1.5, data: ma350x2 },
               { type: "line", name: "Power Law", color: C.gold, width: 1.5, dash: 2, data: pts.map(function (p) { return [p[0], pl.evalAt(p[0])]; }) },
@@ -428,7 +472,7 @@
       }
     },
     {
-      id: "fear-greed", cat: "indicators", src: "fng", fmt: fDec(0),
+      id: "fear-greed", cat: "indicators", lead: true, src: "fng", fmt: fDec(0),
       t: "Bitcoin Fear and Greed Index", d: "Daily market sentiment from Extreme Fear (0) to Extreme Greed (100)",
       compute: function (range) {
         return D.getFng().then(function (pts) {
@@ -597,7 +641,7 @@
 
     // ═══════════ 3. ON-CHAIN CHARTS (35) ═══════════
     {
-      id: "rprice", cat: "onchain", src: "cm", fmt: fPrice,
+      id: "rprice", cat: "onchain", lead: true, src: "cm", fmt: fPrice,
       t: "Realized Price", d: "Average cost basis at which every bitcoin last moved on-chain",
       compute: function (range) {
         return D.getCmBtc().then(function (rows) {
@@ -808,7 +852,7 @@
           return {
             primary: D.sliceRange(sth, range), kind: "line", logDefault: true,
             series: slicedSeries([
-              { type: "line", name: "BTC Price", color: "#e6e3db", width: 2, data: pr },
+              { type: "line", name: "BTC Price", color: C.price, width: 2, data: pr },
               { type: "line", name: "STH RP", color: C.btc, width: 2, data: sth },
               { type: "line", name: "+1σ Band", color: C.amber, width: 1.2, dash: 2, data: up1 },
               { type: "line", name: "+2σ Band", color: C.down, width: 1.2, dash: 2, data: up2 },
@@ -969,7 +1013,7 @@
           return {
             primary: D.sliceRange(rp2y, range), kind: "line", logDefault: true,
             series: slicedSeries([
-              { type: "line", name: "BTC Price", color: "#e6e3db", width: 2, data: pr },
+              { type: "line", name: "BTC Price", color: C.price, width: 2, data: pr },
               { type: "line", name: "5-Month Cost Basis", color: C.btc, width: 1.8, data: rp5m },
               { type: "line", name: "5M–2Y Cost Basis", color: C.blue, width: 1.8, data: rp2y }
             ], range)
@@ -996,7 +1040,7 @@
           return {
             primary: D.sliceRange(mid, range), kind: "line", logDefault: true,
             series: slicedSeries([
-              { type: "line", name: "BTC Price", color: "#e6e3db", width: 2, data: pr },
+              { type: "line", name: "BTC Price", color: C.price, width: 2, data: pr },
               { type: "line", name: "Resistance Band", color: C.down, width: 1.5, dash: 2, data: top },
               { type: "line", name: "Projected Fair (10Y MVRV × RP)", color: C.btc, width: 2, data: mid },
               { type: "line", name: "Support (Realized Price)", color: C.up, width: 1.5, data: rp }
@@ -1053,7 +1097,7 @@
           return {
             primary: D.sliceRange(pr, range), kind: "line", logDefault: true,
             series: slicedSeries([
-              { type: "line", name: "BTC Price", color: "#e6e3db", width: 2, data: pr },
+              { type: "line", name: "BTC Price", color: C.price, width: 2, data: pr },
               { type: "line", name: "STH Realized Price", color: C.btc, width: 1.8, data: res[1].sthRp },
               { type: "line", name: "Realized Price", color: C.gold, width: 1.5, dash: 2, data: rp },
               { type: "line", name: "LTH Realized Price", color: C.up, width: 1.8, data: res[1].lthRp }
@@ -1071,7 +1115,7 @@
           return {
             primary: D.sliceRange(pr, range), kind: "line", logDefault: true,
             series: slicedSeries([
-              { type: "line", name: "BTC Price", color: "#e6e3db", width: 2, data: pr },
+              { type: "line", name: "BTC Price", color: C.price, width: 2, data: pr },
               { type: "line", name: "1M–3M", color: C.down, width: 1.3, data: cohortRp(rows, 30, 90) },
               { type: "line", name: "3M–6M", color: C.btc, width: 1.3, data: cohortRp(rows, 90, 180) },
               { type: "line", name: "6M–1Y", color: C.gold, width: 1.3, data: cohortRp(rows, 180, 365) },
@@ -1217,7 +1261,7 @@
 
     // ═══════════ 4. PRICE OVER TIME CHARTS (8) ═══════════
     {
-      id: "reward-era-comparison", cat: "cycles", src: "cm", log: true, fmt: fPrice,
+      id: "reward-era-comparison", cat: "cycles", lead: true, src: "cm", log: true, fmt: fPrice,
       t: "Reward Era Comparison", d: "Bitcoin price across each halving era aligned on days since halving",
       compute: function () {
         return D.getCmBtc().then(function (rows) {
@@ -1330,7 +1374,7 @@
           return {
             primary: sP, kind: "line", logDefault: true,
             series: [
-              { type: "line", name: "BTC Price", color: "#e6e3db", width: 2, data: sP },
+              { type: "line", name: "BTC Price", color: C.price, width: 2, data: sP },
               { type: "line", name: "−4Y Cycle Repeat", color: C.btc, width: 2, dash: 2, data: projectFrom(4) },
               { type: "line", name: "−8Y Cycle Repeat", color: C.blue, width: 1.5, dash: 2, data: projectFrom(8) },
               { type: "line", name: "−12Y Cycle Repeat", color: C.violet, width: 1.5, dash: 2, data: projectFrom(12) }
@@ -1430,7 +1474,7 @@
       }
     },
     {
-      id: "halving-spiral", cat: "halving", src: "cm", fmt: fPrice,
+      id: "halving-spiral", cat: "halving", lead: true, src: "cm", fmt: fPrice,
       t: "Halving Spiral", d: "Logarithmic polar spiral of Bitcoin price across 4-year halving revolutions",
       compute: function () {
         return D.getCmBtc().then(function (rows) {
@@ -1500,19 +1544,21 @@
 
     // ═══════════ 6. STOCK TO FLOW CHARTS (8) ═══════════
     {
-      id: "stock-to-flow", cat: "s2f", src: "cm", log: true, fmt: fPrice,
+      id: "stock-to-flow", cat: "s2f", lead: true, src: "cm", log: true, fmt: fPrice,
       t: "Stock to Flow", d: "Projected Bitcoin price based on the 365-day Stock-to-Flow scarcity ratio",
       compute: function (range) {
         return D.getCmBtc().then(function (rows) {
-          var sf = s2fRatio(rows), pts = cmPrices(rows), lastT = pts[pts.length - 1][0];
+          var sf = s2fRatio(rows), pts = cmPrices(rows), last = pts[pts.length - 1], lastT = last[0];
+          var curMod = s2fPrice(sf[sf.length - 1][1]);
           var mod = sf.map(function (p) { return [p[0], s2fPrice(p[1])]; }).concat(
-            D.futureTimestamps(lastT, 3, 14).map(function (t) { return [t, s2fPrice(D.supplyAt(t) / (D.dailyIssuanceAt(t) * 365))]; })
+            D.futureTimestamps(lastT, 2, 1).map(function (t) { return [t, s2fPrice(D.supplyAt(t) / (D.dailyIssuanceAt(t) * 365))]; })
           );
           return {
             primary: D.sliceRange(mod, range), kind: "line", logDefault: true,
+            headline: modelVerdict(curMod, last[1], "S2F"),
             series: slicedSeries([
               { type: "line", name: "BTC Price", color: C.slate, width: 2, data: pts },
-              { type: "line", name: "Stock-to-Flow Model", color: C.btc, width: 2, data: mod }
+              { type: "line", name: "Stock-to-Flow", color: C.btc, width: 2, data: mod }
             ], range)
           };
         });
@@ -1566,7 +1612,7 @@
           return {
             primary: D.sliceRange(mod, range), kind: "line", logDefault: true,
             series: slicedSeries([
-              { type: "line", name: "BTC Price", color: "#e6e3db", width: 2, data: pts },
+              { type: "line", name: "BTC Price", color: C.price, width: 2, data: pts },
               { type: "line", name: "463D S2F", color: C.btc, width: 2, data: mod },
               { type: "line", name: "+1σ", color: C.amber, width: 1.2, dash: 2, data: mod.map(function (p) { return [p[0], p[1] * Math.pow(10, sd)]; }) },
               { type: "line", name: "+2σ", color: C.down, width: 1.2, dash: 2, data: mod.map(function (p) { return [p[0], p[1] * Math.pow(10, 2 * sd)]; }) },
@@ -1605,7 +1651,7 @@
           return {
             primary: D.sliceRange(avg, range), kind: "line", logDefault: true,
             series: slicedSeries([
-              { type: "line", name: "BTC Price", color: "#e6e3db", width: 2, data: pts },
+              { type: "line", name: "BTC Price", color: C.price, width: 2, data: pts },
               { type: "line", name: "S2F / Power Law Avg", color: C.btc, width: 2.2, data: avg },
               { type: "line", name: "Power Law", color: C.up, width: 1.2, dash: 2, data: pts.map(function (p) { return [p[0], pl.evalAt(p[0])]; }) },
               { type: "line", name: "S2F", color: C.blue, width: 1.2, dash: 2, data: sf.map(function (p) { return [p[0], s2fPrice(p[1])]; }) }
@@ -1646,7 +1692,7 @@
           var ser = mults.map(function (m, idx) {
             return { type: "line", name: names[idx], color: RAINBOW[idx], width: 1.4, data: sf.map(function (p) { return [p[0], s2fPrice(p[1]) * m]; }) };
           });
-          ser.push({ type: "line", name: "BTC Price", color: "#e6e3db", width: 2, data: pts });
+          ser.push({ type: "line", name: "BTC Price", color: C.price, width: 2, data: pts });
           return { primary: D.sliceRange(pts, range), kind: "line", logDefault: true, series: slicedSeries(ser, range) };
         });
       }
@@ -1714,7 +1760,7 @@
       }
     },
     {
-      id: "yearly-candles", cat: "performance", src: "cm", log: true, fmt: fPrice,
+      id: "yearly-candles", cat: "performance", lead: true, src: "cm", log: true, fmt: fPrice,
       t: "Bitcoin Yearly Candles", d: "Annual OHLC candlestick chart of Bitcoin since 2010",
       compute: function () {
         return D.getCmBtc().then(function (rows) {
@@ -1777,7 +1823,7 @@
 
     // ═══════════ 8. MINING CHARTS (9) ═══════════
     {
-      id: "hash", cat: "mining", src: "bc", fmt: fHash,
+      id: "hash", cat: "mining", lead: true, src: "bc", fmt: fHash,
       t: "Hashrate", d: "Total computing power securing the Bitcoin network",
       compute: function (range) {
         return D.getBc("hash", "hash-rate", range, 1e12).then(function (v) { return { primary: v, kind: "area" }; });
@@ -1936,7 +1982,7 @@
       }
     },
     {
-      id: "mayer-bands", cat: "ma", src: "cm", log: true, fmt: fPrice,
+      id: "mayer-bands", cat: "ma", lead: true, src: "cm", log: true, fmt: fPrice,
       t: "Mayer Bands", d: "Price overlaid on 0.8×, 1.0×, 1.5×, 2.4× & 3.0× 200-day moving average bands",
       compute: function (range) {
         return D.getCmBtc().then(function (rows) {
@@ -1944,7 +1990,7 @@
           return {
             primary: D.sliceRange(pts, range), kind: "line", logDefault: true,
             series: slicedSeries([
-              { type: "line", name: "BTC Price", color: "#e6e3db", width: 2, data: pts },
+              { type: "line", name: "BTC Price", color: C.price, width: 2, data: pts },
               { type: "line", name: "0.8× (Oversold)", color: C.up, width: 1.3, data: ma.map(function (p) { return [p[0], p[1] * 0.8]; }) },
               { type: "line", name: "1.0× (200DMA)", color: C.teal, width: 1.5, data: ma },
               { type: "line", name: "1.5×", color: C.gold, width: 1.3, dash: 2, data: ma.map(function (p) { return [p[0], p[1] * 1.5]; }) },
@@ -2052,7 +2098,7 @@
 
     // ═══════════ 10. MACRO CHARTS (6) ═══════════
     {
-      id: "sp500-usd-gold-btc", cat: "macro", src: "macro", log: true, fmt: fDec(1),
+      id: "sp500-usd-gold-btc", cat: "macro", lead: true, src: "macro", log: true, fmt: fDec(1),
       t: "S&P 500 in USD, Gold & BTC", d: "Indexed S&P 500 performance priced in USD, Gold ounces, and Bitcoin",
       compute: function (range) {
         return Promise.all([D.getCmBtc(), requireLocal("macro", function (j) { return j.sp500 && j.sp500.length > 50 && j.gold && j.gold.length > 50; })]).then(function (res) {
@@ -2169,7 +2215,7 @@
 
     // ═══════════ 11. HODL WAVE CHARTS (10) ═══════════
     {
-      id: "1y-hodl-wave", cat: "hodl", src: "hodl", fmt: fPctU(1),
+      id: "1y-hodl-wave", cat: "hodl", lead: true, src: "hodl", fmt: fPctU(1),
       t: "1-Year+ HODL", d: "Percentage of bitcoin supply unmoved for more than 1 year",
       compute: function (range) { return requireLocal("hodl", function (j) { return j.t && j.t.length > 10; }).then(function (h) { return single(hodlPctAbove(h, 6), range); }); }
     },
@@ -2253,7 +2299,7 @@
 
     // ═══════════ 12. MARKET, ETF & NETWORK / OTHER (27) ═══════════
     {
-      id: "price", cat: "other", src: "bc", live: true, fmt: fPrice,
+      id: "price", cat: "other", lead: true, src: "bc", live: true, fmt: fPrice,
       t: "Price", d: "Price of one bitcoin",
       compute: function (range) { return D.getBc("price", "market-price", range, 1).then(function (v) { return { primary: v, kind: "area" }; }); }
     },
@@ -2269,7 +2315,7 @@
         return D.getCmBtc().then(function (rows) {
           var pts = cmPrices(rows), ma = D.sma(pts, 350);
           var mults = [[1, "350DMA", C.slate], [1.6, "×1.6 (φ)", C.up], [2, "×2", C.teal], [3, "×3", C.gold], [5, "×5", C.btc], [8, "×8", C.down]];
-          var ser = [{ type: "line", name: "BTC Price", color: "#e6e3db", width: 2, data: pts }].concat(mults.map(function (m) {
+          var ser = [{ type: "line", name: "BTC Price", color: C.price, width: 2, data: pts }].concat(mults.map(function (m) {
             return { type: "line", name: m[1], color: m[2], width: m[0] === 1.6 ? 2 : 1.2, dash: m[0] > 1.6 ? 2 : 0, data: ma.map(function (p) { return [p[0], p[1] * m[0]]; }) };
           }));
           return { primary: D.sliceRange(pts, range), kind: "line", logDefault: true, series: slicedSeries(ser, range) };
@@ -2306,7 +2352,7 @@
             if (r.supply > 0 && r.issBtc > 0) out.push([r.t, Math.min(120, r.issBtc * 365 / r.supply * 100)]);
           });
           var lastT = rows[rows.length - 1].t;
-          D.futureTimestamps(lastT, 12, 30).forEach(function (t) {
+          D.futureTimestamps(lastT, 8, 1).forEach(function (t) {
             var sup = D.supplyAt(t);
             if (sup > 0) out.push([t, D.dailyIssuanceAt(t) * 365 / sup * 100]);
           });

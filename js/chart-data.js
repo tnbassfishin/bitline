@@ -398,28 +398,38 @@
     return sliced.length >= 2 ? sliced : arr.slice(-Math.min(arr.length, 30));
   }
 
-  // Perceptual Blue -> Cyan -> Sage -> Gold -> Amber -> Vermilion ramp for percentile heatmaps
-  var RAMP = [
-    [41, 108, 196],   // 0.00 Deep Blue (undervalued)
-    [43, 148, 178],   // 0.20 Cyan-Steel
-    [66, 165, 118],   // 0.40 Emerald-Sage
-    [206, 165, 58],   // 0.60 Ochre Gold
-    [235, 128, 36],   // 0.80 Signal Amber
-    [217, 68, 59]     // 1.00 Vermilion Red (overheated)
+  // Dual-theme perceptual ramp: deep printed mineral inks on light archival paper, luminous inks on warm obsidian
+  var RAMP_DARK = [
+    [74, 144, 217],   // 0.00 Cold Steel Blue
+    [64, 178, 176],   // 0.20 Verdigris Teal
+    [79, 184, 98],    // 0.40 Sage Green
+    [217, 176, 74],   // 0.60 Ochre Gold
+    [247, 147, 26],   // 0.80 Bitcoin Amber
+    [224, 93, 82]     // 1.00 Vermilion Red
+  ];
+  var RAMP_LIGHT = [
+    [36, 87, 138],    // 0.00 Prussian Blue
+    [27, 110, 104],   // 0.20 Mineral Teal
+    [38, 107, 58],    // 0.40 Pine Green
+    [154, 107, 20],   // 0.60 Dark Ochre
+    [196, 98, 0],     // 0.80 Burnt Amber
+    [181, 43, 39]     // 1.00 Archival Vermilion
   ];
   function thermalColor(p) {
     p = Math.max(0, Math.min(1, isFinite(p) ? p : 0.5));
-    var x = p * (RAMP.length - 1), i = Math.min(RAMP.length - 2, Math.floor(x)), f = x - i;
-    var a = RAMP[i], b = RAMP[i + 1];
+    var isDark = document.documentElement.getAttribute("data-resolved-theme") === "dark";
+    var ramp = isDark ? RAMP_DARK : RAMP_LIGHT;
+    var x = p * (ramp.length - 1), i = Math.min(ramp.length - 2, Math.floor(x)), f = x - i;
+    var a = ramp[i], b = ramp[i + 1];
     var r = Math.round(a[0] + (b[0] - a[0]) * f);
     var g = Math.round(a[1] + (b[1] - a[1]) * f);
     var bl = Math.round(a[2] + (b[2] - a[2]) * f);
     return "#" + ((1 << 24) + (r << 16) + (g << 8) + bl).toString(16).slice(1);
   }
 
-  // Build future weekly timestamps from lastT to endYear
+  // Build future timestamps matching daily bar spacing (prevents Lightweight Charts index-axis kink at present boundary)
   function futureTimestamps(lastT, years, stepDays) {
-    stepDays = stepDays || 7;
+    stepDays = stepDays || 1;
     var out = [], endT = lastT + years * 365.25 * DAY;
     for (var t = lastT + stepDays * DAY; t <= endT; t += stepDays * DAY) out.push(dayTs(t));
     return out;

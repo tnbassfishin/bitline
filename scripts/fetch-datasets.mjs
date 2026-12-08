@@ -53,24 +53,64 @@ function dedupePairs(pairs, decimals = 4) {
   return Array.from(map.entries()).sort((a, b) => a[0] - b[0]);
 }
 
+const ALLOWED_HOSTS = new Set([
+  "query1.finance.yahoo.com",
+  "fred.stlouisfed.org",
+  "freegoldapi.com",
+  "bitcoin-data.com",
+  "api.bitcoin-data.com"
+]);
+const MAX_RESPONSE_BYTES = 20 * 1024 * 1024;
+
+function safeUrlForLog(url) {
+  try { const u = new URL(url); return u.origin + u.pathname; }
+  catch { return "[invalid-url]"; }
+}
+
+function assertAllowedUrl(url) {
+  const u = new URL(url);
+  if (u.protocol !== "https:" || !ALLOWED_HOSTS.has(u.hostname.toLowerCase())) {
+    throw new Error(`Disallowed host or protocol: ${safeUrlForLog(url)}`);
+  }
+  return u;
+}
+
 function fetchText(url, headers = {}, redirects = 0) {
   return new Promise((resolve, reject) => {
-    const req = https.get(url, {
+    let parsed;
+    try { parsed = assertAllowedUrl(url); } catch (e) { reject(e); return; }
+    const req = https.get(parsed.href, {
       family: 4,
       headers: { "user-agent": UA, accept: "*/*", ...headers }
     }, res => {
       if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location && redirects < 5) {
         res.resume();
-        const next = new URL(res.headers.location, url).href;
-        resolve(fetchText(next, headers, redirects + 1));
+        let nextUrl;
+        try {
+          const next = assertAllowedUrl(new URL(res.headers.location, parsed.href).href);
+          nextUrl = next.href;
+        } catch (e) {
+          reject(e);
+          return;
+        }
+        const sameOrigin = new URL(nextUrl).origin === parsed.origin;
+        resolve(fetchText(nextUrl, sameOrigin ? headers : {}, redirects + 1));
         return;
       }
       const chunks = [];
-      res.on("data", c => chunks.push(c));
+      let totalBytes = 0;
+      res.on("data", c => {
+        totalBytes += c.length;
+        if (totalBytes > MAX_RESPONSE_BYTES) {
+          req.destroy(new Error(`Response too large for ${safeUrlForLog(url)}`));
+          return;
+        }
+        chunks.push(c);
+      });
       res.on("end", () => {
         const body = Buffer.concat(chunks).toString("utf8");
         if (res.statusCode < 200 || res.statusCode >= 300) {
-          const err = new Error(`HTTP ${res.statusCode} for ${url}`);
+          const err = new Error(`HTTP ${res.statusCode} for ${safeUrlForLog(url)}`);
           err.status = res.statusCode;
           reject(err);
           return;
@@ -78,7 +118,7 @@ function fetchText(url, headers = {}, redirects = 0) {
         resolve(body);
       });
     });
-    req.setTimeout(25000, () => { req.destroy(new Error(`Timeout for ${url}`)); });
+    req.setTimeout(25000, () => { req.destroy(new Error(`Timeout for ${safeUrlForLog(url)}`)); });
     req.on("error", reject);
   });
 }

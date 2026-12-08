@@ -2,7 +2,7 @@
 // The push carries no text (so no encryption is needed); the service worker then asks POST /pending what to show.
 // Storage: "sub:<id>" holds a device's push address, hashed bearer token, version, and rules. Each message waiting to be shown is its own
 // "pend:<id>:<time>-<random>" key, so reading messages never rewrites the rules the cron is updating.
-import { evaluate, neededState, cleanRules, cheapness, pushEndpointOk } from "./rules.mjs";
+import { evaluate, neededState, cleanRules, cheapness, pushEndpointOk, ruleKey } from "./rules.mjs";
 import { importPrivate, vapidHeader } from "./vapid.mjs";
 
 const enc = new TextEncoder();
@@ -103,9 +103,10 @@ async function addPending(env, id, items) {
 }
 async function takePending(env, id) {
   const page = await env.SUBS.list({ prefix: "pend:" + id + ":", limit: 20 });
-  const keys = page.keys.map(k => k.name).sort(), items = [];
+  // Only read and delete the keys we actually return (up to 10) so unread alerts are never silently discarded.
+  const keys = page.keys.map(k => k.name).sort().slice(0, 10), items = [];
   for (const k of keys) { const v = await env.SUBS.get(k, "json"); if (v) items.push(v); await env.SUBS.delete(k); }
-  return items.slice(-10);
+  return items;
 }
 async function clearPending(env, id) {
   let cursor;
@@ -118,22 +119,24 @@ async function clearPending(env, id) {
 
 function cors(env) {
   const h = { "access-control-allow-headers": "content-type, authorization", "access-control-allow-methods": "POST,OPTIONS" };
-  if (env.ALLOWED_ORIGIN) h["access-control-allow-origin"] = env.ALLOWED_ORIGIN;
+  if (env.ALLOWED_ORIGIN && env.ALLOWED_ORIGIN !== "*") h["access-control-allow-origin"] = env.ALLOWED_ORIGIN;
   return h;
+}
+
+function randomBelow(bound) {
+  const limit = 0x100000000 - (0x100000000 % bound);
+  const buf = new Uint32Array(1);
+  let x;
+  do { x = crypto.getRandomValues(buf)[0]; } while (x >= limit);
+  return x % bound;
 }
 
 function shuffleInPlace(arr) {
   for (let i = arr.length - 1; i > 0; i--) {
-    const r = crypto.getRandomValues(new Uint32Array(1))[0] % (i + 1);
+    const r = randomBelow(i + 1);
     const tmp = arr[i]; arr[i] = arr[r]; arr[r] = tmp;
   }
   return arr;
-}
-
-function ruleKey(r) {
-  if (r.t === "price") return "price:" + r.dir + ":" + r.v;
-  if (r.t === "block") return "block";
-  return r.t + ":" + r.v;
 }
 
 // Reconcile cron evaluation results against a record that was updated via /subscribe mid-run.
@@ -161,12 +164,18 @@ export default {
     const h = cors(env), url = new URL(req.url);
     if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: h });
     try {
-      // Browsers always send Origin on these calls. Other clients can forge it, so this only turns away casual abuse; bearer auth and rate limits do the rest.
-      if (req.method === "POST" && env.ALLOWED_ORIGIN && env.ALLOWED_ORIGIN !== "*" && req.headers.get("origin") !== env.ALLOWED_ORIGIN) return json({ error: "origin not allowed" }, 403, h);
-      if (req.method === "POST" && env.RL && !(await env.RL.limit({ key: req.headers.get("cf-connecting-ip") || "unknown" })).success) return json({ error: "slow down" }, 429, h);
+      // Fail closed if ALLOWED_ORIGIN is missing or wildcard on POST requests.
+      if (req.method === "POST") {
+        if (!env.ALLOWED_ORIGIN || env.ALLOWED_ORIGIN === "*") return json({ error: "service misconfigured" }, 500, h);
+        if (req.headers.get("origin") !== env.ALLOWED_ORIGIN) return json({ error: "origin not allowed" }, 403, h);
+        if (env.RL) {
+          const rlKey = req.headers.get("cf-connecting-ip") || ("anon:" + (req.headers.get("user-agent") || "").slice(0, 32));
+          if (!(await env.RL.limit({ key: rlKey })).success) return json({ error: "slow down" }, 429, h);
+        }
+      }
 
       if (url.pathname === "/subscribe" && req.method === "POST") {
-        const b = await readJson(req, 20000), sub = b.subscription;
+        const b = await readJson(req, 20000), sub = b && b.subscription;
         if (!sub || typeof sub.endpoint !== "string" || !pushEndpointOk(sub.endpoint, extraHosts(env))) return json({ error: "bad subscription" }, 400, h);
         // Validate secrets up front so misconfiguration fails closed before touching KV.
         const privKey = await importVapidKey(env);
@@ -176,35 +185,30 @@ export default {
         if (old) {
           // Existing subscription: require proof of the bearer token issued on creation; never disclose id or overwrite unauthenticated.
           const token = bearerToken(req);
-          if (!token || !old.tokenHash || !safeEqualHex(await sha256Hex(token), old.tokenHash)) {
+          const candidateHash = await sha256Hex(token || "0".repeat(64));
+          if (!token || !old.tokenHash || !safeEqualHex(candidateHash, old.tokenHash)) {
             return json({ error: "unauthorized" }, 401, h);
           }
+          const prevRules = Array.isArray(old.rules) ? old.rules : [];
           const merged = rules.map(r => {
-            if (r.t === "block") return old.rules.find(x => x.t === "block") || r;
-            if (r.t === "addr") { const o = old.rules.find(x => x.t === "addr" && x.v === r.v); return o ? { ...r, n: Math.max(r.n, o.n) } : r; }
+            if (r.t === "block") return prevRules.find(x => x.t === "block") || r;
+            if (r.t === "addr") { const o = prevRules.find(x => x.t === "addr" && x.v === r.v); return o ? { ...r, n: Math.max(r.n, o.n) } : r; }
             return r;
           });
           await env.SUBS.put("sub:" + id, JSON.stringify({ subscription: { endpoint: sub.endpoint }, tokenHash: old.tokenHash, ver: randomHex(8), rules: merged }), { expirationTtl: SUB_TTL });
           return json({ id }, 200, h);
         }
 
-        // New device: enforce device cap and verify the push address before keeping the record.
+        // New device: enforce device cap and verify the push address BEFORE writing any record to KV.
         const max = Math.min(KV_LIST_MAX, Math.max(1, Math.floor(Number(env.MAX_SUBS)) || KV_LIST_MAX)), have = await env.SUBS.list({ prefix: "sub:", limit: max });
         if (have.keys.length >= max) return json({ error: "full" }, 503, h);
-        const token = randomHex(32), tokenHash = await sha256Hex(token);
-        try {
-          await env.SUBS.put("sub:" + id, JSON.stringify({ subscription: { endpoint: sub.endpoint }, tokenHash, ver: randomHex(8), rules }), { expirationTtl: SUB_TTL });
-          await addPending(env, id, [{ title: "Bitline", body: "Background alerts are on." }]);
-          const status = await sendPush(sub.endpoint, env, privKey);
-          if (status < 200 || status >= 300) {
-            await env.SUBS.delete("sub:" + id); await clearPending(env, id);
-            return json({ error: "push service refused this subscription" }, 400, h);
-          }
-        } catch (err) {
-          await env.SUBS.delete("sub:" + id).catch(() => {});
-          await clearPending(env, id).catch(() => {});
-          throw err;
+        const status = await sendPush(sub.endpoint, env, privKey);
+        if (status < 200 || status >= 300) {
+          return json({ error: "push service refused this subscription" }, 400, h);
         }
+        const token = randomHex(32), tokenHash = await sha256Hex(token);
+        await env.SUBS.put("sub:" + id, JSON.stringify({ subscription: { endpoint: sub.endpoint }, tokenHash, ver: randomHex(8), rules }), { expirationTtl: SUB_TTL });
+        await addPending(env, id, [{ title: "Bitline", body: "Background alerts are on." }]);
         return json({ id, token }, 200, h);
       }
 
@@ -212,7 +216,8 @@ export default {
         const b = await readJson(req, 2048), id = b && b.id, token = bearerToken(req);
         if (typeof id !== "string" || !/^[0-9a-f]{32}$/.test(id) || !token) return json({ error: "unauthorized" }, 401, h);
         const old = await env.SUBS.get("sub:" + id, "json");
-        if (!old || !old.tokenHash || !safeEqualHex(await sha256Hex(token), old.tokenHash)) {
+        const candidateHash = await sha256Hex(token);
+        if (!old || !old.tokenHash || !safeEqualHex(candidateHash, old.tokenHash)) {
           return json({ error: "unauthorized" }, 401, h);
         }
         await env.SUBS.delete("sub:" + id);
@@ -224,7 +229,8 @@ export default {
         const b = await readJson(req, 2048), id = b && b.id;
         if (typeof id !== "string" || !/^[0-9a-f]{32}$/.test(id)) return json({ error: "unauthorized" }, 401, h);
         const old = await env.SUBS.get("sub:" + id, "json"), token = bearerToken(req);
-        if (!old || !token || !old.tokenHash || !safeEqualHex(await sha256Hex(token), old.tokenHash)) {
+        const candidateHash = await sha256Hex(token || "0".repeat(64));
+        if (!old || !token || !old.tokenHash || !safeEqualHex(candidateHash, old.tokenHash)) {
           return json({ error: "unauthorized" }, 401, h);
         }
         // Only the message keys are read and deleted; the device's rules are never written here.
@@ -252,18 +258,27 @@ const need0 = (rules) => rules.some(r => r.t === "feeCheap");
 
 export async function run(env) {
   const [price, fee, height] = await Promise.all([
-    get("https://api.kraken.com/0/public/Ticker?pair=XBTUSD").then(j => +Object.values(j.result)[0].c[0]).catch(() => null),
-    get("https://mempool.space/api/v1/fees/recommended").then(j => j.fastestFee).catch(() => null),
-    get("https://mempool.space/api/blocks/tip/height").catch(() => null)
+    get("https://api.kraken.com/0/public/Ticker?pair=XBTUSD").then(j => {
+      const v = +Object.values(j.result)[0].c[0];
+      return Number.isFinite(v) && v > 0 ? v : null;
+    }).catch(() => null),
+    get("https://mempool.space/api/v1/fees/recommended").then(j => {
+      const v = Number(j && j.fastestFee);
+      return Number.isFinite(v) && v >= 0 ? v : null;
+    }).catch(() => null),
+    get("https://mempool.space/api/blocks/tip/height").then(j => {
+      const v = Number(j);
+      return Number.isInteger(v) && v > 0 ? v : null;
+    }).catch(() => null)
   ]);
   let cheapP = null; // fetched once per run, and only if some subscriber wants it
   const cheap = () => cheapP || (cheapP = get("https://mempool.space/api/v1/statistics/24h").then(cheapness).catch(() => null));
-  // One lookup per transaction or address per run, however many devices follow it.
-  const memo = new Map(), budget = Math.max(10, Number(env.MAX_LOOKUPS) || 300); // a run never makes more lookups than this, so one crowd can't drown everyone else's alerts
+  // One lookup per transaction or address per run, allocated fairly round-robin across subscribers.
+  const memo = new Map(), budget = Math.max(10, Number(env.MAX_LOOKUPS) || 300);
   const once = (url, f) => { if (!memo.has(url)) memo.set(url, memo.size >= budget ? Promise.resolve(undefined) : get(url).then(f).catch(() => undefined)); return memo.get(url); };
   const key = await importVapidKey(env);
 
-  // Collect all subscriber keys and shuffle their order each run so no lexicographical subset can permanently starve MAX_LOOKUPS.
+  // Collect all subscriber keys and shuffle their order each run so no cohort gets priority.
   const allKeys = [];
   let cursor;
   do {
@@ -273,14 +288,42 @@ export async function run(env) {
   } while (cursor);
   shuffleInPlace(allKeys);
 
+  // Load valid subscriber records and plan round-robin lookup allocation so a handful of heavy subscribers cannot starve small ones.
+  const entries = [];
   for (const name of allKeys) {
-    const rec = await env.SUBS.get(name, "json"); if (!rec || !rec.rules.length) continue;
-    if (!pushEndpointOk(rec.subscription.endpoint, extraHosts(env))) { await env.SUBS.delete(name); continue; } // never send to anything but a push service
-    const need = neededState(rec.rules), state = { price, fee, height, tx: {}, addr: {}, cheap: need0(rec.rules) ? await cheap() : null };
-    await Promise.all([
-      ...need.tx.map(id => once("https://mempool.space/api/tx/" + id + "/status", s => !!s.confirmed).then(v => { if (v !== undefined) state.tx[id] = v; })),
-      ...need.addr.map(a => once("https://mempool.space/api/address/" + a, s => s.chain_stats.tx_count + s.mempool_stats.tx_count).then(v => { if (v !== undefined) state.addr[a] = v; }))
-    ]);
+    const rec = await env.SUBS.get(name, "json");
+    if (!rec || !Array.isArray(rec.rules) || !rec.rules.length) continue;
+    if (!rec.subscription || !pushEndpointOk(rec.subscription.endpoint, extraHosts(env))) { await env.SUBS.delete(name); continue; } // never send to anything but a push service
+    const need = neededState(rec.rules);
+    const queue = [
+      ...need.tx.map(id => ({ kind: "tx", key: id, url: "https://mempool.space/api/tx/" + id + "/status", parse: s => !!(s && s.confirmed) })),
+      ...need.addr.map(a => ({ kind: "addr", key: a, url: "https://mempool.space/api/address/" + a, parse: s => s && s.chain_stats && s.mempool_stats ? s.chain_stats.tx_count + s.mempool_stats.tx_count : undefined }))
+    ];
+    entries.push({ name, rec, need, queue });
+  }
+
+  // Round-robin pass: each subscriber gets its 1st lookup before any subscriber gets its 2nd, up to MAX_LOOKUPS.
+  let round = 0, progressed = true;
+  while (progressed && memo.size < budget) {
+    progressed = false;
+    for (const e of entries) {
+      if (memo.size >= budget) break;
+      if (round < e.queue.length) {
+        progressed = true;
+        const item = e.queue[round];
+        once(item.url, item.parse);
+      }
+    }
+    round++;
+  }
+
+  for (const { name, rec, queue } of entries) {
+    const state = { price, fee, height, tx: {}, addr: {}, cheap: need0(rec.rules) ? await cheap() : null };
+    await Promise.all(queue.map(item => {
+      const p = memo.get(item.url);
+      if (!p) return Promise.resolve();
+      return p.then(v => { if (v !== undefined) state[item.kind][item.key] = v; });
+    }));
     const { fired, keep } = evaluate(rec.rules, state);
     let active = true;
     if (JSON.stringify(keep) !== JSON.stringify(rec.rules)) {
@@ -288,7 +331,8 @@ export async function run(env) {
       const latest = await env.SUBS.get(name, "json");
       if (!latest) { active = false; }
       else {
-        const nextRules = latest.ver === rec.ver ? keep : reconcileRules(latest.rules, rec.rules, keep);
+        const latestRules = Array.isArray(latest.rules) ? latest.rules : [];
+        const nextRules = latest.ver === rec.ver ? keep : reconcileRules(latestRules, rec.rules, keep);
         const nextRec = { ...latest, rules: nextRules };
         delete nextRec.pending;
         await env.SUBS.put(name, JSON.stringify(nextRec), { expirationTtl: SUB_TTL });

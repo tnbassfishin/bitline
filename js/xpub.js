@@ -165,6 +165,9 @@
       if (PRIVATE_VERSIONS[ver] || b[45] === 0) throw privateKeyError();
       var type = VERSIONS[ver];
       if (!type) throw new Error("Only xpub, ypub and zpub keys are supported");
+      if (b[4] === 0) {
+        for (var j = 5; j < 13; j++) if (b[j] !== 0) throw new Error("Not a valid extended key");
+      }
       if (as && ver === "0488b21e" && TYPES[as]) type = as;
       return { type: type, chain: b.slice(13, 45), key: decompress(b.slice(45, 78)) };
     });
@@ -176,6 +179,9 @@
       if (!/supported/.test(e.message)) throw e;
       return b58check(str).then(function (b) {
         if (b.length !== 78 || !MULTI_VERSIONS[hex(b.subarray(0, 4))]) throw e;
+        if (b[4] === 0) {
+          for (var j = 5; j < 13; j++) if (b[j] !== 0) throw new Error("Not a valid extended key");
+        }
         return { type: "multi-key", chain: b.slice(13, 45), key: decompress(b.slice(45, 78)) };
       });
     });
@@ -204,33 +210,54 @@
     var out = ""; for (i = 0; i < 8; i++) out += CK_CHARS[Number((c >> BigInt(5 * (7 - i))) & 31n)];
     return out;
   }
+  function hasEmbeddedPrivateKey(raw) {
+    if (/(?:^|[^1-9A-HJ-NP-Za-km-z])[xyztuvXYZTUV]prv[1-9A-HJ-NP-Za-km-z]{20,}/.test(raw)) return true;
+    var tokens = raw.match(/[1-9A-HJ-NP-Za-km-z]{100,120}/g) || [];
+    for (var i = 0; i < tokens.length; i++) {
+      try {
+        var b = b58decode(tokens[i]);
+        if (b.length === 82 && (PRIVATE_VERSIONS[hex(b.subarray(0, 4))] || b[45] === 0)) return true;
+      } catch (e) {}
+    }
+    return false;
+  }
   // Always returns a promise: every problem, including an unsupported key, comes back as a rejection with a message.
   function parseDescriptor(str) {
     return Promise.resolve().then(function () {
-      var d = String(str || "").replace(/\s+/g, ""), hashAt = d.indexOf("#");
+      var raw = String(str || "").trim();
+      // Check for embedded private keys BEFORE checksum/syntax validation so typos never hide a private-key warning.
+      if (hasEmbeddedPrivateKey(raw)) throw privateKeyError();
+      var hashAt = raw.indexOf("#");
+      var d = raw;
       if (hashAt >= 0) {
-        var want = d.slice(hashAt + 1); d = d.slice(0, hashAt);
+        var want = raw.slice(hashAt + 1);
+        d = raw.slice(0, hashAt);
         if (descriptorChecksum(d) !== want) throw new Error("The descriptor checksum doesn't match. Check it for typos.");
       }
+      d = d.replace(/\s+/g, "");
       var m = /^(sh\(wsh|wsh|sh)\((sorted)?multi\((\d+),([^()]+)\)(\)+)$/.exec(d);
       // exactly one closing bracket per opening one: sh(wsh(...)) needs two after multi(...), wsh(...) and sh(...) need one
       if (!m || m[5].length !== (m[1] === "sh(wsh" ? 2 : 1)) throw new Error("Unsupported descriptor. Use wsh(sortedmulti(...)), sh(wsh(sortedmulti(...))) or sh(sortedmulti(...)).");
-      var need = +m[3], keys = m[4].split(",").map(function (k) {
+      var need = +m[3], seenKeys = {}, allRecvOnly = true;
+      var keys = m[4].split(",").map(function (k) {
         // An optional key origin ([fingerprint/48h/0h/0h/2h], as Bitcoin Core and Sparrow export) is read past; the key must be the account key.
-        var km = /^(?:\[[0-9a-fA-F]{8}(?:\/\d+['hH]?)*\])?([1-9A-HJ-NP-Za-km-z]+)(?:\/(?:0|<0;1>)\/\*)?$/.exec(k);
+        var km = /^(?:\[[0-9a-fA-F]{8}(?:\/\d+['hH]?)*\])?([1-9A-HJ-NP-Za-km-z]+)(?:\/(0|<0;1>)\/\*)?$/.exec(k);
         if (!km) throw new Error("Unsupported key in descriptor. Each key must be an account xpub, optionally with [origin] and /0/* or /<0;1>/*.");
+        if (km[2] !== "0") allRecvOnly = false;
+        if (Object.prototype.hasOwnProperty.call(seenKeys, km[1])) throw new Error("Duplicate key in multisig descriptor");
+        seenKeys[km[1]] = 1;
         return km[1];
       });
       if (need < 1 || keys.length < need || keys.length > 15) throw new Error("Invalid multisig threshold");
       return Promise.all(keys.map(parseMultiKey)).then(function (nodes) {
-        return { multi: true, wrap: m[1], sorted: !!m[2], need: need, nodes: nodes };
+        return { multi: true, wrap: m[1], sorted: !!m[2], need: need, nodes: nodes, recvOnly: allRecvOnly };
       });
     });
   }
   // Base58 decoding is quadratic in the length of the text, so refuse anything longer than a real key or descriptor.
   var MAX_KEY = 120, MAX_DESC = 2000;
   function parse(str, as) {
-    var t = String(str || "").trim(), isDesc = /^(sh|wsh)\(/.test(t.replace(/\s+/g, ""));
+    var t = String(str || "").trim(), isDesc = /^(sh|wsh)\(/i.test(t.replace(/\s+/g, ""));
     if (t.length > (isDesc ? MAX_DESC : MAX_KEY)) return Promise.reject(new Error("That is too long to be a wallet key"));
     return Promise.resolve().then(function () { return isDesc ? parseDescriptor(str) : parseKey(str, as); });
   }
@@ -274,7 +301,7 @@
   }
   function multiScript(node, pubs) {
     pubs = pubs.slice();
-    if (node.sorted) pubs.sort(function (a, b) { return hex(a) < hex(b) ? -1 : 1; }); // BIP67: lexicographic on the compressed keys
+    if (node.sorted) pubs.sort(function (a, b) { var ha = hex(a), hb = hex(b); return ha < hb ? -1 : ha > hb ? 1 : 0; }); // BIP67: lexicographic on the compressed keys
     var parts = [new Uint8Array([0x50 + node.need])];
     pubs.forEach(function (k) { parts.push(new Uint8Array([33]), k); });
     parts.push(new Uint8Array([0x50 + pubs.length, 0xae]));

@@ -22,7 +22,10 @@ const X = require("../js/xpub.js");
 
   const cleaned = cleanRules([{ t: "price", dir: "above", v: "65000" }, { t: "evil", v: 1 }, { t: "tx", v: "nothex" }, { t: "height", v: 1.5 }, { t: "block" }, null, { t: "feeAbove", v: -3 }]);
   ok("cleaning keeps only valid rules", cleaned.length === 2 && cleaned[0].v === 65000 && cleaned[1].t === "block");
-  ok("rules are capped", cleanRules(Array.from({ length: 200 }, () => ({ t: "block" }))).length === 50);
+  ok("rules are capped at 50 distinct rules and duplicate non-lookup rules are deduplicated",
+    cleanRules(Array.from({ length: 200 }, (_, i) => ({ t: "price", dir: "above", v: 1000 + i }))).length === 50 &&
+    cleanRules(Array.from({ length: 10 }, () => ({ t: "block" }))).length === 1 &&
+    cleanRules([{ t: "price", dir: "above", v: 70000 }, { t: "price", dir: "above", v: 70000 }, { t: "height", v: 900000 }, { t: "height", v: 900000 }]).length === 2);
   const need = neededState([{ t: "tx", v: id }, { t: "tx", v: id }, { t: "addr", v: "x" }]); ok("needed state dedupes", need.tx.length === 1 && need.addr.length === 1);
 
   // Strict Bitcoin address validation and deduplication
@@ -222,7 +225,48 @@ const X = require("../js/xpub.js");
   await worker.run(e3);
   await postWith(e3, "/unsubscribe", { id: s5.id }, s5.token);
   ok("unsubscribe removes the record and its waiting messages", ![...kv3.st.keys()].some(k => k.includes(s5.id)));
+
+  // 7. Audit round-2 regressions: fail-closed wildcard/empty ALLOWED_ORIGIN, pre-KV push verification, non-dropping takePending, round-robin lookup fairness
+  const wildOrigin = await subscribeTo(envWith(kv4, { ALLOWED_ORIGIN: "*" }), "https://push.example.test/wild", [{ t: "block" }]);
+  ok("wildcard ALLOWED_ORIGIN fails closed with 500 and omits wildcard CORS header",
+    wildOrigin.status === 500 && !wildOrigin.headers.get("access-control-allow-origin"));
+  let putCount = 0;
+  const kvSpy = kvStore(true);
+  const origPut = kvSpy.put;
+  kvSpy.put = async (k, v) => { putCount++; return origPut(k, v); };
+  const refusedNew = await subscribeTo(envWith(kvSpy, { MAX_SUBS: "10" }), "https://push.example.test/fake-prekv", [{ t: "block" }]);
+  ok("refused push on new /subscribe never writes to KV before verification", refusedNew.status === 400 && putCount === 0);
+
+  // Non-dropping takePending: 15 queued messages return 10 then 5 without silently discarding any
+  const kvPend = kvStore(true), ePend = envWith(kvPend, { MAX_SUBS: "10" });
+  const sP = await (await subscribeTo(ePend, "https://push.example.test/pend15", [{ t: "block" }])).json();
+  await postWith(ePend, "/pending", { id: sP.id }, sP.token); // clear welcome
+  for (let i = 0; i < 15; i++) kvPend.st.set("pend:" + sP.id + ":" + String(i).padStart(3, "0"), JSON.stringify({ title: "T", body: "m" + i }));
+  const batch1 = await (await postWith(ePend, "/pending", { id: sP.id }, sP.token)).json();
+  const batch2 = await (await postWith(ePend, "/pending", { id: sP.id }, sP.token)).json();
+  ok("takePending returns 10 then 5 without silently discarding overflow alerts", batch1.items.length === 10 && batch2.items.length === 5);
+
+  // Round-robin MAX_LOOKUPS fairness: 1 heavy subscriber (10 txs) + 5 light subscribers (1 tx each) under MAX_LOOKUPS=10 -> all 5 light subscribers get checked
+  const kvFair = kvStore(true), eFair = envWith(kvFair, { MAX_SUBS: "10", MAX_LOOKUPS: "10" });
+  const heavyTxs = Array.from({ length: 10 }, (_, i) => ({ t: "tx", v: ("b" + i.toString(16)).padEnd(64, "0") }));
+  await subscribeTo(eFair, "https://push.example.test/heavy", heavyTxs);
+  const lightTxs = [];
+  for (let i = 0; i < 5; i++) {
+    const txid = ("c" + i.toString(16)).padEnd(64, "0");
+    lightTxs.push(txid);
+    await subscribeTo(eFair, "https://push.example.test/light-" + i, [{ t: "tx", v: txid }]);
+  }
+  const lookedUp = new Set();
+  const prevFetch = globalThis.fetch;
+  globalThis.fetch = async (u, o) => {
+    const mTx = /\/api\/tx\/([0-9a-f]{64})\/status/.exec(String(u));
+    if (mTx) { lookedUp.add(mTx[1]); return new Response(JSON.stringify({ confirmed: false })); }
+    return prevFetch(u, o);
+  };
+  await worker.run(eFair);
   globalThis.fetch = realFetch;
+  ok("round-robin MAX_LOOKUPS ensures all 5 light subscribers get checked despite heavy subscriber",
+    lookedUp.size === 10 && lightTxs.every(tx => lookedUp.has(tx)));
 
   let bad = 0; checks.forEach(([n, c]) => { console.log((c ? "ok   " : "FAIL ") + n); if (!c) bad++; });
   process.exit(bad ? 1 : 0);

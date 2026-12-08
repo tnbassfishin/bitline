@@ -180,8 +180,11 @@
     B.openSheet("detail");
   }
 
+  var HEX64 = /^[0-9a-f]{64}$/i;
   function showBlock(b) {
-    shown = b; B.setHash("block/" + b.height);
+    shown = b;
+    var bid = typeof b.id === "string" && HEX64.test(b.id) ? b.id.toLowerCase() : "";
+    B.setHash("block/" + (+b.height || 0));
     var x = b.extras || {}, tip = B.tip ? B.tip.height : b.height;
     $("detailTitle").textContent = "Block";
     var conf = tip - b.height + 1;
@@ -198,9 +201,9 @@
       field("Confirmations", F.int(conf)) +
       field("Difficulty", b.difficulty ? F.big(b.difficulty) : "—") +
       '</div>' +
-      '<div class="hash"><code class="selectable">' + esc(b.id) + '</code><button class="btn icon" type="button" data-copy="' + esc(b.id) + '" aria-label="Copy block hash"><svg><use href="#i-copy"/></svg></button></div>' +
+      '<div class="hash"><code class="selectable">' + esc(bid || b.id) + '</code><button class="btn icon" type="button" data-copy="' + esc(bid || b.id) + '" aria-label="Copy block hash"><svg><use href="#i-copy"/></svg></button></div>' +
       '<div class="sheet-actions"><span class="muted">' + (b.nonce != null ? "Nonce " + F.int(b.nonce) : "") + '</span><span class="tb-space"></span>' +
-      '<a class="btn" href="https://mempool.space/block/' + esc(b.id) + '" target="_blank" rel="noopener">View on mempool.space<svg><use href="#i-out"/></svg></a></div>';
+      (bid ? '<a class="btn" href="https://mempool.space/block/' + encodeURIComponent(bid) + '" target="_blank" rel="noopener">View on mempool.space<svg><use href="#i-out"/></svg></a>' : '') + '</div>';
     $("detailBody").innerHTML = html;
     $("dPrev").hidden = $("dNext").hidden = false;
     $("dPrev").disabled = b.height <= 0;
@@ -209,7 +212,9 @@
   }
 
   function showTx(t) {
-    shown = null; B.setHash("tx/" + t.txid);
+    shown = null;
+    var txid = typeof t.txid === "string" && HEX64.test(t.txid) ? t.txid.toLowerCase() : "";
+    if (txid) B.setHash("tx/" + txid);
     $("detailTitle").textContent = "Transaction";
     $("dPrev").hidden = $("dNext").hidden = true;
     var vsize = t.weight ? t.weight / 4 : t.size;
@@ -227,9 +232,9 @@
       field("Inputs", F.int((t.vin || []).length)) +
       field("Outputs", F.int((t.vout || []).length)) +
       '</div>' +
-      '<div class="hash"><code class="selectable">' + esc(t.txid) + '</code><button class="btn icon" type="button" data-copy="' + esc(t.txid) + '" aria-label="Copy transaction ID"><svg><use href="#i-copy"/></svg></button></div>' +
-      '<div class="sheet-actions">' + (st.confirmed ? '<button class="btn" type="button" data-goto="' + (Math.floor(+st.block_height) || 0) + '">Open block ' + F.int(st.block_height) + '</button>' : '<button class="btn" type="button" data-watch-tx="' + esc(t.txid) + '">Notify when confirmed</button>') +
-      '<span class="tb-space"></span><a class="btn" href="https://mempool.space/tx/' + esc(t.txid) + '" target="_blank" rel="noopener">View on mempool.space<svg><use href="#i-out"/></svg></a></div>';
+      '<div class="hash"><code class="selectable">' + esc(txid || t.txid) + '</code><button class="btn icon" type="button" data-copy="' + esc(txid || t.txid) + '" aria-label="Copy transaction ID"><svg><use href="#i-copy"/></svg></button></div>' +
+      '<div class="sheet-actions">' + (st.confirmed ? '<button class="btn" type="button" data-goto="' + (Math.floor(+st.block_height) || 0) + '">Open block ' + F.int(st.block_height) + '</button>' : (txid ? '<button class="btn" type="button" data-watch-tx="' + esc(txid) + '">Notify when confirmed</button>' : '')) +
+      '<span class="tb-space"></span>' + (txid ? '<a class="btn" href="https://mempool.space/tx/' + encodeURIComponent(txid) + '" target="_blank" rel="noopener">View on mempool.space<svg><use href="#i-out"/></svg></a>' : '') + '</div>';
     $("detailBody").innerHTML = html;
     B.openSheet("detail");
   }

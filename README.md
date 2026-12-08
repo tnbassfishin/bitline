@@ -191,7 +191,7 @@ Please report security problems privately. See [SECURITY.md](SECURITY.md).
 
 Bitline is released under the [MIT License](LICENSE). The bundled charting library keeps its own Apache 2.0 license in `js/vendor/`.
 
-The vendored library is TradingView Lightweight Charts v4.1.3 (`js/vendor/lightweight-charts.standalone.production.js`, Apache 2.0). Its SHA-256 is `0c146b9bfbc6e5f19da1a0de876dae43023c332d5157d82f7575f9b7653ee519`, so a change to the file is easy to spot with `sha256sum`. The fonts are IBM Plex Sans and IBM Plex Mono (SIL Open Font License 1.1, `fonts/IBM-PLEX-LICENSE.txt`), subsetted and self-hosted as WOFF2. Everything else is this repository's own code. The only dev dependency is Playwright (for the tests), pinned by `package-lock.json`, and Dependabot proposes updates to it and to the GitHub Actions weekly.
+The vendored library is TradingView Lightweight Charts v4.1.7 (`js/vendor/lightweight-charts.standalone.production.js`, Apache 2.0). Its SHA-256 is `510956dbd442ec210aed3c2b1cee18eb042cb3728b80c30005654631ac72e7ac`, so a change to the file is easy to spot with `sha256sum`. The fonts are IBM Plex Sans and IBM Plex Mono (SIL Open Font License 1.1, `fonts/IBM-PLEX-LICENSE.txt`), subsetted and self-hosted as WOFF2. Everything else is this repository's own code. The only dev dependency is Playwright (for the tests), pinned by `package-lock.json`, and Dependabot proposes updates to it and to the GitHub Actions weekly.
 
 ## Disclaimer
 

@@ -1,5 +1,5 @@
 // Run once: node worker/gen-keys.mjs  . Writes private secrets to 0600 files (ignored by git) and prints the public key.
-import { writeFileSync } from "node:fs";
+import { writeFileSync, chmodSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -18,7 +18,9 @@ if (process.argv.includes("--stdout")) {
   const vapidFile = join(dir, ".vapid-private.jwk");
   const hmacFile = join(dir, ".id-hmac.secret");
   writeFileSync(vapidFile, JSON.stringify(jwk) + "\n", { mode: 0o600 });
+  chmodSync(vapidFile, 0o600);
   writeFileSync(hmacFile, hmacSecret + "\n", { mode: 0o600 });
+  chmodSync(hmacFile, 0o600);
   console.log("Wrote private secrets with mode 0600 (do not commit):");
   console.log("  " + vapidFile);
   console.log("  " + hmacFile + "\n");

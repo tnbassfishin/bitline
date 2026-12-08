@@ -7,12 +7,12 @@ crons = ["* * * * *"]
 
 [[kv_namespaces]]
 binding = "SUBS"
-id = "REPLACE_WITH_YOUR_KV_NAMESPACE_ID"
+id = "d4acbac1fcd242108fa9d35049314d8e"
 
 [vars]
 ALLOWED_ORIGIN = "https://tnbassfishin.github.io"
-VAPID_SUBJECT = "mailto:you@example.com"
-VAPID_PUBLIC_KEY = "REPLACE_WITH_PUBLIC_KEY"
+VAPID_SUBJECT = "mailto:tnbassfishin@gmail.com"
+VAPID_PUBLIC_KEY = "BOOzQiYHNdxN8pmbxLridGQxlpOCWSlBMY911MhHcv14e6Ki9sa889cUoPuBo6BT0BVozLmjhNBEna6Ebwop07Y"
 MAX_SUBS = "1000"   # most devices this Worker will hold (1000 at most)
 MAX_LOOKUPS = "300"   # most transaction and address lookups in one minute, shared by all devices
 

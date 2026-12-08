@@ -140,10 +140,17 @@
   };
 
   // ── Live market and network data ──
+  function workerProxy(feed) {
+    var base = window.BITLINE_PUSH && window.BITLINE_PUSH.url;
+    return base ? base.replace(/\/$/, "") + "/proxy/" + feed : null;
+  }
   function loadGecko() {
+    var pBtc = workerProxy("coingecko-btc"), pGlob = workerProxy("coingecko-global");
     B.getJSON("https://api.coingecko.com/api/v3/coins/bitcoin?localization=false&tickers=false&community_data=false&developer_data=false&sparkline=false")
+      .catch(function (e) { if (pBtc) return B.getJSON(pBtc); throw e; })
       .then(function (j) { S.gecko = j.market_data; changed("gecko"); }).catch(function () {});
     B.getJSON("https://api.coingecko.com/api/v3/global")
+      .catch(function (e) { if (pGlob) return B.getJSON(pGlob); throw e; })
       .then(function (j) { S.dominance = j.data.market_cap_percentage.btc; changed("dominance"); }).catch(function () {});
   }
   function loadBc() {

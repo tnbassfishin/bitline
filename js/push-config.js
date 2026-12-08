@@ -1,3 +1,6 @@
-/* Background alerts. Leave both empty to keep alerts in-tab only.
-   After deploying the Worker in /worker, put its address and public key here, and add the address to connect-src in index.html. */
-(typeof window !== "undefined" ? window : self).BITLINE_PUSH = { url: "", publicKey: "" };
+/* Background alerts & optional edge cache. Leave both empty to keep alerts in-tab only.
+   Deployed Cloudflare Worker in /worker (free tier). */
+(typeof window !== "undefined" ? window : self).BITLINE_PUSH = {
+  url: "https://bitline-alerts.tnbassfishin.workers.dev",
+  publicKey: "BOOzQiYHNdxN8pmbxLridGQxlpOCWSlBMY911MhHcv14e6Ki9sa889cUoPuBo6BT0BVozLmjhNBEna6Ebwop07Y"
+};

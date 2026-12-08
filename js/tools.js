@@ -500,11 +500,13 @@
     field("wiEvery", "How often", '<select id="ID"><option value="7">Every week</option><option value="14">Every 2 weeks</option><option value="30">Every month</option><option value="1">Every day</option></select>') +
     field("wiStart", "Starting", '<input id="ID" type="date" value="2018-01-01" max="' + today() + '">') +
     '</form><div class="stat-row" id="wiOut"></div><div class="tl" id="wiChart"></div><p class="note" data-s="padding:0 18px 14px">A look at the past. It doesn\'t predict the future, and ignores fees and taxes.</p></section>' +
-    '<section class="card"><div class="card-head"><h2>Bitcoin vs Gold return comparison</h2><span class="muted">Compare any date range between BTC and Gold (USD)</span></div><form class="form" id="bgForm" autocomplete="off">' +
+    '<section class="card"><div class="card-head"><h2>Bitcoin vs traditional assets</h2><span class="muted">Compare BTC against Gold, Silver, S&amp;P 500, MSTR or DXY</span></div><form class="form" id="bgForm" autocomplete="off">' +
+    field("bgAsset", "Compare with", '<select id="ID"><option value="gold" selected>Gold (oz)</option><option value="silver">Silver (oz)</option><option value="sp500">S&amp;P 500</option><option value="mstr">Strategy (MSTR)</option><option value="dxy">US Dollar Index (DXY)</option></select>') +
     field("bgAmt", "Investment (USD)", '<input id="ID" type="text" inputmode="decimal" value="1000">') +
     field("bgStart", "Start date", '<input id="ID" type="date" value="2020-01-01" min="2010-07-18" max="' + today() + '">') +
     field("bgEnd", "End date", '<input id="ID" type="date" value="' + today() + '" min="2010-07-19" max="' + today() + '">') +
-    '</form><div class="stat-row" id="bgOut"></div><div class="tl" id="bgChart"></div><p class="note" data-s="padding:0 18px 14px">Uses daily BTC and Gold (USD/oz) closing prices. Historical comparison only.</p></section>' +
+    '</form><div class="stat-row" id="bgOut"></div><div class="tl" id="bgChart"></div><p class="note" data-s="padding:0 18px 14px">Uses daily BTC and macro closing prices. Historical comparison only.</p></section>' +
+    '<section class="card" id="calcPib"><div class="card-head"><h2>Priced in Bitcoin</h2><span class="muted">Real-world benchmarks denominated in BTC &amp; sats</span></div><div id="pibOut"><div class="empty">Loading macro benchmarks…</div></div></section>' +
     '<section class="card"><div class="card-head"><h2>What a transaction costs</h2><span class="muted" id="feNote">Fees right now</span></div><form class="form" id="feForm" autocomplete="off">' +
     field("feKind", "Transaction", '<select id="ID"><option value="141">Send, 1 input, 2 outputs (SegWit)</option><option value="154">Send, Taproot</option><option value="226">Send, legacy address</option><option value="400">Consolidate several coins</option><option value="custom">My own size</option></select>') +
     field("feSize", "Size in vB", '<input id="ID" type="text" inputmode="numeric" value="141">') +
@@ -524,6 +526,15 @@
     field("projCagr", "Custom CAGR (%)", '<input id="ID" type="text" inputmode="decimal" value="25">') +
     field("projInfl", "Fiat inflation (%/yr)", '<input id="ID" type="text" inputmode="decimal" value="4">') +
     '</form><div class="stat-row" id="projOut"></div><div class="tl" id="projChart"></div><p class="note" data-s="padding:0 18px 14px">Illustrative projection using Bitcoin\'s long-term power-law model or your chosen CAGR. Not financial advice.</p></section>' +
+    '<section class="card" id="calcDecode"><div class="card-head"><h2>Offline raw tx, PSBT &amp; wallet inspector</h2><div class="seg net-seg" id="decTab" role="group" aria-label="Offline decoder mode"><button type="button" data-dm="tx" aria-pressed="true">Raw tx / PSBT</button><button type="button" data-dm="xpub" aria-pressed="false">xpub / Descriptor</button></div></div>' +
+    '<div id="decTxPane" class="dec-pane"><div class="dec-tools"><button class="btn" id="decSampleTx" type="button">Load sample SegWit tx</button><button class="btn" id="decSamplePsbt" type="button">Load sample PSBT</button><button class="btn" id="decClear" type="button">Clear</button></div>' +
+    '<textarea id="decIn" class="bc-hex" rows="4" spellcheck="false" placeholder="Paste raw transaction hex (02000000…) or BIP174 PSBT (cHNidP8… / 70736274ff…) — decoded 100% locally, zero network calls"></textarea><div id="decOut" class="dec-out"></div></div>' +
+    '<div id="decXpubPane" class="dec-pane" hidden><form class="form" id="xpPrevForm" autocomplete="off">' +
+    field("xpKey", "Extended public key or multisig descriptor", '<input id="ID" type="text" spellcheck="false" placeholder="xpub…, ypub…, zpub… or wsh(sortedmulti(…))">') +
+    field("xpType", "Script type (plain xpub)", '<select id="ID"><option value="p2wpkh">Native SegWit (bc1q…)</option><option value="p2tr">Taproot (bc1p…)</option><option value="p2sh-p2wpkh">Wrapped SegWit (3…)</option><option value="">Legacy (1…)</option></select>') +
+    field("xpBranch", "Chain", '<select id="ID"><option value="0">Receive (/0/*)</option><option value="1">Change (/1/*)</option></select>') +
+    '<button class="btn primary" type="submit">Derive 10 addresses</button></form><div id="xpPrevOut" class="dec-out"></div></div>' +
+    '<p class="note" data-s="padding:6px 18px 14px">100% offline client-side cryptography. Never paste private keys (xprv, yprv, zprv) or seed phrases.</p></section>' +
     '<section class="card"><div class="card-head"><h2>Mining profit</h2><span class="muted">An estimate from today\'s network</span></div><form class="form" id="mnForm" autocomplete="off">' +
     field("mnHash", "Your hashrate (TH/s)", '<input id="ID" type="text" inputmode="decimal" value="200">') +
     field("mnPower", "Power (watts)", '<input id="ID" type="text" inputmode="decimal" value="3500">') +
@@ -553,26 +564,38 @@
   }
   ["wiMode", "wiAmt", "wiEvery", "wiStart"].forEach(function (id) { $(id).addEventListener("input", whatIf); $(id).addEventListener("change", whatIf); });
 
-  /* Bitcoin vs Gold Return Comparison */
-  var goldHist = null, goldLoading = false;
-  function goldAt(t) {
-    if (!goldHist || !goldHist.length) return null;
-    if (t <= goldHist[0][0]) return goldHist[0][1];
-    var lo = 0, hi = goldHist.length - 1;
-    while (lo < hi) { var mid = (lo + hi + 1) >> 1; if (goldHist[mid][0] <= t) lo = mid; else hi = mid - 1; }
-    return goldHist[lo][1];
+  /* Bitcoin vs Traditional Assets Return Comparison + Priced in Bitcoin Board */
+  var macroCache = null, macroLoading = false;
+  var MACRO_META = {
+    gold: { name: "Gold", unit: "oz", color: "#eab308", desc: "1 oz Gold" },
+    silver: { name: "Silver", unit: "oz", color: "#94a3b8", desc: "1 oz Silver" },
+    sp500: { name: "S&P 500", unit: "pts", color: "#60a5fa", desc: "S&P 500 Index" },
+    mstr: { name: "MSTR", unit: "sh", color: "#e879f9", desc: "1 share Strategy (MSTR)" },
+    dxy: { name: "DXY", unit: "pts", color: "#2dd4bf", desc: "US Dollar Index (DXY)" }
+  };
+  function seriesAt(arr, t) {
+    if (!arr || !arr.length) return null;
+    if (t <= arr[0][0]) return arr[0][1];
+    var lo = 0, hi = arr.length - 1;
+    while (lo < hi) { var mid = (lo + hi + 1) >> 1; if (arr[mid][0] <= t) lo = mid; else hi = mid - 1; }
+    return arr[lo][1];
+  }
+  function ensureMacro() {
+    if (macroCache || macroLoading || !B.chartData) return;
+    macroLoading = true;
+    B.chartData.getLocal("macro").then(function (j) {
+      macroLoading = false;
+      if (j) { macroCache = j; btcVsGold(); pricedInBtc(); }
+    }).catch(function () { macroLoading = false; });
   }
   function btcVsGold() {
     var h = S.history;
-    if (!goldHist && !goldLoading && B.chartData) {
-      goldLoading = true;
-      B.chartData.getLocal("macro").then(function (j) {
-        goldLoading = false;
-        if (j && j.gold && j.gold.length) { goldHist = j.gold; btcVsGold(); }
-      }).catch(function () { goldLoading = false; });
-    }
-    if (!h || h.length < 100 || !goldHist || !goldHist.length) {
-      $("bgOut").innerHTML = '<div class="empty">Loading Bitcoin & Gold historical prices…</div>';
+    ensureMacro();
+    var key = ($("bgAsset") && $("bgAsset").value) || "gold";
+    var meta = MACRO_META[key] || MACRO_META.gold;
+    var assetHist = macroCache && macroCache[key];
+    if (!h || h.length < 100 || !assetHist || !assetHist.length) {
+      $("bgOut").innerHTML = '<div class="empty">Loading Bitcoin &amp; ' + esc(meta.name) + ' historical prices…</div>';
       $("bgChart").innerHTML = "";
       return;
     }
@@ -582,12 +605,12 @@
       $("bgChart").innerHTML = "";
       return;
     }
-    var minT = Math.max(h[0][0], goldHist[0][0]);
+    var minT = Math.max(h[0][0], assetHist[0][0]);
     if (t0 < minT) t0 = minT;
     var b0 = S.priceAt(t0), b1 = t1 >= Date.now() / 1000 - 86400 && B.spot() ? B.spot() : S.priceAt(t1);
-    var g0 = goldAt(t0), g1 = goldAt(t1);
+    var g0 = seriesAt(assetHist, t0), g1 = seriesAt(assetHist, t1);
     if (!(b0 > 0 && b1 > 0 && g0 > 0 && g1 > 0)) {
-      $("bgOut").innerHTML = '<div class="empty">No overlapping BTC & Gold prices for that range.</div>';
+      $("bgOut").innerHTML = '<div class="empty">No overlapping BTC &amp; ' + esc(meta.name) + ' prices for that range.</div>';
       $("bgChart").innerHTML = "";
       return;
     }
@@ -596,19 +619,51 @@
     var ratio = btcVal / goldVal;
     $("bgOut").innerHTML =
       stat("Bitcoin ending value", F.usdRaw0(btcVal), F.pct(btcPct, 1) + " (" + F.fixed(amt / b0, 5) + " BTC)", cls(btcPct)) +
-      stat("Gold ending value", F.usdRaw0(goldVal), F.pct(goldPct, 1) + " (" + F.fixed(amt / g0, 2) + " oz)", cls(goldPct)) +
-      stat("BTC vs Gold", F.fixed(ratio, 2) + "×", (btcVal >= goldVal ? "Bitcoin beat Gold by " : "Gold beat Bitcoin by ") + F.usdRaw0(Math.abs(btcVal - goldVal)), cls(btcVal - goldVal));
+      stat(meta.name + " ending value", F.usdRaw0(goldVal), F.pct(goldPct, 1) + " (" + F.fixed(amt / g0, 2) + " " + meta.unit + ")", cls(goldPct)) +
+      stat("BTC vs " + meta.name, F.fixed(ratio, 2) + "×", (btcVal >= goldVal ? "Bitcoin beat " + meta.name + " by " : meta.name + " beat Bitcoin by ") + F.usdRaw0(Math.abs(btcVal - goldVal)), cls(btcVal - goldVal));
     var step = Math.max(86400, Math.floor((t1 - t0) / 240));
     var bPts = [], gPts = [];
     for (var t = t0; t <= t1; t += step) {
-      var bp = S.priceAt(t), gp = goldAt(t);
+      var bp = S.priceAt(t), gp = seriesAt(assetHist, t);
       if (bp > 0 && gp > 0) { bPts.push([t, amt * (bp / b0)]); gPts.push([t, amt * (gp / g0)]); }
     }
     bPts.push([t1, btcVal]); gPts.push([t1, goldVal]);
-    $("bgChart").innerHTML = lineChart([{ pts: bPts, color: "var(--accent)", area: true }, { pts: gPts, color: "#eab308" }], 800, 160) +
-      '<div class="tl-key"><span><i data-s="background:var(--accent)"></i>Bitcoin</span><span><i data-s="background:#eab308"></i>Gold</span></div>';
+    $("bgChart").innerHTML = lineChart([{ pts: bPts, color: "var(--accent)", area: true }, { pts: gPts, color: meta.color }], 800, 160) +
+      '<div class="tl-key"><span><i data-s="background:var(--accent)"></i>Bitcoin</span><span><i data-s="background:' + meta.color + '"></i>' + esc(meta.name) + '</span></div>';
   }
-  ["bgAmt", "bgStart", "bgEnd"].forEach(function (id) { $(id).addEventListener("input", btcVsGold); $(id).addEventListener("change", btcVsGold); });
+  ["bgAsset", "bgAmt", "bgStart", "bgEnd"].forEach(function (id) { $(id).addEventListener("input", btcVsGold); $(id).addEventListener("change", btcVsGold); });
+
+  function pricedInBtc() {
+    var box = $("pibOut");
+    if (!box) return;
+    ensureMacro();
+    var h = S.history, spot = B.spot() || (h && h.length ? h[h.length - 1][1] : null);
+    if (!macroCache || !(spot > 0)) { box.innerHTML = '<div class="empty">Loading macro benchmarks…</div>'; return; }
+    var nowSec = Math.floor(Date.now() / 1000);
+    var t1y = nowSec - 365 * 86400, t4y = nowSec - 4 * 365 * 86400;
+    var b1y = S.priceAt && S.priceAt(t1y), b4y = S.priceAt && S.priceAt(t4y);
+    var items = [
+      { label: "1 oz Gold", arr: macroCache.gold, cur: macroCache.gold && macroCache.gold.length ? macroCache.gold[macroCache.gold.length - 1][1] : null },
+      { label: "1 oz Silver", arr: macroCache.silver, cur: macroCache.silver && macroCache.silver.length ? macroCache.silver[macroCache.silver.length - 1][1] : null },
+      { label: "S&P 500 Index", arr: macroCache.sp500, cur: macroCache.sp500 && macroCache.sp500.length ? macroCache.sp500[macroCache.sp500.length - 1][1] : null },
+      { label: "1 share Strategy (MSTR)", arr: macroCache.mstr, cur: macroCache.mstr && macroCache.mstr.length ? macroCache.mstr[macroCache.mstr.length - 1][1] : null },
+      { label: "$100,000 USD cash", arr: null, cur: 100000 }
+    ].filter(function (x) { return x.cur > 0; });
+    box.innerHTML = '<div class="tbl-x"><table class="table"><thead><tr><th>Benchmark</th><th class="r">Price in BTC</th><th class="r">In sats</th><th class="r hide-s">1Y in BTC</th><th class="r hide-s">4Y in BTC</th></tr></thead><tbody>' +
+      items.map(function (it) {
+        var btcNow = it.cur / spot;
+        var v1y = it.arr ? seriesAt(it.arr, t1y) : it.cur;
+        var v4y = it.arr ? seriesAt(it.arr, t4y) : it.cur;
+        var ch1 = b1y > 0 && v1y > 0 ? ((btcNow / (v1y / b1y)) - 1) * 100 : null;
+        var ch4 = b4y > 0 && v4y > 0 ? ((btcNow / (v4y / b4y)) - 1) * 100 : null;
+        var btcStr = btcNow >= 1 ? F.fixed(btcNow, 3) : btcNow >= 0.01 ? F.fixed(btcNow, 4) : F.fixed(btcNow, 6);
+        return '<tr><td><b>' + esc(it.label) + '</b> <span class="muted">(' + F.usdRaw0(it.cur) + ')</span></td>' +
+          '<td class="r">' + btcStr + ' BTC</td>' +
+          '<td class="r">' + F.int(Math.round(btcNow * 1e8)) + '</td>' +
+          '<td class="r hide-s ' + (ch1 != null ? cls(ch1) : "") + '">' + (ch1 != null ? F.pct(ch1, 1) : "—") + '</td>' +
+          '<td class="r hide-s ' + (ch4 != null ? cls(ch4) : "") + '">' + (ch4 != null ? F.pct(ch4, 1) : "—") + '</td></tr>';
+      }).join("") + '</tbody></table></div>';
+  }
 
   /* Fee helper */
   function feeCalc() {
@@ -826,15 +881,93 @@
     B.toast("Loaded " + (+h.btc.toFixed(6)) + " BTC from Portfolio.");
   });
 
-  function renderCalc() { whatIf(); btcVsGold(); feeCalc(); hours(); utxoCalc(); projCalc(); mining(); drawCard(); }
+  /* Offline Raw Tx, PSBT & Wallet Address Preview (100% local, zero network) */
+  function renderDecoded(tx) {
+    var badges = [];
+    badges.push('<span class="pill">' + (tx.kind === "psbt" ? "PSBT v" + (tx.psbtVersion || 0) : "Raw Tx v" + tx.version) + '</span>');
+    if (tx.isSegwit) badges.push('<span class="pill">SegWit</span>');
+    if (tx.isRbf) badges.push('<span class="pill">RBF</span>');
+    if (tx.kind === "psbt") badges.push('<span class="pill">' + tx.signedCount + '/' + tx.vin.length + ' signed</span>');
+    var kpis = stat("Outputs total", F.btc(tx.totalOutSats, 8), B.spot() ? money(tx.totalOutSats / 1e8 * B.spot()) : "") +
+      stat("Size", F.int(tx.vsize) + " vB", F.int(tx.size) + " B · " + F.int(tx.weight) + " WU") +
+      stat("Locktime", esc(tx.locktimeLabel), tx.vin.length + " in → " + tx.vout.length + " out");
+    if (tx.kind === "psbt" && tx.feeSats != null) {
+      kpis += stat("PSBT fee", F.int(tx.feeSats) + " sats", (tx.feeRate != null ? F.rate(tx.feeRate) + " sat/vB est." : "") + (B.spot() ? " · " + money(tx.feeSats / 1e8 * B.spot()) : ""), tx.feeSats < 0 ? "neg" : "");
+    }
+    var inHtml = tx.vin.slice(0, 20).map(function (i, idx) {
+      var st = tx.kind === "psbt" ? (i.finalized ? "Finalized" : i.signed ? "Signed" : "Unsigned") : (i.witness && i.witness.length ? i.witness.length + " wit" : i.isCoinbase ? "Coinbase" : "Legacy");
+      var addr = i.prevAddress ? i.prevAddress : (i.txid.slice(0, 12) + "…:" + i.vout);
+      return '<div class="txio-row"><span class="pill">' + esc(i.prevType || st) + '</span><span class="txio-addr"><code>' + esc(addr) + '</code></span><b>' + (i.prevValue != null ? F.btc(i.prevValue, 6) : esc(st)) + '</b></div>';
+    }).join("");
+    var outHtml = tx.vout.slice(0, 20).map(function (o) {
+      var lbl = o.type === "OP_RETURN" ? (o.opReturn ? '"' + o.opReturn + '"' : o.scriptHex.slice(0, 28)) : (o.address || o.scriptHex.slice(0, 28));
+      return '<div class="txio-row"><span class="pill">' + esc(o.type) + (o.isChange ? ' · Change' : '') + '</span><span class="txio-addr"><code>' + esc(lbl) + '</code></span><b>' + F.btc(o.value, 6) + '</b></div>';
+    }).join("");
+    $("decOut").innerHTML = '<div class="tx-badges">' + badges.join("") + '</div>' +
+      '<div class="stat-row">' + kpis + '</div>' +
+      '<div class="hash"><code class="selectable">txid: ' + esc(tx.txid) + '</code><button class="btn icon" type="button" data-dcopy="' + esc(tx.txid) + '" aria-label="Copy txid"><svg><use href="#i-copy"/></svg></button></div>' +
+      '<div class="txio-grid"><div><div class="txio-h">Inputs (' + tx.vin.length + ')</div><div class="txio-list">' + inHtml + '</div></div>' +
+      '<div><div class="txio-h">Outputs (' + tx.vout.length + ')</div><div class="txio-list">' + outHtml + '</div></div></div>';
+  }
+  function runDecode() {
+    var raw = ($("decIn") && $("decIn").value || "").trim();
+    if (!raw) { $("decOut").innerHTML = ""; return; }
+    if (!window.BitlineTx) { $("decOut").innerHTML = '<div class="empty">Offline decoder module not loaded.</div>'; return; }
+    window.BitlineTx.decode(raw).then(renderDecoded).catch(function (err) {
+      $("decOut").innerHTML = '<div class="empty neg">' + esc(err && err.message || "Couldn't decode input.") + '</div>';
+    });
+  }
+  $("decTab").addEventListener("click", function (e) {
+    var b = e.target.closest("button[data-dm]"); if (!b) return;
+    var mode = b.dataset.dm;
+    [].forEach.call($("decTab").children, function (x) { x.setAttribute("aria-pressed", String(x === b)); });
+    $("decTxPane").hidden = mode !== "tx";
+    $("decXpubPane").hidden = mode !== "xpub";
+  });
+  $("decIn").addEventListener("input", runDecode);
+  $("decSampleTx").addEventListener("click", function () { if (window.BitlineTx) { $("decIn").value = window.BitlineTx.SAMPLE_TX; runDecode(); } });
+  $("decSamplePsbt").addEventListener("click", function () { if (window.BitlineTx) { $("decIn").value = window.BitlineTx.SAMPLE_PSBT; runDecode(); } });
+  $("decClear").addEventListener("click", function () { $("decIn").value = ""; $("decOut").innerHTML = ""; });
+  $("decOut").addEventListener("click", function (e) {
+    var c = e.target.closest("[data-dcopy]"); if (c) B.copy(c.dataset.dcopy);
+  });
+  $("xpPrevForm").addEventListener("submit", function (e) {
+    e.preventDefault();
+    var raw = ($("xpKey").value || "").trim();
+    var sec = B.looksLikeSecret && B.looksLikeSecret(raw);
+    if (sec) {
+      $("xpKey").value = "";
+      $("xpPrevOut").innerHTML = '<div class="empty neg">Refused: never paste a private key or seed phrase. Use a public xpub, ypub, zpub or descriptor.</div>';
+      return;
+    }
+    if (!window.BitlineXpub) { $("xpPrevOut").innerHTML = '<div class="empty">Wallet derivation module unavailable.</div>'; return; }
+    var clean = raw.replace(/\s+/g, ""), ty = /^xpub/.test(clean) ? $("xpType").value : "", ch = +$("xpBranch").value || 0;
+    window.BitlineXpub.parse(clean, ty).then(function (node) {
+      var branch = node.recvOnly ? 0 : ch;
+      return window.BitlineXpub.addresses(node, branch, 0, 10).then(function (list) {
+        $("xpPrevOut").innerHTML = '<div class="tbl-x"><table class="table"><thead><tr><th>Path</th><th>Address</th><th class="r">Copy</th></tr></thead><tbody>' +
+          list.map(function (a) {
+            return '<tr><td><code>/' + branch + '/' + a.index + '</code></td><td><code class="selectable">' + esc(a.address) + '</code></td><td class="r"><button class="btn icon" type="button" data-dcopy="' + esc(a.address) + '" aria-label="Copy address"><svg><use href="#i-copy"/></svg></button></td></tr>';
+          }).join("") + '</tbody></table></div>';
+      });
+    }).catch(function (err) {
+      if (err && err.privateKey) $("xpKey").value = "";
+      $("xpPrevOut").innerHTML = '<div class="empty neg">' + esc(err && err.message || "Invalid extended public key or descriptor.") + '</div>';
+    });
+  });
+  $("xpPrevOut").addEventListener("click", function (e) {
+    var c = e.target.closest("[data-dcopy]"); if (c) B.copy(c.dataset.dcopy);
+  });
+
+  function renderCalc() { whatIf(); btcVsGold(); pricedInBtc(); feeCalc(); hours(); utxoCalc(); projCalc(); mining(); drawCard(); }
   B.on("view", function (v) {
     if (v === "portfolio") wlLoad();
     if (v === "portfolio") { fillPrice(); pfRender(); }
     if (v === "calc") renderCalc();
   });
-  B.on("price", function () { if (B.view === "portfolio") pfRender(); if (B.view === "calc") { utxoCalc(); projCalc(); } });
+  B.on("price", function () { if (B.view === "portfolio") pfRender(); if (B.view === "calc") { pricedInBtc(); utxoCalc(); projCalc(); } });
   B.on("currency", function () { if (B.view === "portfolio") pfRender(); if (B.view === "calc") renderCalc(); });
-  B.on("stats", function (p) { if (p === "history") { if (B.view === "calc") { whatIf(); btcVsGold(); projCalc(); } if (B.view === "portfolio") { fillPrice(); pfRender(); } } });
+  B.on("stats", function (p) { if (p === "history") { if (B.view === "calc") { whatIf(); btcVsGold(); pricedInBtc(); projCalc(); } if (B.view === "portfolio") { fillPrice(); pfRender(); } } });
   B.on("day", function () { if (B.view === "calc") hours(); });
   B.on("chain", function (p) { if (B.view !== "calc") return; if (p === "fees") { feeCalc(); utxoCalc(); } if (p === "hr" || p === "blocks") mining(); if (p === "blocks") { hours(); drawCard(); } });
 })();

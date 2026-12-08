@@ -255,6 +255,74 @@
   });
   B.openCustomize = function () { build(); B.openSheet("customize"); };
 
+  // System & Data Health diagnostics drawer (uses #detail sheet)
+  var DATASETS = [
+    ["Macro (Gold, S&P, DXY, MSTR)", "data/macro.json"],
+    ["On-Chain (UTXO-age SOPR/RP)", "data/onchain.json"],
+    ["HODL Waves", "data/hodl.json"],
+    ["Derivatives (DVOL, OI, Funding)", "data/derivatives.json"],
+    ["Protocol & Full Nodes (Bitnodes)", "data/protocol.json"],
+    ["Corporate Treasuries", "data/treasuries.json"],
+    ["US Spot ETFs (Holdings & Tickers)", "data/etf-issuers.json"]
+  ];
+  function fmtAge(iso) {
+    if (!iso) return "Unknown";
+    var sec = Math.max(0, Math.floor((Date.now() - Date.parse(iso)) / 1000));
+    if (!isFinite(sec)) return "Unknown";
+    if (sec < 3600) return Math.max(1, Math.floor(sec / 60)) + "m ago";
+    if (sec < 86400) return Math.floor(sec / 3600) + "h ago";
+    return Math.floor(sec / 86400) + "d ago";
+  }
+  B.openHealth = function () {
+    $("detailTitle").textContent = "System & data health";
+    $("dPrev").hidden = $("dNext").hidden = true;
+    var pushCfg = window.BitlinePush || {};
+    var hasPush = !!(pushCfg.workerUrl && pushCfg.vapidPublicKey);
+    var tipH = B.tip ? B.fmt.int(B.tip.height) : "Loading…";
+    var spot = B.spot() ? B.fmt.usd0(B.spot()) : "Loading…";
+    var wsLive = B.chain && B.chain.isWsLive ? B.chain.isWsLive() : false;
+    var swState = "serviceWorker" in navigator && navigator.serviceWorker.controller ? "Active (offline ready)" : "Idle / installing";
+    $("detailBody").innerHTML =
+      '<div class="fields">' +
+      '<div><span>Chain backend</span><b>' + esc(B.nodeLabel ? B.nodeLabel() : "mempool.space") + '</b></div>' +
+      '<div><span>Chain transport</span><b>' + (wsLive ? '<span class="pos">WebSocket live</span>' : 'REST polling') + ' · tip ' + esc(tipH) + '</b></div>' +
+      '<div><span>Market venue</span><b>' + esc((B.load().venue || "kraken").toUpperCase()) + ' · ' + esc(spot) + '</b></div>' +
+      '<div><span>Background push Worker</span><b>' + (hasPush ? '<span class="pos">Configured</span>' : 'Not configured') + '</b></div>' +
+      '<div><span>Offline cache (PWA)</span><b>' + esc(swState) + '</b></div>' +
+      '<div><span>Node latency</span><b id="hlPing">—</b></div>' +
+      '</div>' +
+      '<div class="sheet-actions" data-s="margin-top:10px"><button class="btn" id="hlPingBtn" type="button">Ping chain node</button><span class="tb-space"></span><span class="muted">Refreshed every 6h via GitHub Actions</span></div>' +
+      '<div class="sec-head" data-s="margin-top:14px"><h2 class="section-title">Cached static datasets</h2></div>' +
+      '<div class="tbl-x"><table class="table"><thead><tr><th>Dataset</th><th class="r">Updated</th><th class="r">Status</th></tr></thead><tbody id="hlDataRows">' +
+      DATASETS.map(function (d) { return '<tr><td>' + esc(d[0]) + '</td><td class="r muted">Checking…</td><td class="r">—</td></tr>'; }).join("") +
+      '</tbody></table></div>';
+    B.openSheet("detail");
+    function runPing() {
+      var el = $("hlPing"); if (!el) return;
+      el.textContent = "Testing…";
+      var t0 = performance.now();
+      B.chain.testNode(B.isCustomNode && B.isCustomNode() ? B.chainBase() : "").then(function (r) {
+        if ($("hlPing")) $("hlPing").innerHTML = '<span class="pos">' + Math.round(performance.now() - t0) + ' ms</span> (tip ' + B.fmt.int(r.height) + ')';
+      }).catch(function () {
+        if ($("hlPing")) $("hlPing").innerHTML = '<span class="neg">Unreachable</span>';
+      });
+    }
+    var pb = $("hlPingBtn");
+    if (pb) pb.addEventListener("click", runPing);
+    runPing();
+    Promise.all(DATASETS.map(function (d) {
+      return fetch(d[1]).then(function (r) { if (!r.ok) throw 0; return r.json(); }).then(function (j) {
+        return { name: d[0], ok: true, updated: j && j.updated };
+      }).catch(function () { return { name: d[0], ok: false, updated: null }; });
+    })).then(function (res) {
+      var tb = $("hlDataRows"); if (!tb) return;
+      tb.innerHTML = res.map(function (r) {
+        return '<tr><td>' + esc(r.name) + '</td><td class="r">' + esc(r.updated ? fmtAge(r.updated) : "—") + '</td><td class="r ' + (r.ok ? "pos" : "neg") + '">' + (r.ok ? "OK" : "Missing") + '</td></tr>';
+      }).join("");
+    });
+  };
+  if ($("czHealth")) $("czHealth").addEventListener("click", function () { B.closeSheet(); setTimeout(B.openHealth, 40); });
+
   var btn = document.createElement("button");
   btn.type = "button"; btn.className = "btn cz-btn"; btn.textContent = "Customize this page";
   btn.addEventListener("click", B.openCustomize);

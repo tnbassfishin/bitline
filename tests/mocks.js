@@ -48,7 +48,10 @@ const mocks = [
   [/mempool\.space\/api\/v1\/mining\/pools/, () => ({ blockCount: 1000, pools: [{ name: "Foundry USA", blockCount: 300 }, { name: "AntPool", blockCount: 200 }] })],
   [/mempool\.space\/api\/v1\/mining\/difficulty-adjustments/, () => Array.from({ length: 30 }, (_, i) => [now - i * 1e6, 979000 - i * 2016, 1.4e14, 1 + Math.sin(i) / 20])],
   [/mempool\.space\/api\/v1\/mining\/hashrate/, () => ({ hashrates: [{ timestamp: now - 86400, avgHashrate: 9e20 }, { timestamp: now, avgHashrate: 9.5e20 }], difficulty: [{ time: now - 86400, difficulty: 1.4e14 }, { time: now, difficulty: 1.45e14 }], currentHashrate: 9.5e20, currentDifficulty: 1.4e14 })],
+  [/mempool\.space\/api\/v1\/lightning\/nodes\/rankings\/liquidity/, () => [{ alias: "Bitfinex", publicKey: "03" + "77".repeat(32), channels: 620, capacity: 4.2e10 }, { alias: "ACINQ", publicKey: "03" + "86".repeat(32), channels: 1700, capacity: 3e10 }]],
   [/mempool\.space\/api\/v1\/lightning\/nodes\/rankings/, () => [{ alias: "ACINQ", publicKey: "03" + "86".repeat(32), channels: 1700, capacity: 3e10 }]],
+  [/mempool\.space\/api\/v1\/lightning\/search/, () => ({ nodes: [{ alias: "ACINQ", public_key: "03" + "86".repeat(32), channels: 1700, capacity: 3e10 }], channels: [] })],
+  [/mempool\.space\/api\/v1\/lightning\/channels/, () => [{ short_id: "820100x42x0", capacity: 1.5e9, node: { alias: "Kraken", public_key: "02" + "99".repeat(32) } }, { short_id: "810000x12x1", capacity: 8e8, node: { alias: "River", public_key: "03" + "aa".repeat(32) } }]],
   [/mempool\.space\/api\/v1\/lightning\/nodes\/[0-9a-f]{66}/i, () => ({ alias: "ACINQ", public_key: "03" + "86".repeat(32), active_channel_count: 1700, capacity: 3e10, city: { en: "Paris" }, country: { en: "France" }, sockets: "1.2.3.4:9735,abc.onion:9735", first_seen: now - 86400 * 1000, updated_at: now - 300, as_organization: "OVH" })],
   [/mempool\.space\/api\/v1\/cpfp\//, () => ({ effectiveFeePerVsize: 14.5, ancestors: [{ txid: "cd".repeat(32), weight: 560, fee: 800 }], descendants: [] })],
   [/mempool\.space\/api\/block\/[0-9a-f]{64}\/txs/i, () => [
@@ -58,6 +61,11 @@ const mocks = [
   [/mempool\.space\/api\/v1\/block\/[0-9a-f]{64}/i, () => block(979100)],
   [/mempool\.space\/api\/tx\/[0-9a-f]{64}$/i, u => ({ txid: u.slice(-64), version: 2, locktime: 979100, weight: 560, size: 220, fee: 1200, status: { confirmed: true, block_height: 979100, block_time: now - 600 }, vin: [{ sequence: 4294967293, witness: ["3044"], prevout: { value: 2e6, scriptpubkey_type: "v1_p2tr", scriptpubkey_address: "bc1p5cyxnuxmeuwuvkwfem96lqzszd02n6xdcjrs20cac6yqjjwudpxqkedrcr" } }], vout: [{ value: 1.9988e6, scriptpubkey_type: "v0_p2wpkh", scriptpubkey_address: "bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq" }, { value: 0, scriptpubkey_type: "op_return", scriptpubkey_asm: "OP_RETURN OP_PUSHBYTES_7 4269746c696e65" }] })],
   [/mempool\.space\/api\/blocks\/tip\/height/, () => 979100],
+  [/mempool\.space\/api\/mempool\/recent/, () => [
+    { txid: "aa".repeat(32), fee: 4500, vsize: 150, value: 2.5e8 },
+    { txid: "bb".repeat(32), fee: 650, vsize: 140, value: 1.2e7 },
+    { txid: "cc".repeat(32), fee: 12000, vsize: 220, value: 4.5e7 }
+  ]],
   [/mempool\.space\/api\/mempool/, () => ({ count: 50000, vsize: 3e7, total_fee: 5e6, fee_histogram: [[1, 5e5], [5, 3e5], [20, 1e5]] })],
   [/mempool\.space\/api\/v1\/fees\/mempool-blocks/, () => [{ blockSize: 1.4e6, blockVSize: 1e6, nTx: 2800, totalFees: 3e7, medianFee: 4, feeRange: [1, 2, 4, 9, 30] }]],
   [/mempool\.space\/api\/v1\/fees\/recommended/, () => ({ fastestFee: 5, halfHourFee: 4, hourFee: 3, economyFee: 1, minimumFee: 1 })],

@@ -23,7 +23,10 @@
   var pools = card("netPools", "Mining pools", "Share of blocks found, " + POOL_LABELS[poolRange], poolSeg);
   var diff = card("netDiff", "Difficulty adjustments", "Change at each retarget, newest on the right");
   var fee = card("netFee", "Mempool by fee rate", "Transaction weight waiting at each fee level");
-  var nodes = card("netNodes", "Top Lightning nodes", "By number of channels · tap a node for details");
+  var lnRank = "connectivity";
+  var lnSeg = '<div class="seg net-seg" id="lnRank" role="group" aria-label="Lightning node ranking">' +
+    '<button type="button" data-lr="connectivity" aria-pressed="true">Channels</button><button type="button" data-lr="liquidity" aria-pressed="false">Capacity</button></div>';
+  var nodes = card("netNodes", "Top Lightning nodes", "Tap a node to inspect capacity & open channels", lnSeg);
 
   function failed(c) { if (!c.has) c.body.innerHTML = '<div class="loading" data-s="padding:20px">Couldn\'t load this right now. It will retry.</div>'; }
 
@@ -78,19 +81,62 @@
     }).catch(function () { failed(fee); });
   }
 
-  var lnCache = [];
+  var lnCache = [], lnQuery = "";
+  function renderLnTable(list) {
+    var wrap = $("lnTblWrap");
+    if (!wrap) return;
+    lnCache = list || [];
+    if (!lnCache.length) {
+      wrap.innerHTML = '<div class="empty">No matching Lightning nodes found.</div>';
+      return;
+    }
+    wrap.innerHTML = '<div class="tbl-x"><table class="table"><thead><tr><th>Node</th><th class="r">Channels</th><th class="r">Capacity</th></tr></thead><tbody>' + lnCache.map(function (n, idx) {
+      var pk = n.publicKey || n.public_key || "";
+      return '<tr data-ln="' + idx + '" tabindex="0" role="button"><td>' + esc(n.alias || pk.slice(0, 12)) + '</td><td class="r">' + F.int(n.channels || 0) + '</td><td class="r">' + F.fixed((n.capacity || 0) / 1e8, 2) + ' BTC</td></tr>';
+    }).join("") + '</tbody></table></div>';
+  }
+  function ensureLnShell() {
+    if ($("lnTblWrap")) return;
+    nodes.body.innerHTML = '<form class="tr-bar" id="lnSearchForm" autocomplete="off">' +
+      '<input id="lnSearch" class="tr-search" type="search" placeholder="Search Lightning alias or pubkey…" value="' + esc(lnQuery) + '" aria-label="Search Lightning nodes">' +
+      '<button type="submit" class="btn tr-more">Search</button></form><div id="lnTblWrap"></div>';
+    $("lnSearchForm").addEventListener("submit", function (e) {
+      e.preventDefault();
+      var q = ($("lnSearch").value || "").trim();
+      lnQuery = q;
+      if (!q) { loadNodes(); return; }
+      if (/^(02|03)[0-9a-fA-F]{64}$/.test(q) && B.openLnNode) { B.openLnNode(q.toLowerCase()); return; }
+      var wrap = $("lnTblWrap");
+      if (wrap) wrap.innerHTML = '<div class="loading" data-s="padding:14px"><span class="spinner"></span>Searching Lightning…</div>';
+      B.chain.lnSearch(q).then(function (res) {
+        var list = (res && Array.isArray(res.nodes) ? res.nodes : Array.isArray(res) ? res : []).slice(0, 10);
+        renderLnTable(list);
+      }).catch(function () {
+        if (wrap) wrap.innerHTML = '<div class="empty">Lightning search unavailable right now.</div>';
+      });
+    });
+    $("lnSearch").addEventListener("search", function () {
+      if (!this.value.trim() && lnQuery) { lnQuery = ""; loadNodes(); }
+    });
+  }
   function loadNodes() {
-    B.getJSON(API() + "/v1/lightning/nodes/rankings/connectivity").then(function (j) {
+    var rk = lnRank;
+    B.chain.lnRankings(rk).then(function (j) {
+      if (rk !== lnRank) return;
       var top = (j || []).slice(0, 10);
       if (!top.length) throw 0;
-      lnCache = top;
-      nodes.body.innerHTML = '<table class="table"><thead><tr><th>Node</th><th class="r">Channels</th><th class="r">Capacity</th></tr></thead><tbody>' + top.map(function (n, idx) {
-        var pk = n.publicKey || n.public_key || "";
-        return '<tr data-ln="' + idx + '" tabindex="0" role="button"><td>' + esc(n.alias || pk.slice(0, 12)) + '</td><td class="r">' + F.int(n.channels) + '</td><td class="r">' + F.fixed(n.capacity / 1e8, 2) + ' BTC</td></tr>';
-      }).join("") + '</tbody></table>';
+      ensureLnShell();
+      renderLnTable(top);
       nodes.has = true;
     }).catch(function () { failed(nodes); });
   }
+  $("lnRank").addEventListener("click", function (e) {
+    var b = e.target.closest("button[data-lr]"); if (!b) return;
+    lnRank = b.dataset.lr; lnQuery = "";
+    if ($("lnSearch")) $("lnSearch").value = "";
+    [].forEach.call($("lnRank").children, function (x) { x.setAttribute("aria-pressed", String(x === b)); });
+    last.nodes = Date.now(); loadNodes();
+  });
   nodes.body.addEventListener("click", function (e) {
     var tr = e.target.closest("tr[data-ln]"); if (!tr) return;
     var n = lnCache[+tr.dataset.ln];

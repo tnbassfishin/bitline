@@ -52,9 +52,11 @@
     while (pendNodes.length > pend.length) pendNodes.pop().remove();
     pend.forEach(function (m, i) {
       var w = pendNodes[i], fresh = !w;
-      if (fresh) { w = pendNodes[i] = makeCube(false); w.classList.add("pend"); side.appendChild(w); }
+      if (fresh) { w = pendNodes[i] = makeCube(true); w.classList.add("pend"); side.appendChild(w); }
       var when = i === 0 ? "Next block" : "In ~" + ((i + 1) * 10) + " min";
       if (i === pend.length - 1 && pend.length >= 8) when = "Later";
+      w._r.cube.dataset.pend = String(i);
+      w._r.cube.setAttribute("aria-label", "Inspect projected block: " + when);
       setText(w, "top", when);
       paintCube(w, m.medianFee, m.feeRange, m.totalFees, m.nTx, (m.blockVSize || 0) / 1e6 * 100);
       w._r.cube.classList.toggle("mining", i === 0);
@@ -328,10 +330,89 @@
     $("hvProg").textContent = ((h % 210000) / 210000 * 100).toFixed(1) + "%";
   }
 
-  function renderAll() {
-    renderStrip(); renderFees(); renderMempool(); renderDa(); renderMining(); renderMiningNow(); startLoop();
+  // ── Live mempool stream & whale filter (appended after .tiles to preserve mobile nth-child ordering) ──
+  var mpRecent = [], mpFilter = "all", mpLastPoll = 0;
+  var mpStack = $("v-mempool") && $("v-mempool").querySelector(".stack");
+  if (mpStack) {
+    var liveCard = document.createElement("section");
+    liveCard.className = "card"; liveCard.id = "mpLiveCard";
+    liveCard.innerHTML = '<div class="card-head"><h2>Recent mempool transactions</h2>' +
+      '<div class="seg net-seg" id="mpFilter" role="group" aria-label="Mempool transaction filter">' +
+      '<button type="button" data-mf="all" aria-pressed="true">All recent</button>' +
+      '<button type="button" data-mf="whale" aria-pressed="false">≥ 1 BTC</button>' +
+      '<button type="button" data-mf="hi" aria-pressed="false">≥ 20 sat/vB</button></div></div>' +
+      '<div id="mpRecentList"><div class="loading" data-s="padding:18px"><span class="spinner"></span>Waiting for recent transactions</div></div>';
+    mpStack.appendChild(liveCard);
+  }
+  function renderRecentTxs() {
+    var box = $("mpRecentList");
+    if (!box) return;
+    var rows = mpRecent.filter(function (t) {
+      if (mpFilter === "whale") return (t.value || 0) >= 1e8;
+      if (mpFilter === "hi") return (t.vsize > 0 ? t.fee / t.vsize : 0) >= 20;
+      return true;
+    }).slice(0, 12);
+    if (!rows.length) {
+      box.innerHTML = '<div class="empty">' + (mpRecent.length ? "No recent transactions match this filter yet." : "Waiting for unconfirmed transactions…") + '</div>';
+      return;
+    }
+    box.innerHTML = '<div class="tbl-x"><table class="table"><thead><tr><th>Transaction</th><th class="r">Value</th><th class="r">Fee rate</th><th class="r hide-s">Size</th><th class="r hide-s">Fee</th></tr></thead><tbody>' +
+      rows.map(function (t) {
+        var rate = t.vsize > 0 ? t.fee / t.vsize : 0;
+        var isWhale = (t.value || 0) >= 1e8;
+        return '<tr data-mptx="' + esc(t.txid) + '" tabindex="0" role="button"><td><code>' + esc(t.txid.slice(0, 10)) + '…' + esc(t.txid.slice(-6)) + '</code>' + (isWhale ? ' <span class="pill">Whale</span>' : '') + '</td>' +
+          '<td class="r">' + F.btc(t.value || 0, 4) + '</td>' +
+          '<td class="r"><span class="mp-dot" data-s="background:' + B.feeColor(rate) + '"></span>' + F.rate(rate) + ' sat/vB</td>' +
+          '<td class="r hide-s">' + F.int(t.vsize || 0) + ' vB</td>' +
+          '<td class="r hide-s">' + F.int(t.fee || 0) + ' sats</td></tr>';
+      }).join("") + '</tbody></table></div>';
+  }
+  function pollRecentTxs(force) {
+    if (!C.mempoolRecent || (!force && Date.now() - mpLastPoll < 11000)) return;
+    mpLastPoll = Date.now();
+    C.mempoolRecent().then(function (list) {
+      if (!Array.isArray(list) || !list.length) return;
+      var seen = {}, merged = [];
+      list.concat(mpRecent).forEach(function (t) {
+        if (!t || !t.txid || seen[t.txid]) return;
+        seen[t.txid] = 1;
+        merged.push(t);
+      });
+      mpRecent = merged.slice(0, 40);
+      renderRecentTxs();
+    }).catch(function () {});
+  }
+  if ($("mpFilter")) {
+    $("mpFilter").addEventListener("click", function (e) {
+      var b = e.target.closest("button[data-mf]"); if (!b) return;
+      mpFilter = b.dataset.mf;
+      [].forEach.call($("mpFilter").children, function (x) { x.setAttribute("aria-pressed", String(x === b)); });
+      renderRecentTxs();
+    });
+  }
+  if ($("mpRecentList")) {
+    $("mpRecentList").addEventListener("click", function (e) {
+      var tr = e.target.closest("tr[data-mptx]");
+      if (tr && B.routes.tx) B.routes.tx(tr.dataset.mptx);
+    });
+    $("mpRecentList").addEventListener("keydown", function (e) {
+      if (e.key !== "Enter" && e.key !== " ") return;
+      var tr = e.target.closest("tr[data-mptx]");
+      if (tr && B.routes.tx) { e.preventDefault(); B.routes.tx(tr.dataset.mptx); }
+    });
   }
 
+  function renderAll() {
+    renderStrip(); renderFees(); renderMempool(); renderDa(); renderMining(); renderMiningNow(); startLoop(); pollRecentTxs(true);
+  }
+
+  $("stripPending").addEventListener("click", function (e) {
+    var c = e.target.closest("button[data-pend]");
+    if (!c) return;
+    var idx = +c.dataset.pend;
+    var m = (C.mblocks || [])[idx];
+    if (m && B.openProjectedBlock) B.openProjectedBlock(m, idx);
+  });
   $("stripMined").addEventListener("click", function (e) {
     var c = e.target.closest("button[data-hash]");
     if (!c) return;
@@ -352,5 +433,5 @@
   B.on("currency", function () { if (B.view === "mempool") { renderFees(); renderMiningNow(); } });
   document.addEventListener("visibilitychange", startLoop);
   B.on("view", function (v) { if (v === "mempool") renderAll(); });
-  setInterval(function () { if (B.view === "mempool" && !document.hidden) renderStrip(); }, 30000);
+  setInterval(function () { if (B.view === "mempool" && !document.hidden) { renderStrip(); pollRecentTxs(false); } }, 15000);
 })();

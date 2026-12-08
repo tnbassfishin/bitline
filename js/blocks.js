@@ -434,8 +434,32 @@
       (n.as_organization ? field("Network / ISP", esc(n.as_organization)) : "") +
       '</div>' +
       (pk ? '<div class="hash"><code class="selectable">' + esc(pk) + '</code><button class="btn icon" type="button" data-copy="' + esc(pk) + '" aria-label="Copy node public key"><svg><use href="#i-copy"/></svg></button></div>' : '') +
+      (pk ? '<div class="sec-head" data-s="margin-top:14px"><h2 class="section-title">Largest open channels</h2><span class="muted" id="lnChNote">Loading…</span></div><div class="atxs" id="lnChList"></div>' : '') +
       '<div class="sheet-actions"><span class="tb-space"></span>' + (pk ? explorerLink("/lightning/node/" + encodeURIComponent(pk)) : '') + '</div>';
     B.openSheet("detail");
+    if (pk && C.lnNodeChannels) {
+      C.lnNodeChannels(pk).then(function (list) {
+        var box = $("lnChList"), note = $("lnChNote");
+        if (!box) return;
+        var rows = (Array.isArray(list) ? list : []).slice().sort(function (a, b) { return (+b.capacity || 0) - (+a.capacity || 0); }).slice(0, 10);
+        if (!rows.length) {
+          if (note) note.textContent = "None listed";
+          box.innerHTML = '<div class="muted">No public open channels returned.</div>';
+          return;
+        }
+        if (note) note.textContent = "Top " + rows.length + " by capacity";
+        box.innerHTML = rows.map(function (c) {
+          var peer = c.node && (c.node.alias || c.node.public_key) ? c.node : null;
+          var peerName = peer ? (peer.alias || String(peer.public_key || "").slice(0, 14)) : (c.short_id || "Channel");
+          var peerPk = peer && peer.public_key ? peer.public_key : "";
+          var scid = c.short_id || c.id || "";
+          return '<button class="atx" type="button"' + (peerPk ? ' data-lnpk="' + esc(peerPk) + '"' : '') + '><b>' + esc(peerName) + '</b><span class="muted">' + esc(scid) + '</span><b>' + F.fixed((+c.capacity || 0) / 1e8, 3) + ' BTC</b></button>';
+        }).join("");
+      }).catch(function () {
+        var note = $("lnChNote");
+        if (note) note.textContent = "Unavailable";
+      });
+    }
   }
   B.openLnNode = function (pk, fallback) {
     if (!pk || !/^[0-9a-fA-F]{66}$/.test(pk)) { if (fallback) showLnNode(fallback); return; }
@@ -445,13 +469,46 @@
     });
   };
 
+  B.openProjectedBlock = function (m, idx) {
+    if (!m) return;
+    shown = null;
+    var tipH = B.tip ? B.tip.height : null;
+    var estH = tipH != null ? tipH + 1 + idx : null;
+    var eta = idx === 0 ? "Next block (~10 min)" : "In ~" + ((idx + 1) * 10) + " min";
+    var fillPct = Math.min(100, (m.blockVSize || 0) / 1e6 * 100);
+    var sub = estH != null ? B.subsidy(estH) : 312500000;
+    var reward = sub + (m.totalFees || 0);
+    var fr = Array.isArray(m.feeRange) && m.feeRange.length ? m.feeRange : [m.medianFee || 1];
+    $("detailTitle").textContent = "Projected mempool block";
+    $("dPrev").hidden = $("dNext").hidden = true;
+    var bands = fr.slice(0, -1).map(function (lo, i) {
+      var hi = fr[i + 1];
+      return '<span class="pb-seg" data-s="background:' + B.feeColor((lo + hi) / 2) + '" title="' + esc(F.rate(lo) + "–" + F.rate(hi) + " sat/vB") + '"></span>';
+    }).join("");
+    $("detailBody").innerHTML = '<div class="big-h">' + (estH != null ? "~" + F.int(estH) : "Projected #" + (idx + 1)) + '</div>' +
+      '<div class="muted">' + esc(eta) + ' · ' + fillPct.toFixed(1) + '% full (' + F.vb(m.blockVSize || 0) + ')</div>' +
+      '<div class="meter" data-s="margin:10px 0 12px"><i data-s="width:' + fillPct.toFixed(1) + '%;background:var(--accent-stroke)"></i></div>' +
+      '<div class="fields">' +
+      field("Transactions", F.int(m.nTx || 0)) +
+      field("Median fee", "~" + F.rate(m.medianFee || 0) + " sat/vB") +
+      field("Fee range", F.rate(fr[0]) + " – " + F.rate(fr[fr.length - 1]) + " sat/vB") +
+      field("Total fees", F.btc(m.totalFees || 0, 4) + (usdOf(m.totalFees || 0) ? ' <span class="muted">· ' + usdOf(m.totalFees || 0) + '</span>' : "")) +
+      field("Projected reward", F.btc(reward, 4) + (usdOf(reward) ? ' <span class="muted">· ' + usdOf(reward) + '</span>' : "")) +
+      field("Virtual size", F.vb(m.blockVSize || 0) + (m.blockSize ? ' <span class="muted">· ' + F.bytes(m.blockSize) + ' raw</span>' : "")) +
+      '</div>' +
+      (bands ? '<div class="sec-head" data-s="margin-top:14px"><h2 class="section-title">Fee quantile bands</h2><span class="muted">' + F.rate(fr[0]) + ' → ' + F.rate(fr[fr.length - 1]) + ' sat/vB</span></div><div class="pb-bands">' + bands + '</div>' : '') +
+      '<p class="muted" data-s="margin:12px 0 0;font-size:12px">Mempool block templates recalculate live as higher-fee transactions arrive or a block is mined.</p>';
+    B.openSheet("detail");
+  };
+
   B.openBroadcast = function () {
     shown = null;
     $("detailTitle").textContent = "Broadcast raw transaction";
     $("dPrev").hidden = $("dNext").hidden = true;
     var label = B.nodeLabel ? B.nodeLabel() : "mempool.space";
-    $("detailBody").innerHTML = '<p class="muted" data-s="margin:0 0 10px">Paste a signed, hex-encoded Bitcoin transaction to broadcast it via <b>' + esc(label) + '</b>. Bitline never touches private keys.</p>' +
+    $("detailBody").innerHTML = '<p class="muted" data-s="margin:0 0 10px">Paste a signed, hex-encoded Bitcoin transaction to preview it offline and broadcast via <b>' + esc(label) + '</b>. Bitline never touches private keys.</p>' +
       '<textarea id="bcHex" class="bc-hex" rows="6" spellcheck="false" placeholder="020000000001…"></textarea>' +
+      '<div id="bcPreview" class="bc-prev" hidden></div>' +
       '<div class="sheet-actions" data-s="margin-top:10px"><span class="muted" id="bcMeta">0 bytes</span><span class="tb-space"></span><button class="btn primary" id="bcSend" type="button">Broadcast transaction</button></div>' +
       '<div id="bcOut" class="bc-out"></div>';
     B.openSheet("detail");
@@ -474,8 +531,27 @@
   $("detailBody").addEventListener("input", function (e) {
     if (e.target && e.target.id === "bcHex") {
       var clean = e.target.value.trim().replace(/\s+/g, "");
-      var m = $("bcMeta");
+      var m = $("bcMeta"), prev = $("bcPreview");
       if (m) m.textContent = (clean.length % 2 === 0 ? Math.floor(clean.length / 2) + " bytes" : "Odd hex length");
+      if (prev) {
+        if (!clean || clean.length < 40 || !window.BitlineTx) { prev.hidden = true; prev.innerHTML = ""; return; }
+        window.BitlineTx.decode(clean).then(function (tx) {
+          if (!$("bcPreview")) return;
+          if (tx.kind === "psbt") {
+            prev.innerHTML = '<div class="neg">That is a PSBT (not yet finalized/extracted to raw tx hex). Decode it in Calculators → Offline decoder.</div>';
+            prev.hidden = false;
+            return;
+          }
+          var dests = tx.vout.slice(0, 4).map(function (o) {
+            return '<div class="txio-row"><span class="pill">' + esc(o.type) + '</span><span class="txio-addr"><code>' + esc(o.address || o.opReturn || "Script") + '</code></span><b>' + F.btc(o.value, 6) + '</b></div>';
+          }).join("");
+          prev.innerHTML = '<div class="tx-badges"><span class="pill">' + tx.vin.length + ' in → ' + tx.vout.length + ' out</span><span class="pill">' + F.int(tx.vsize) + ' vB</span>' +
+            (tx.isSegwit ? '<span class="pill">SegWit</span>' : '') + (tx.isRbf ? '<span class="pill">RBF</span>' : '') +
+            '<span class="pill">Total ' + F.btc(tx.totalOutSats, 6) + '</span></div>' +
+            '<div class="txio-list" data-s="margin-top:6px">' + dests + '</div>';
+          prev.hidden = false;
+        }).catch(function () { prev.hidden = true; prev.innerHTML = ""; });
+      }
     }
   });
   $("detailBody").addEventListener("click", function (e) {
@@ -489,6 +565,8 @@
     if (tx) { showLoading("Transaction"); C.tx(tx.dataset.tx).then(showTx).catch(function () { fail("Couldn't load that transaction."); }); return; }
     var ad = e.target.closest("[data-addr]");
     if (ad) { openAddress(ad.dataset.addr); return; }
+    var lnp = e.target.closest("[data-lnpk]");
+    if (lnp) { B.openLnNode(lnp.dataset.lnpk); return; }
     var g = e.target.closest("[data-goto]");
     if (g) { openHeight(+g.dataset.goto); return; }
     if (e.target.closest("#blkMoreTx")) { loadBlockTxs(blkTxState.bid, blkTxState.loaded); return; }
@@ -529,6 +607,10 @@
       openHeight(h);
       return;
     }
+    if (/^(02|03)[0-9a-fA-F]{64}$/.test(q)) {
+      B.openLnNode(q.toLowerCase());
+      return;
+    }
     if (/^[0-9a-fA-F]{64}$/.test(q)) {
       q = q.toLowerCase();
       var asBlock = function () { return C.blockByHash(q).then(showBlock); };
@@ -540,7 +622,7 @@
     }
     var addr = B.normalizeAddress(q);
     if (addr) { openAddress(addr); return; }
-    B.toast("Enter a block height, a block hash, a transaction ID or an address.");
+    B.toast("Enter a block height, hash, txid, address, or Lightning pubkey.");
   }
   B.search = search;
   $("search").addEventListener("keydown", function (e) {

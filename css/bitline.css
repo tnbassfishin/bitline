@@ -1767,6 +1767,20 @@ html.embed-mode .app, html.embed-mode .tabbar, html.embed-mode .scrim, html.embe
 .calc-tbl { margin: 10px 0 0; }
 .proj-act { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 
+.pb-bands { display: flex; height: 14px; border-radius: 3px; overflow: hidden; border: 1px solid var(--sep); margin-top: 6px; }
+.pb-seg { flex: 1; }
+.mp-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 6px; vertical-align: middle; }
+#mpRecentList tbody tr { cursor: pointer; }
+#mpRecentList tbody tr:hover td { background: var(--fill); }
+#mpLiveCard .card-head, #calcDecode .card-head { flex-wrap: wrap; row-gap: 8px; }
+.bc-prev { margin-top: 10px; padding: 10px; border: 1px solid var(--sep); border-radius: 4px; background: var(--bg); }
+.dec-pane { padding: 12px 18px 8px; }
+.dec-tools { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+.dec-tools .btn { font-size: 12px; padding: 5px 10px; min-height: 32px; }
+.dec-out { margin-top: 12px; }
+.dec-out .stat-row { padding: 0; margin: 10px 0; }
+.dec-pane .form { padding: 0; }
+
 @media (max-width: 640px) {
   .txio-grid { grid-template-columns: 1fr; }
   .net-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }

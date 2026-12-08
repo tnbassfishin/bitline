@@ -477,4 +477,8 @@
     sats += (h - era * 210000 + 1) * Math.floor(5e9 / Math.pow(2, era));
     return sats;
   };
+  B.health = {};
+  B.markHealth = function (key, ok, detail) {
+    B.health[key] = { ok: !!ok, ts: Date.now(), detail: detail || "" };
+  };
 })();

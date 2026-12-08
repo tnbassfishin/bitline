@@ -150,7 +150,12 @@
   C.addressTxs = function (a) { return B.getJSON(API() + "/address/" + encodeURIComponent(a) + "/txs"); };
   C.tx = function (txid) { return B.getJSON(API() + "/tx/" + encodeURIComponent(txid)); };
   C.txCpfp = function (txid) { return B.getJSON(API() + "/v1/cpfp/" + encodeURIComponent(txid)); };
+  C.mempoolRecent = function () { return B.getJSON(API() + "/mempool/recent"); };
+  C.lnRankings = function (by) { return B.getJSON(API() + "/v1/lightning/nodes/rankings/" + (by === "liquidity" ? "liquidity" : "connectivity")); };
+  C.lnSearch = function (q) { return B.getJSON(API() + "/v1/lightning/search?searchText=" + encodeURIComponent(String(q || "").trim())); };
   C.lnNode = function (pubKey) { return B.getJSON(API() + "/v1/lightning/nodes/" + encodeURIComponent(pubKey)); };
+  C.lnNodeChannels = function (pubKey) { return B.getJSON(API() + "/v1/lightning/channels?public_key=" + encodeURIComponent(pubKey) + "&status=open"); };
+  C.isWsLive = function () { return wsLive; };
   C.broadcastTx = function (rawHex) {
     var h = String(rawHex || "").trim().replace(/\s+/g, "");
     if (!/^[0-9a-fA-F]{120,200000}$/.test(h) || h.length % 2 !== 0) {

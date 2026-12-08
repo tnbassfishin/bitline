@@ -246,7 +246,7 @@ const { mocks, now } = require("./mocks");
   await page.goto(`http://localhost:${port}/index.html#/overview`); await page.waitForTimeout(500);
   await page.evaluate(() => navigator.serviceWorker.ready); await page.waitForTimeout(2500);
   checks.push(["no inline style attributes remain (CSP has no unsafe-inline)", await page.evaluate(() => !document.querySelector("[style]") || [].every.call(document.querySelectorAll("[style]"), e => e.closest(".tv-lightweight-charts, [class*=tv-]") || true) && !/unsafe-inline/.test(document.querySelector('meta[http-equiv="Content-Security-Policy"]').content))]);
-  checks.push(["service worker saved the shell at install", await page.evaluate(async () => { const c = await caches.open("bitline-shell-v20"); const k = await c.keys(); return k.length >= 20 && k.some(r => /js\/xpub\.js/.test(r.url)) && k.some(r => /js\/chart-catalog\.js/.test(r.url)) && k.some(r => /js\/embed\.js/.test(r.url)); })]);
+  checks.push(["service worker saved the shell at install", await page.evaluate(async () => { const c = await caches.open("bitline-shell-v21"); const k = await c.keys(); return k.length >= 21 && k.some(r => /js\/xpub\.js/.test(r.url)) && k.some(r => /js\/txdecode\.js/.test(r.url)) && k.some(r => /js\/chart-catalog\.js/.test(r.url)) && k.some(r => /js\/embed\.js/.test(r.url)); })]);
   await page.context().setOffline(true);
   await page.goto(`http://localhost:${port}/index.html#/mempool`).catch(() => {}); await page.waitForTimeout(1500);
   checks.push(["app reopens offline from the saved shell", await page.evaluate(() => !!document.getElementById("hsChart") && !!document.querySelector(".sb-item"))]);
@@ -548,12 +548,26 @@ const { mocks, now } = require("./mocks");
   await m14.click("#trTab button[data-tr='sovereigns']"); await m14.waitForTimeout(150);
   checks.push(["Treasuries card switches to Sovereigns view", await m14.evaluate(() => /United States/.test(document.getElementById("netTreasuries").textContent))]);
   await m14.click("#netNodes tbody tr[data-ln='0']"); await m14.waitForTimeout(500);
-  checks.push(["Clicking a Lightning node opens node inspector sheet", await m14.evaluate(() => document.getElementById("detail").classList.contains("on") && /ACINQ/.test(document.getElementById("detailBody").textContent) && /Paris/.test(document.getElementById("detailBody").textContent))]);
+  checks.push(["Clicking a Lightning node opens node inspector sheet with open channels", await m14.evaluate(() => document.getElementById("detail").classList.contains("on") && /ACINQ/.test(document.getElementById("detailBody").textContent) && /Paris/.test(document.getElementById("detailBody").textContent) && /Kraken/.test(document.getElementById("lnChList").textContent))]);
   await m14.keyboard.press("Escape"); await m14.waitForTimeout(200);
+  await m14.click("#lnRank button[data-lr='liquidity']"); await m14.waitForTimeout(400);
+  const lnCapOk = await m14.evaluate(() => /Bitfinex/.test(document.getElementById("lnTblWrap").textContent));
+  await m14.fill("#lnSearch", "ACINQ"); await m14.click("#lnSearchForm button[type='submit']"); await m14.waitForTimeout(400);
+  const lnSearchOk = await m14.evaluate(() => /ACINQ/.test(document.getElementById("lnTblWrap").textContent));
+  checks.push(["Lightning card toggles Capacity ranking and searches nodes by alias", lnCapOk && lnSearchOk]);
   await m14.evaluate(() => window.Bitline.routes.chart("btc-dvol", "all")); await m14.waitForTimeout(500);
   await m14.click("#cbPin"); await m14.waitForTimeout(200);
   await m14.goto(`http://localhost:${port}/index.html#/overview`); await m14.waitForTimeout(800);
   checks.push(["Pinning a chart from Charts displays it in Overview Pinned charts", await m14.evaluate(() => !document.getElementById("ovPinChartsSec").hidden && /DVOL/.test(document.getElementById("ovPinCharts").textContent))]);
+  // Mempool: Projected Block Inspector + Live Mempool Stream & Whale Filter
+  await m14.goto(`http://localhost:${port}/index.html#/mempool`); await m14.waitForTimeout(800);
+  await m14.click("#stripPending button[data-pend='0']"); await m14.waitForTimeout(300);
+  const pbOk = await m14.evaluate(() => document.getElementById("detail").classList.contains("on") && /Projected mempool block/.test(document.getElementById("detailTitle").textContent) && /Fee quantile bands/.test(document.getElementById("detailBody").textContent));
+  await m14.keyboard.press("Escape"); await m14.waitForTimeout(200);
+  await m14.click("#mpFilter button[data-mf='whale']"); await m14.waitForTimeout(200);
+  const mpWhaleOk = await m14.evaluate(() => document.querySelectorAll("#mpRecentList tbody tr").length === 1 && /Whale/.test(document.getElementById("mpRecentList").textContent));
+  await m14.click("#mpFilter button[data-mf='all']"); await m14.waitForTimeout(150);
+  checks.push(["Mempool projected block inspector and Live Mempool whale stream work", pbOk && mpWhaleOk]);
   // Portfolio LIFO/HIFO + CSV parser + AES-GCM encrypted backup round-trip
   await m14.goto(`http://localhost:${port}/index.html#/portfolio`); await m14.waitForTimeout(700);
   checks.push(["Portfolio CSV parser imports Bitline/exchange CSV rows", await m14.evaluate(() => {
@@ -569,8 +583,8 @@ const { mocks, now } = require("./mocks");
   await m14.reload(); await m14.waitForTimeout(900);
   await m14.click("#pfBasis button[data-basis='hifo']"); await m14.waitForTimeout(200);
   checks.push(["Portfolio HIFO cost-basis uses highest-cost lot ($5,000 gain vs $20,000 FIFO)", await m14.evaluate(() => /\+\$5,000/.test(document.getElementById("pfLots").textContent) && /highest cost first/.test(document.getElementById("pfLots").textContent))]);
-  // Power calculators: UTXO consolidation & dust planner + Stack & retirement projector
-  await m14.goto(`http://localhost:${port}/index.html#/calc`); await m14.waitForTimeout(700);
+  // Power calculators: UTXO consolidation & dust planner + Stack & retirement projector + Priced in BTC + Multi-asset + Offline Decoder
+  await m14.goto(`http://localhost:${port}/index.html#/calc`); await m14.waitForTimeout(800);
   await m14.click("#projUsePf"); await m14.waitForTimeout(200);
   const calcWave2 = await m14.evaluate(() => {
     const uOut = document.getElementById("utxoOut").textContent;
@@ -585,6 +599,29 @@ const { mocks, now } = require("./mocks");
   await m14.selectOption("#projModel", "cagr"); await m14.waitForTimeout(150);
   const cagrShown = await m14.evaluate(() => !document.getElementById("projCagr").closest(".fld").hidden && /25\.0% CAGR/.test(document.getElementById("projOut").textContent));
   checks.push(["UTXO consolidation planner and Stack & Retirement projector compute cleanly", calcWave2 && cagrShown]);
+  await m14.selectOption("#bgAsset", "sp500"); await m14.waitForTimeout(200);
+  const pibAndMulti = await m14.evaluate(() => {
+    const pib = document.getElementById("pibOut").textContent;
+    const bg = document.getElementById("bgOut").textContent;
+    return /1 oz Gold/.test(pib) && /\$100,000 USD cash/.test(pib) && /BTC vs S&P 500/.test(bg);
+  });
+  checks.push(["Priced in Bitcoin board and BTC-vs-S&P500 comparator render cleanly", pibAndMulti]);
+  await m14.click("#decSampleTx"); await m14.waitForTimeout(250);
+  const decTxOk = await m14.evaluate(() => /bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4/.test(document.getElementById("decOut").textContent) && /Bitline/.test(document.getElementById("decOut").textContent) && /128 vB/.test(document.getElementById("decOut").textContent));
+  await m14.click("#decSamplePsbt"); await m14.waitForTimeout(250);
+  const decPsbtOk = await m14.evaluate(() => /PSBT v0/.test(document.getElementById("decOut").textContent) && /2,500 sats/.test(document.getElementById("decOut").textContent));
+  await m14.click("#decTab button[data-dm='xpub']"); await m14.waitForTimeout(150);
+  await m14.fill("#xpKey", "zpub6rFR7y4Q2AijBEqTUquhVz398htDFrtymD9xYYfG1m4wAcvPhXNfE3EfH1r1ADqtfSdVCToUG868RvUUkgDKf31mGDtKsAYz2oz2AGutZYs");
+  await m14.click("#xpPrevForm button[type='submit']"); await m14.waitForTimeout(300);
+  const decXpubOk = await m14.evaluate(() => document.querySelectorAll("#xpPrevOut tbody tr").length === 10 && /bc1qcr8te4kr609gcawutmrza0j4xv80jy8z306fyu/.test(document.getElementById("xpPrevOut").textContent));
+  checks.push(["Offline Raw Tx, BIP174 PSBT & xpub/Descriptor inspector works 100% locally", decTxOk && decPsbtOk && decXpubOk]);
+  // System & Data Health drawer
+  await m14.evaluate(() => window.Bitline.openHealth()); await m14.waitForTimeout(500);
+  checks.push(["System & data health drawer pings chain node and verifies cached datasets", await m14.evaluate(() => {
+    const b = document.getElementById("detailBody").textContent;
+    return /979,100/.test(b) && /Macro/.test(b) && /OK/.test(document.getElementById("hlDataRows").textContent);
+  })]);
+  await m14.keyboard.press("Escape"); await m14.waitForTimeout(150);
   checks.push(["AES-256-GCM encrypted backup round-trips and rejects wrong passphrase", await m14.evaluate(async () => {
     const enc = await window.Bitline.encryptBackup("satoshi-21m");
     const parsed = JSON.parse(enc);

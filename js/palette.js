@@ -7,13 +7,23 @@
   function build(q) {
     var out = [], t = q.trim(), raw = t.replace(/[,\s]/g, "");
     if (/^\d{1,8}$/.test(raw)) out.push({ label: "Open block " + Number(raw).toLocaleString(), hint: "Search", run: function () { B.go("blocks"); B.search(raw); } });
+    else if (/^(02|03)[0-9a-fA-F]{64}$/.test(raw)) out.push({ label: "Open Lightning node " + raw.slice(0, 14) + "…", hint: "Lightning", run: function () { if (B.openLnNode) B.openLnNode(raw.toLowerCase()); } });
     else if (/^[0-9a-fA-F]{64}$/.test(raw)) out.push({ label: "Look up " + raw.slice(0, 12) + "…", hint: "Block or transaction", run: function () { B.go("blocks"); B.search(raw); } });
     else if (B.normalizeAddress(raw)) out.push({ label: "Look up address " + raw.slice(0, 12) + "…", hint: "Address", run: function () { B.go("blocks"); B.search(raw); } });
+    else if (t.length >= 2) out.push({ label: "Search Lightning nodes for \"" + t + "\"", hint: "Lightning", run: function () {
+      B.go("charts");
+      setTimeout(function () {
+        var inp = $("lnSearch");
+        if (inp) { inp.value = t; inp.scrollIntoView({ behavior: "smooth", block: "center" }); var f = $("lnSearchForm"); if (f) f.dispatchEvent(new Event("submit", { cancelable: true })); }
+      }, 150);
+    } });
     var pages = [["overview", "Overview"], ["timechain", "Timechain"], ["market", "Market"], ["blocks", "Blocks"], ["mempool", "Mempool"], ["charts", "Charts"], ["portfolio", "Portfolio"], ["calc", "Calculators"]];
     pages.forEach(function (p) { out.push({ label: p[1], hint: "Page", run: function () { B.go(p[0]); } }); });
     (B.chartList || []).forEach(function (c) { out.push({ label: c.title + " chart", hint: "Chart", run: function () { B.routes.chart(c.id); } }); });
     out.push({ label: "Block Clock", hint: "Tool", run: function () { B.command("clock"); } });
     out.push({ label: "Broadcast raw transaction", hint: "Tool", run: function () { if (B.openBroadcast) B.openBroadcast(); } });
+    out.push({ label: "Offline raw tx, PSBT & xpub decoder", hint: "Tool", run: function () { B.go("calc"); setTimeout(function () { var el = $("calcDecode"); if (el) el.scrollIntoView({ behavior: "smooth", block: "start" }); }, 80); } });
+    out.push({ label: "System & data health diagnostics", hint: "Tool", run: function () { if (B.openHealth) B.openHealth(); } });
     out.push({ label: "Custom chain node / Esplora backend", hint: "Setting", run: function () { B.openCustomize(); setTimeout(function () { var el = $("nodeIn"); if (el) el.focus(); }, 80); } });
     out.push({ label: "Embeddable widgets", hint: "Tool", run: function () { if (B.openEmbedBuilder) B.openEmbedBuilder(); } });
     out.push({ label: "Customize Overview, presets and accent color", hint: "Setting", run: function () { B.openCustomize(); } });

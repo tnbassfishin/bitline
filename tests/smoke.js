@@ -246,7 +246,7 @@ const { mocks, now } = require("./mocks");
   await page.goto(`http://localhost:${port}/index.html#/overview`); await page.waitForTimeout(500);
   await page.evaluate(() => navigator.serviceWorker.ready); await page.waitForTimeout(2500);
   checks.push(["no inline style attributes remain (CSP has no unsafe-inline)", await page.evaluate(() => !document.querySelector("[style]") || [].every.call(document.querySelectorAll("[style]"), e => e.closest(".tv-lightweight-charts, [class*=tv-]") || true) && !/unsafe-inline/.test(document.querySelector('meta[http-equiv="Content-Security-Policy"]').content))]);
-  checks.push(["service worker saved the shell at install", await page.evaluate(async () => { const c = await caches.open("bitline-shell-v19"); const k = await c.keys(); return k.length >= 20 && k.some(r => /js\/xpub\.js/.test(r.url)) && k.some(r => /js\/chart-catalog\.js/.test(r.url)) && k.some(r => /js\/embed\.js/.test(r.url)); })]);
+  checks.push(["service worker saved the shell at install", await page.evaluate(async () => { const c = await caches.open("bitline-shell-v20"); const k = await c.keys(); return k.length >= 20 && k.some(r => /js\/xpub\.js/.test(r.url)) && k.some(r => /js\/chart-catalog\.js/.test(r.url)) && k.some(r => /js\/embed\.js/.test(r.url)); })]);
   await page.context().setOffline(true);
   await page.goto(`http://localhost:${port}/index.html#/mempool`).catch(() => {}); await page.waitForTimeout(1500);
   checks.push(["app reopens offline from the saved shell", await page.evaluate(() => !!document.getElementById("hsChart") && !!document.querySelector(".sb-item"))]);
@@ -503,6 +503,16 @@ const { mocks, now } = require("./mocks");
     const s = document.getElementById("derivStrip");
     return s && !s.hidden && /DVOL/i.test(s.textContent) && /funding/i.test(s.textContent);
   })]);
+  checks.push(["Market cross-exchange tape renders Kraken, Coinbase, OKX, Deribit Perp & spread", await m14.evaluate(() => {
+    const t = document.getElementById("venueTape");
+    return t && !t.hidden && /Kraken/.test(t.textContent) && /Coinbase premium/.test(t.textContent) && /Cross-venue spread/.test(t.textContent) && /bps/.test(t.textContent);
+  })]);
+  await m14.click("#mktVenue button[data-venue='coinbase']"); await m14.waitForTimeout(600);
+  const cbOk = await m14.evaluate(() => document.getElementById("bookVenue").textContent === "Coinbase" && /Spread/.test(document.getElementById("mid").textContent));
+  await m14.click("#mktVenue button[data-venue='okx']"); await m14.waitForTimeout(600);
+  const okxOk = await m14.evaluate(() => document.getElementById("bookVenue").textContent === "OKX" && /Tether USD/.test(document.getElementById("mktPair").textContent) && /Spread/.test(document.getElementById("mid").textContent));
+  await m14.click("#mktVenue button[data-venue='kraken']"); await m14.waitForTimeout(300);
+  checks.push(["Market venue switcher switches cleanly between Kraken, Coinbase and OKX", cbOk && okxOk]);
   checks.push(["custom node validator accepts https/localhost/.local and rejects unsafe URLs", await m14.evaluate(() => {
     const B = window.Bitline;
     return B.validateNodeUrl("https://mempool.example.com/api/") === "https://mempool.example.com" &&
@@ -523,11 +533,18 @@ const { mocks, now } = require("./mocks");
     return /Foundry USA Pool/.test(t) && document.querySelectorAll("#blkTxList .atx").length === 2;
   })]);
   await m14.goto(`http://localhost:${port}/index.html#/charts`); await m14.waitForTimeout(1500);
-  checks.push(["Network grid loads Full Nodes, Treasuries, and Spot ETFs cards", await m14.evaluate(() => {
+  checks.push(["Network grid loads Full Nodes, Treasuries KPI/P&L, and Spot ETFs with 30D flow bar", await m14.evaluate(() => {
+    const tr = document.getElementById("netTreasuries").textContent;
+    const etf = document.getElementById("netEtfs").textContent;
     return /Bitcoin Core/.test(document.getElementById("netClients").textContent) &&
-      /Strategy|BTC/.test(document.getElementById("netTreasuries").textContent) &&
-      /IBIT/.test(document.getElementById("netEtfs").textContent);
+      /MSTR avg cost/.test(tr) && /Avg cost/.test(tr) &&
+      /IBIT/.test(etf) && !!document.getElementById("etfFlowBar") && /30D net ETF flow/.test(etf);
   })]);
+  await m14.fill("#trSearch", "Metaplanet"); await m14.waitForTimeout(150);
+  const trFiltered = await m14.evaluate(() => document.querySelectorAll("#trTblWrap tbody tr").length === 1 && /Metaplanet/.test(document.getElementById("trTblWrap").textContent));
+  await m14.fill("#trSearch", ""); await m14.click("#trAll"); await m14.waitForTimeout(150);
+  const trExpanded = await m14.evaluate(() => document.querySelectorAll("#trTblWrap tbody tr").length > 10);
+  checks.push(["Treasuries search filter and Show-all toggle work", trFiltered && trExpanded]);
   await m14.click("#trTab button[data-tr='sovereigns']"); await m14.waitForTimeout(150);
   checks.push(["Treasuries card switches to Sovereigns view", await m14.evaluate(() => /United States/.test(document.getElementById("netTreasuries").textContent))]);
   await m14.click("#netNodes tbody tr[data-ln='0']"); await m14.waitForTimeout(500);
@@ -552,6 +569,22 @@ const { mocks, now } = require("./mocks");
   await m14.reload(); await m14.waitForTimeout(900);
   await m14.click("#pfBasis button[data-basis='hifo']"); await m14.waitForTimeout(200);
   checks.push(["Portfolio HIFO cost-basis uses highest-cost lot ($5,000 gain vs $20,000 FIFO)", await m14.evaluate(() => /\+\$5,000/.test(document.getElementById("pfLots").textContent) && /highest cost first/.test(document.getElementById("pfLots").textContent))]);
+  // Power calculators: UTXO consolidation & dust planner + Stack & retirement projector
+  await m14.goto(`http://localhost:${port}/index.html#/calc`); await m14.waitForTimeout(700);
+  await m14.click("#projUsePf"); await m14.waitForTimeout(200);
+  const calcWave2 = await m14.evaluate(() => {
+    const uOut = document.getElementById("utxoOut").textContent;
+    const uTbl = document.getElementById("utxoTable").textContent;
+    const uBdg = document.getElementById("utxoBadge").textContent;
+    const pOut = document.getElementById("projOut").textContent;
+    const pSvg = document.querySelectorAll("#projChart svg path").length;
+    const pfLoaded = document.getElementById("projBtc").value === "1";
+    return /Net savings/.test(uOut) && /200 sat\/vB/.test(uTbl) && /Consolidate now/.test(uBdg) &&
+      /Safe 4% real spend/.test(pOut) && pSvg >= 2 && pfLoaded;
+  });
+  await m14.selectOption("#projModel", "cagr"); await m14.waitForTimeout(150);
+  const cagrShown = await m14.evaluate(() => !document.getElementById("projCagr").closest(".fld").hidden && /25\.0% CAGR/.test(document.getElementById("projOut").textContent));
+  checks.push(["UTXO consolidation planner and Stack & Retirement projector compute cleanly", calcWave2 && cagrShown]);
   checks.push(["AES-256-GCM encrypted backup round-trips and rejects wrong passphrase", await m14.evaluate(async () => {
     const enc = await window.Bitline.encryptBackup("satoshi-21m");
     const parsed = JSON.parse(enc);

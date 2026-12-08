@@ -1721,11 +1721,59 @@ html.embed-mode .app, html.embed-mode .tabbar, html.embed-mode .scrim, html.embe
 .em-plot { flex: 1; min-height: 180px; width: 100%; }
 .em-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; margin-bottom: 10px; }
 
+/* Multi-exchange switcher, cross-venue tape, institutional ledger, ETF 30D flows & power calculators */
+#v-market.view.fill { overflow-y: auto; overflow-x: hidden; }
+#v-market .grid { min-height: 540px; }
+#v-market .asset { flex-wrap: wrap; gap: 6px 8px; }
+.mkt-venue { margin-left: 2px; max-width: 100%; }
+.mkt-venue button { font-size: 11px; padding: 3px 8px; min-height: 26px; }
+.venue-tape { flex: none; padding: 10px 14px; margin-top: 12px; }
+.deriv-strip { flex: none; }
+.vt-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(135px, 1fr)); gap: 8px; }
+.vt-c { display: flex; flex-direction: column; gap: 2px; padding: 6px 10px; border: 1px solid var(--sep); border-radius: 4px; background: var(--bg); min-width: 0; }
+.vt-c span { font-size: 10.5px; color: var(--label-3); letter-spacing: .02em; }
+.vt-c b { font-family: var(--mono); font-size: 13.5px; color: var(--label-strong); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.vt-c b.pos { color: var(--up); }
+.vt-c b.neg { color: var(--down); }
+.vt-c em { font-style: normal; font-size: 11px; font-weight: 500; }
+
+.tr-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
+.tr-search { flex: 1 1 160px; min-width: 0; max-width: 260px; padding: 6px 10px; border: 1px solid var(--sep); border-radius: var(--r-control); background: var(--bg); color: var(--label); font: 400 12.5px var(--font); }
+.tr-search:focus { outline: none; border-color: var(--accent-stroke); }
+.tr-more { font-size: 11.5px; padding: 5px 10px; min-height: 30px; }
+#netTreasuries .table th, #netTreasuries .table td { padding: 7px 8px; }
+#netTreasuries .table th:first-child, #netTreasuries .table td:first-child { padding-left: 10px; max-width: 175px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#netTreasuries .table th:last-child, #netTreasuries .table td:last-child { padding-right: 10px; }
+
+.etf-flow-wrap { margin-bottom: 12px; padding-bottom: 10px; border-bottom: 1px solid var(--sep); }
+.etf-flow-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; flex-wrap: wrap; font-size: 11.5px; margin-bottom: 8px; }
+.etf-flow-head b { font-family: var(--mono); font-size: 12.5px; color: var(--label-strong); }
+.etf-flow-head b.pos { color: var(--up); }
+.etf-flow-head b.neg { color: var(--down); }
+.etf-bars { display: flex; align-items: stretch; gap: 2px; height: 56px; padding: 2px 0; }
+.etf-col { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; }
+.etf-pos, .etf-neg { flex: 1; display: flex; justify-content: center; }
+.etf-pos { align-items: flex-end; border-bottom: 1px solid var(--sep); }
+.etf-neg { align-items: flex-start; }
+.etf-col u { display: block; width: 100%; border-radius: 1px; text-decoration: none; }
+.etf-col u.pos { background: var(--up); }
+.etf-col u.neg { background: var(--down); }
+.etf-flow-foot { display: flex; justify-content: space-between; gap: 8px; font-size: 10.5px; color: var(--label-3); margin-top: 4px; font-family: var(--mono); }
+
+.utxo-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; padding: 0 18px; margin-top: 10px; }
+.utxo-badge { display: inline-flex; align-items: center; padding: 3px 9px; border-radius: var(--r-control); font: 600 11.5px var(--num); border: 1px solid var(--sep); background: var(--fill); color: var(--label); }
+.utxo-badge.pos { background: rgba(var(--up-rgb), .14); color: var(--up); border-color: rgba(var(--up-rgb), .3); }
+.utxo-badge.neg { background: rgba(var(--down-rgb), .14); color: var(--down); border-color: rgba(var(--down-rgb), .3); }
+.calc-tbl { margin: 10px 0 0; }
+.proj-act { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
 @media (max-width: 640px) {
   .txio-grid { grid-template-columns: 1fr; }
   .net-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .em-fees { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .net-seg { order: 3; margin: 0; }
+  .vt-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .tr-search { max-width: none; }
 }
 
 @media print {

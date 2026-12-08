@@ -290,6 +290,7 @@
     accent: str(20), chCat: str(20), chRange: str(20), cur: str(5), hsMetric: str(10), hsRange: str(5), ovRange: str(10), theme: str(5), view: str(20),
     poolRange: function (x) { return ["24h", "1w", "1m", "1y", "all"].indexOf(x) >= 0; },
     costBasis: function (x) { return ["fifo", "lifo", "hifo", "avg"].indexOf(x) >= 0; },
+    venue: function (x) { return ["kraken", "coinbase", "okx"].indexOf(x) >= 0; },
     nodeUrl: function (x) { if (typeof x !== "string") return undefined; var v = B.validateNodeUrl(x); return v === null ? undefined : v; },
     interval: tf, rail: bool, blockNotify: bool, clockOled: bool,
     hidden: listOf(str(60), 200),

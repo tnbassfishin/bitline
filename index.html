@@ -151,7 +151,13 @@
       <section class="view fill" id="v-market" aria-label="Market">
         <div class="hero">
           <div>
-            <div class="asset"><span>Bitcoin</span><span class="muted">· US dollar</span></div>
+            <div class="asset"><span>Bitcoin</span><span class="muted" id="mktPair">· US dollar</span>
+              <div class="seg mkt-venue" id="mktVenue" role="group" aria-label="Exchange venue">
+                <button type="button" data-venue="kraken" aria-pressed="true">Kraken</button>
+                <button type="button" data-venue="coinbase" aria-pressed="false">Coinbase</button>
+                <button type="button" data-venue="okx" aria-pressed="false">OKX</button>
+              </div>
+            </div>
             <div class="price num" id="price">—</div>
             <div class="sub"><span class="chg num" id="chg">—</span><span class="muted">past 24 hours</span></div>
           </div>
@@ -218,7 +224,7 @@
           </section>
           <div class="side">
             <section class="card panel pbook">
-              <div class="card-head"><h2>Order book</h2><span class="muted">Kraken</span></div>
+              <div class="card-head"><h2>Order book</h2><span class="muted" id="bookVenue">Kraken</span></div>
               <div class="cols"><span>Price</span><span class="r">Size</span><span class="r">Total</span></div>
               <div class="book asks" id="asks"></div>
               <div class="mid num" id="mid">Waiting for orders</div>
@@ -231,8 +237,9 @@
             </section>
           </div>
         </div>
+        <section class="card venue-tape" id="venueTape" aria-label="Cross-exchange spot and perpetual prices" hidden></section>
         <section class="card deriv-strip" id="derivStrip" aria-label="Derivatives and market microstructure" hidden></section>
-        <div class="foot">Data from Kraken, mempool.space, Deribit, OKX and alternative.me. Not financial advice. Charts by <a href="https://www.tradingview.com/" target="_blank" rel="noopener">TradingView Lightweight Charts</a>.</div>
+        <div class="foot">Data from Kraken, Coinbase, OKX, Deribit, mempool.space and alternative.me. Not financial advice. Charts by <a href="https://www.tradingview.com/" target="_blank" rel="noopener">TradingView Lightweight Charts</a>.</div>
       </section>
 
       <!-- Blocks -->

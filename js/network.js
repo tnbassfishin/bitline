@@ -131,29 +131,79 @@
     }).catch(function () { failed(clients); });
   }
 
-  var trMode = "companies", trData = null;
-  function renderTreasuries() {
-    if (!trData) return;
+  var trMode = "companies", trData = null, trQuery = "", trShowAll = false, etfTotalBtc = null;
+  function fmtCompactUsd(val) {
+    if (!(val > 0)) return "—";
+    return val >= 1e9 ? F.usd0(val / 1e9) + "B" : val >= 1e6 ? F.usd0(val / 1e6) + "M" : F.usd0(val);
+  }
+  function renderTreasuryRows() {
+    var wrap = $("trTblWrap");
+    if (!wrap || !trData) return;
     var spot = B.spot();
     if (trMode === "sovereigns") {
       var sov = trData.sovereigns || [];
-      var tot = sov.reduce(function (s, x) { return s + (x.btc || 0); }, 0);
-      treasuries.body.innerHTML = '<div class="tbl-x"><table class="table"><thead><tr><th>Country</th><th class="r">BTC</th><th class="r hide-s">% 21M</th><th class="r">Value</th></tr></thead><tbody>' +
+      wrap.innerHTML = '<div class="tbl-x"><table class="table"><thead><tr><th>Country</th><th class="r">BTC</th><th class="r">Value</th><th class="r hide-s">% 21M</th></tr></thead><tbody>' +
         sov.map(function (c) {
-          var v = spot ? F.usd0(c.btc * spot / 1e9) + "B" : "—";
-          return '<tr><td><b>' + esc(c.name) + '</b><div class="pf-note">' + esc(c.note || "") + '</div></td><td class="r">' + F.int(c.btc) + '</td><td class="r hide-s">' + (c.btc / 21e6 * 100).toFixed(2) + '%</td><td class="r">' + v + '</td></tr>';
+          var v = spot ? fmtCompactUsd(c.btc * spot) : "—";
+          return '<tr><td><b>' + esc(c.name) + '</b><div class="pf-note">' + esc(c.note || "") + '</div></td><td class="r">' + F.int(c.btc) + '</td><td class="r">' + v + '</td><td class="r hide-s">' + (c.btc / 21e6 * 100).toFixed(2) + '%</td></tr>';
         }).join("") + '</tbody></table></div>';
-      treasuries.note.textContent = F.int(tot) + " BTC";
       return;
     }
-    var list = (trData.companies || []).slice(0, 10);
-    treasuries.body.innerHTML = '<div class="tbl-x"><table class="table"><thead><tr><th>Company</th><th class="r">BTC</th><th class="r hide-s">% 21M</th><th class="r">Value</th></tr></thead><tbody>' +
+    var q = trQuery.trim().toLowerCase();
+    var all = (trData.companies || []).filter(function (c) {
+      if (!q) return true;
+      return (c.name || "").toLowerCase().indexOf(q) >= 0 || (c.symbol || "").toLowerCase().indexOf(q) >= 0;
+    });
+    var list = (trShowAll || q) ? all : all.slice(0, 10);
+    if (!list.length) {
+      wrap.innerHTML = '<div class="empty">No matching public companies.</div>';
+      return;
+    }
+    wrap.innerHTML = '<div class="tbl-x"><table class="table"><thead><tr><th>Company</th><th class="r">BTC</th><th class="r">Value</th><th class="r hide-s">Avg cost</th><th class="r hide-s">P&amp;L</th></tr></thead><tbody>' +
       list.map(function (c) {
         var val = spot ? c.btc * spot : c.valueUsd;
-        var vStr = val >= 1e9 ? F.usd0(val / 1e9) + "B" : val >= 1e6 ? F.usd0(val / 1e6) + "M" : F.usd0(val);
-        return '<tr><td><b>' + esc(c.name) + '</b>' + (c.symbol ? ' <span class="muted">' + esc(c.symbol.split(".")[0]) + '</span>' : '') + '</td><td class="r">' + F.int(c.btc) + '</td><td class="r hide-s">' + (c.btc / 21e6 * 100).toFixed(2) + '%</td><td class="r">' + vStr + '</td></tr>';
+        var avg = c.entryUsd > 0 && c.btc > 0 ? c.entryUsd / c.btc : null;
+        var pnl = avg && spot ? ((spot - avg) / avg) * 100 : (avg && c.valueUsd > 0 ? ((c.valueUsd - c.entryUsd) / c.entryUsd) * 100 : null);
+        var pc = pnl != null ? (pnl > 0 ? "pos" : pnl < 0 ? "neg" : "") : "";
+        return '<tr><td title="' + esc(c.name) + '"><b>' + esc(c.name) + '</b>' + (c.symbol ? ' <span class="muted">' + esc(c.symbol.split(".")[0]) + '</span>' : '') +
+          '</td><td class="r">' + F.int(c.btc) +
+          '</td><td class="r">' + fmtCompactUsd(val) +
+          '</td><td class="r hide-s">' + (avg ? F.usd0(avg) : "—") +
+          '</td><td class="r hide-s ' + pc + '">' + (pnl != null ? F.pct(pnl, 1) : "—") + '</td></tr>';
       }).join("") + '</tbody></table></div>';
-    treasuries.note.textContent = F.int(trData.totalPublicBtc) + " BTC (" + F.fixed(trData.totalPublicBtc / 21e6 * 100, 1) + "%)";
+  }
+  function renderTreasuries() {
+    if (!trData) return;
+    var spot = B.spot();
+    var sov = trData.sovereigns || [];
+    var sovTot = sov.reduce(function (s, x) { return s + (x.btc || 0); }, 0);
+    var mstr = (trData.companies || []).filter(function (c) { return /^MSTR\b/i.test(c.symbol || "") || /strategy/i.test(c.name || ""); })[0];
+    var mstrAvg = mstr && mstr.entryUsd > 0 && mstr.btc > 0 ? mstr.entryUsd / mstr.btc : null;
+    var mstrPnl = mstrAvg && spot ? ((spot - mstrAvg) / mstrAvg) * 100 : null;
+    var kpis = '<div class="net-kpis">' +
+      '<div><span>Public cos</span><b>' + F.int(trData.totalPublicBtc) + ' BTC</b></div>' +
+      '<div><span>Sovereigns</span><b>' + F.int(sovTot) + ' BTC</b></div>' +
+      '<div><span>Spot ETFs</span><b>' + (etfTotalBtc ? F.int(etfTotalBtc) + ' BTC' : "—") + '</b></div>' +
+      '<div><span>MSTR avg cost</span><b>' + (mstrAvg ? F.usd0(mstrAvg) + (mstrPnl != null ? ' <small class="' + (mstrPnl >= 0 ? "pos" : "neg") + '">' + F.pct(mstrPnl, 0) + '</small>' : "") : "—") + '</b></div></div>';
+    var bar = trMode === "companies"
+      ? '<div class="tr-bar"><input id="trSearch" class="tr-search" type="search" placeholder="Filter 30 companies or ticker…" value="' + esc(trQuery) + '" aria-label="Filter treasury companies">' +
+        '<button type="button" class="btn tr-more" id="trAll">' + (trShowAll ? "Top 10" : "Show all " + (trData.companies || []).length) + '</button></div>'
+      : "";
+    treasuries.body.innerHTML = kpis + bar + '<div id="trTblWrap"></div>';
+    if ($("trSearch")) {
+      $("trSearch").addEventListener("input", function () { trQuery = this.value; renderTreasuryRows(); });
+    }
+    if ($("trAll")) {
+      $("trAll").addEventListener("click", function () {
+        trShowAll = !trShowAll;
+        this.textContent = trShowAll ? "Top 10" : "Show all " + (trData.companies || []).length;
+        renderTreasuryRows();
+      });
+    }
+    renderTreasuryRows();
+    treasuries.note.textContent = trMode === "sovereigns"
+      ? F.int(sovTot) + " BTC"
+      : F.int(trData.totalPublicBtc) + " BTC (" + F.fixed(trData.totalPublicBtc / 21e6 * 100, 1) + "%)";
   }
   function loadTreasuries() {
     fetch("data/treasuries.json").then(function (r) { if (!r.ok) throw 0; return r.json(); }).then(function (j) {
@@ -168,6 +218,36 @@
     renderTreasuries();
   });
 
+  function etfFlowsHtml(agg) {
+    if (!agg) return "";
+    var flows = [];
+    if (Array.isArray(agg.flows) && agg.flows.length >= 5) {
+      flows = agg.flows.slice(-30);
+    } else if (Array.isArray(agg.holdings) && agg.holdings.length >= 6) {
+      var h = agg.holdings.slice(-31);
+      for (var i = 1; i < h.length; i++) flows.push([h[i][0], h[i][1] - h[i - 1][1]]);
+    }
+    if (!flows.length) return "";
+    var net30 = flows.reduce(function (s, p) { return s + p[1]; }, 0);
+    var maxAbs = Math.max.apply(null, flows.map(function (p) { return Math.abs(p[1]); })) || 1;
+    var subBtc = B.subsidy ? B.subsidy((B.tip && B.tip.height) || 900000) / 1e8 : 3.125;
+    var mined30 = flows.length * 144 * subBtc;
+    var ratio = mined30 > 0 ? net30 / mined30 : 0;
+    var nc = net30 >= 0 ? "pos" : "neg";
+    var sign = net30 >= 0 ? "+" : "−";
+    var d0 = new Date(flows[0][0] * 1000).toLocaleDateString([], { month: "short", day: "numeric" });
+    var d1 = new Date(flows[flows.length - 1][0] * 1000).toLocaleDateString([], { month: "short", day: "numeric" });
+    return '<div class="etf-flow-wrap" id="etfFlowBar"><div class="etf-flow-head">' +
+      '<span class="muted">30D net ETF flow</span>' +
+      '<b class="' + nc + '">' + sign + F.int(Math.round(Math.abs(net30))) + ' BTC</b>' +
+      '<span class="muted">' + (ratio >= 0 ? "+" : "−") + Math.abs(ratio).toFixed(1) + '× mined (' + F.int(Math.round(mined30)) + ' BTC)</span></div>' +
+      '<div class="etf-bars">' + flows.map(function (p) {
+        var v = p[1], pct = Math.max(4, Math.abs(v) / maxAbs * 100).toFixed(1);
+        var tip = new Date(p[0] * 1000).toLocaleDateString([], { month: "short", day: "numeric" }) + ": " + (v >= 0 ? "+" : "−") + F.int(Math.round(Math.abs(v))) + " BTC";
+        return '<div class="etf-col" title="' + esc(tip) + '"><span class="etf-pos">' + (v > 0 ? '<u class="pos" data-s="height:' + pct + '%"></u>' : "") + '</span><span class="etf-neg">' + (v < 0 ? '<u class="neg" data-s="height:' + pct + '%"></u>' : "") + '</span></div>';
+      }).join("") + '</div><div class="etf-flow-foot"><span>' + esc(d0) + '</span><span>daily BTC flow</span><span>' + esc(d1) + '</span></div></div>';
+  }
+
   function loadEtfs() {
     Promise.all([
       fetch("data/etf-issuers.json").then(function (r) { if (!r.ok) throw 0; return r.json(); }),
@@ -178,7 +258,10 @@
       if (!list.length) throw 0;
       var totalVol = list.reduce(function (s, x) { return s + (x.dollarVolUsd || 0); }, 0);
       var lastBtc = agg && Array.isArray(agg.holdings) && agg.holdings.length ? agg.holdings[agg.holdings.length - 1][1] : null;
-      etfCard.body.innerHTML = '<div class="tbl-x"><table class="table"><thead><tr><th>Ticker</th><th class="r">Price</th><th class="r">1D</th><th class="r hide-s">Volume</th><th class="r hide-s">Fee</th></tr></thead><tbody>' +
+      etfTotalBtc = lastBtc;
+      if (trData) renderTreasuries();
+      etfCard.body.innerHTML = etfFlowsHtml(agg) +
+        '<div class="tbl-x"><table class="table"><thead><tr><th>Ticker</th><th class="r">Price</th><th class="r">1D</th><th class="r hide-s">Volume</th><th class="r hide-s">Fee</th></tr></thead><tbody>' +
         list.map(function (x) {
           var cc = x.changePct > 0 ? "pos" : x.changePct < 0 ? "neg" : "";
           var dv = x.dollarVolUsd >= 1e9 ? "$" + (x.dollarVolUsd / 1e9).toFixed(2) + "B" : x.dollarVolUsd >= 1e6 ? "$" + (x.dollarVolUsd / 1e6).toFixed(1) + "M" : "$" + F.int(x.dollarVolUsd);
@@ -200,6 +283,7 @@
     $("netStamp").textContent = "Updated " + new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
   }
   B.on("node", function () { last = { pools: 0, diff: 0, fee: 0, nodes: 0, local: last.local }; if (B.view === "charts") run(); });
+  B.on("price", function () { var inp = $("trSearch"); if (B.view === "charts" && trData && (!inp || document.activeElement !== inp)) renderTreasuryRows(); });
   B.on("view", function (v) { if (v === "charts") run(); });
   setInterval(function () { if (B.view === "charts" && !document.hidden) run(); }, 30e3);
   document.addEventListener("visibilitychange", function () { if (!document.hidden && B.view === "charts") run(); });

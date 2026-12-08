@@ -509,6 +509,21 @@
     field("feKind", "Transaction", '<select id="ID"><option value="141">Send, 1 input, 2 outputs (SegWit)</option><option value="154">Send, Taproot</option><option value="226">Send, legacy address</option><option value="400">Consolidate several coins</option><option value="custom">My own size</option></select>') +
     field("feSize", "Size in vB", '<input id="ID" type="text" inputmode="numeric" value="141">') +
     '</form><div class="stat-row" id="feOut"></div><h3 class="sub-title">Cheapest times, last 24 hours</h3><div id="feHours" class="fh"></div></section>' +
+    '<section class="card" id="calcUtxo"><div class="card-head"><h2>UTXO consolidation &amp; dust planner</h2><span class="utxo-badge" id="utxoBadge">Calculating…</span></div><form class="form" id="utxoForm" autocomplete="off">' +
+    field("utxoCount", "Number of UTXOs", '<input id="ID" type="text" inputmode="numeric" value="12">') +
+    field("utxoType", "Address type", '<select id="ID"><option value="p2tr">Taproot (bc1p · 57.5 vB/in)</option><option value="p2wpkh" selected>Native SegWit (bc1q · 68 vB/in)</option><option value="p2sh-p2wpkh">Wrapped SegWit (3… · 91 vB/in)</option><option value="p2pkh">Legacy (1… · 148 vB/in)</option></select>') +
+    field("utxoAvg", "Avg UTXO size (sats)", '<input id="ID" type="text" inputmode="numeric" value="250000">') +
+    field("utxoNow", "Consolidate now (sat/vB)", '<input id="ID" type="text" inputmode="decimal" value="3">') +
+    field("utxoFuture", "Future fee surge (sat/vB)", '<input id="ID" type="text" inputmode="decimal" value="100">') +
+    '</form><div class="stat-row" id="utxoOut"></div><div class="calc-tbl" id="utxoTable"></div><p class="note" data-s="padding:10px 18px 14px">Consolidating links UTXOs on-chain. Only combine coins from the same privacy context.</p></section>' +
+    '<section class="card" id="calcProj"><div class="card-head"><h2>Bitcoin stack &amp; retirement projector</h2><div class="proj-act"><button class="btn" id="projUsePf" type="button">Use portfolio</button></div></div><form class="form" id="projForm" autocomplete="off">' +
+    field("projBtc", "Starting stack (BTC)", '<input id="ID" type="text" inputmode="decimal" value="0.25">') +
+    field("projDca", "Monthly DCA (USD)", '<input id="ID" type="text" inputmode="decimal" value="500">') +
+    field("projYears", "Horizon", '<select id="ID"><option value="5">5 years</option><option value="10" selected>10 years</option><option value="15">15 years</option><option value="20">20 years</option></select>') +
+    field("projModel", "Growth model", '<select id="ID"><option value="pl-fair" selected>Power-Law fair trend</option><option value="pl-support">Power-Law support (conservative)</option><option value="cagr">Custom annual growth (CAGR)</option></select>') +
+    field("projCagr", "Custom CAGR (%)", '<input id="ID" type="text" inputmode="decimal" value="25">') +
+    field("projInfl", "Fiat inflation (%/yr)", '<input id="ID" type="text" inputmode="decimal" value="4">') +
+    '</form><div class="stat-row" id="projOut"></div><div class="tl" id="projChart"></div><p class="note" data-s="padding:0 18px 14px">Illustrative projection using Bitcoin\'s long-term power-law model or your chosen CAGR. Not financial advice.</p></section>' +
     '<section class="card"><div class="card-head"><h2>Mining profit</h2><span class="muted">An estimate from today\'s network</span></div><form class="form" id="mnForm" autocomplete="off">' +
     field("mnHash", "Your hashrate (TH/s)", '<input id="ID" type="text" inputmode="decimal" value="200">') +
     field("mnPower", "Power (watts)", '<input id="ID" type="text" inputmode="decimal" value="3500">') +
@@ -669,15 +684,157 @@
     });
   }
 
-  function renderCalc() { whatIf(); btcVsGold(); feeCalc(); hours(); mining(); drawCard(); }
+  /* UTXO Consolidation & Dust Planner */
+  var UTXO_SCRIPTS = {
+    p2tr: { inVb: 57.5, outVb: 43, ovh: 10.5 },
+    p2wpkh: { inVb: 68, outVb: 31, ovh: 10.5 },
+    "p2sh-p2wpkh": { inVb: 91, outVb: 32, ovh: 10.5 },
+    p2pkh: { inVb: 148, outVb: 34, ovh: 10 }
+  };
+  var utxoNowEdited = false;
+  function utxoCalc() {
+    if (!utxoNowEdited && C.fees) {
+      var liveFee = C.fees.economyFee || C.fees.hourFee || C.fees.minimumFee;
+      if (liveFee > 0) $("utxoNow").value = F.rate(liveFee);
+    }
+    var n = Math.floor(num("utxoCount")), sc = UTXO_SCRIPTS[$("utxoType").value] || UTXO_SCRIPTS.p2wpkh;
+    var avg = num("utxoAvg"), rNow = num("utxoNow"), rFut = num("utxoFuture"), p = B.spot();
+    var badge = $("utxoBadge");
+    if (!(n >= 1) || !(avg > 0) || !(rNow > 0) || !(rFut > 0)) {
+      $("utxoOut").innerHTML = '<div class="empty">Enter UTXO count, average size, and fee rates.</div>';
+      $("utxoTable").innerHTML = "";
+      badge.className = "utxo-badge"; badge.textContent = "Enter values";
+      return;
+    }
+    var conVb = Math.ceil(sc.ovh + n * sc.inVb + sc.outVb);
+    var futNoConVb = Math.ceil(sc.ovh + n * sc.inVb + 2 * sc.outVb);
+    var futConVb = Math.ceil(sc.ovh + sc.inVb + 2 * sc.outVb);
+    var costNow = Math.ceil(conVb * rNow);
+    var futNoCon = Math.ceil(futNoConVb * rFut);
+    var futCon = Math.ceil(futConVb * rFut);
+    var saved = futNoCon - (costNow + futCon);
+    var breakEven = n > 1 ? (conVb * rNow) / ((n - 1) * sc.inVb) : Infinity;
+    var spendFeeFut = Math.ceil(sc.inVb * rFut);
+    if (avg <= spendFeeFut) {
+      badge.className = "utxo-badge neg";
+      badge.textContent = "Dust risk at " + F.rate(rFut) + " sat/vB";
+    } else if (n > 1 && saved > 0) {
+      badge.className = "utxo-badge pos";
+      badge.textContent = "Consolidate now · save " + F.int(saved) + " sats";
+    } else {
+      badge.className = "utxo-badge";
+      badge.textContent = n === 1 ? "Single UTXO" : "Wait for lower fees";
+    }
+    var fiat = function (sats) { return p ? money(sats / 1e8 * p) : ""; };
+    $("utxoOut").innerHTML =
+      stat("Consolidate now", F.int(costNow) + " sats", F.int(conVb) + " vB" + (p ? " · " + fiat(costNow) : "")) +
+      stat("Future spend (unconsolidated)", F.int(futNoCon) + " sats", F.int(futNoConVb) + " vB at " + F.rate(rFut) + " sat/vB") +
+      stat("Future spend (consolidated)", F.int(futCon) + " sats", "Total w/ now: " + F.int(costNow + futCon) + " sats") +
+      stat("Net savings", sgn(saved, function (v) { return F.int(v) + " sats"; }),
+        (p ? sgn(saved / 1e8 * p, money) + " · " : "") + (isFinite(breakEven) ? "Break-even > " + F.rate(breakEven) + " sat/vB" : "Single UTXO"),
+        cls(saved));
+    var tiers = [10, 25, 50, 100, 200];
+    $("utxoTable").innerHTML = '<h3 class="sub-title">Economic dust thresholds (' + esc($("utxoType").value.toUpperCase()) + ')</h3>' +
+      '<div class="tbl-x"><table class="table"><thead><tr><th>Fee rate</th><th class="r">100% dust</th><th class="r">Min healthy (≤10%)</th><th class="r hide-s">Fee % of your UTXO</th></tr></thead><tbody>' +
+      tiers.map(function (r) {
+        var dust = Math.ceil(sc.inVb * r), healthy = dust * 10, pct = (dust / avg) * 100;
+        var pc = pct >= 100 ? "neg" : pct >= 15 ? "neg" : pct <= 5 ? "pos" : "";
+        return '<tr><td>' + r + ' sat/vB</td><td class="r">' + F.int(dust) + ' sats</td><td class="r">' + F.int(healthy) + ' sats</td><td class="r hide-s ' + pc + '">' + (pct >= 100 ? "Unspendable (" + pct.toFixed(0) + "%)" : pct.toFixed(1) + "%") + '</td></tr>';
+      }).join("") + '</tbody></table></div>';
+  }
+  $("utxoNow").addEventListener("input", function () { utxoNowEdited = true; utxoCalc(); });
+  ["utxoCount", "utxoType", "utxoAvg", "utxoFuture"].forEach(function (id) {
+    $(id).addEventListener("input", utxoCalc);
+    $(id).addEventListener("change", utxoCalc);
+  });
+
+  /* Bitcoin Stack & Retirement Projector */
+  var PL_GENESIS = Date.UTC(2009, 0, 3) / 1000;
+  function plFallback(t) {
+    var d = Math.max(100, (t - PL_GENESIS) / 86400);
+    var fair = Math.pow(10, -17.01593313 + 5.84509376 * Math.log10(d));
+    return { fair: fair, low: fair * 0.42 };
+  }
+  function projPowerLaw(t) {
+    var pl = S.models && S.models.pl;
+    if (S.powerLaw && pl && S.history && S.history.length >= 3500 && pl.b >= 4.5 && pl.b <= 6.5) {
+      return S.powerLaw(t);
+    }
+    return plFallback(t);
+  }
+  function projPriceAt(t, spot, model, cagr, nowSec) {
+    var yrs = Math.max(0, (t - nowSec) / (365.25 * 86400));
+    if (model === "cagr") return spot * Math.pow(1 + cagr / 100, yrs);
+    var plNow = projPowerLaw(nowSec);
+    var plT = projPowerLaw(t);
+    var target = model === "pl-support" ? plT.low : plT.fair;
+    var anchor = model === "pl-support" ? plNow.low : plNow.fair;
+    // Blend smoothly from live spot at t=0 toward the power-law curve over the first 2 years
+    var blend = Math.min(1, yrs / 2);
+    var base = spot * (target / (anchor || 1));
+    return base * (1 - blend) + target * blend;
+  }
+  function projCalc() {
+    var model = $("projModel").value;
+    $("projCagr").closest(".fld").hidden = model !== "cagr";
+    var startBtc = num("projBtc"), dca = num("projDca"), years = +$("projYears").value || 10;
+    var cagr = num("projCagr"), infl = num("projInfl"), spot = B.spot();
+    if (!spot && S.history && S.history.length) spot = S.history[S.history.length - 1][1];
+    if (!(spot > 0)) { $("projOut").innerHTML = '<div class="empty">Waiting for live Bitcoin price…</div>'; $("projChart").innerHTML = ""; return; }
+    if (!(startBtc >= 0) || !(dca >= 0) || !(infl >= 0) || (model === "cagr" && !isFinite(cagr))) {
+      $("projOut").innerHTML = '<div class="empty">Enter valid stack, DCA, and growth assumptions.</div>';
+      $("projChart").innerHTML = "";
+      return;
+    }
+    var nowSec = Math.floor(Date.now() / 1000), months = years * 12;
+    var btc = startBtc, totalUsd = startBtc * spot, dcaSpent = 0;
+    var nomPts = [[nowSec, btc * spot]], realPts = [[nowSec, btc * spot]];
+    var endPrice = spot;
+    for (var m = 1; m <= months; m++) {
+      var t = nowSec + m * 30.4375 * 86400;
+      var pr = projPriceAt(t, spot, model, cagr, nowSec);
+      endPrice = pr;
+      if (dca > 0 && pr > 0) { btc += dca / pr; dcaSpent += dca; totalUsd += dca; }
+      var nom = btc * pr;
+      var real = nom / Math.pow(1 + infl / 100, m / 12);
+      nomPts.push([t, nom]);
+      realPts.push([t, real]);
+    }
+    var endNom = nomPts[nomPts.length - 1][1], endReal = realPts[realPts.length - 1][1];
+    var safeSpendYr = endReal * 0.04;
+    var endYr = new Date((nowSec + years * 365.25 * 86400) * 1000).getUTCFullYear();
+    $("projOut").innerHTML =
+      stat("Projected stack (" + endYr + ")", F.fixed(btc, 4) + " BTC", F.int(Math.round(btc * 1e8)) + " sats · +" + F.usdRaw0(dcaSpent) + " DCA") +
+      stat("Projected BTC price", F.usd0(endPrice), model === "cagr" ? F.fixed(cagr, 1) + "% CAGR" : (model === "pl-support" ? "Power-Law support" : "Power-Law fair")) +
+      stat("Nominal value", money(endNom), "Total cost basis est. " + money(totalUsd), "pos") +
+      stat("Today's purchasing power", money(endReal), "After " + F.fixed(infl, 1) + "%/yr fiat inflation") +
+      stat("Safe 4% real spend", money(safeSpendYr) + " /yr", money(safeSpendYr / 12) + " /mo in today's " + B.cur.code);
+    $("projChart").innerHTML = lineChart([
+      { pts: nomPts, color: "var(--accent)", area: true },
+      { pts: realPts, color: "var(--up)" }
+    ], 800, 160) + '<div class="tl-key"><span><i data-s="background:var(--accent)"></i>Nominal value</span><span><i data-s="background:var(--up)"></i>Inflation-adjusted (today\'s dollars)</span></div>';
+  }
+  ["projBtc", "projDca", "projYears", "projModel", "projCagr", "projInfl"].forEach(function (id) {
+    $(id).addEventListener("input", projCalc);
+    $(id).addEventListener("change", projCalc);
+  });
+  $("projUsePf").addEventListener("click", function () {
+    var h = holdings();
+    if (!(h.btc > 0)) { B.toast("Add a buy in Portfolio first to import your stack."); return; }
+    $("projBtc").value = +h.btc.toFixed(8);
+    projCalc();
+    B.toast("Loaded " + (+h.btc.toFixed(6)) + " BTC from Portfolio.");
+  });
+
+  function renderCalc() { whatIf(); btcVsGold(); feeCalc(); hours(); utxoCalc(); projCalc(); mining(); drawCard(); }
   B.on("view", function (v) {
     if (v === "portfolio") wlLoad();
     if (v === "portfolio") { fillPrice(); pfRender(); }
     if (v === "calc") renderCalc();
   });
-  B.on("price", function () { if (B.view === "portfolio") pfRender(); });
+  B.on("price", function () { if (B.view === "portfolio") pfRender(); if (B.view === "calc") { utxoCalc(); projCalc(); } });
   B.on("currency", function () { if (B.view === "portfolio") pfRender(); if (B.view === "calc") renderCalc(); });
-  B.on("stats", function (p) { if (p === "history") { if (B.view === "calc") { whatIf(); btcVsGold(); } if (B.view === "portfolio") { fillPrice(); pfRender(); } } });
+  B.on("stats", function (p) { if (p === "history") { if (B.view === "calc") { whatIf(); btcVsGold(); projCalc(); } if (B.view === "portfolio") { fillPrice(); pfRender(); } } });
   B.on("day", function () { if (B.view === "calc") hours(); });
-  B.on("chain", function (p) { if (B.view !== "calc") return; if (p === "fees") feeCalc(); if (p === "hr" || p === "blocks") mining(); if (p === "blocks") { hours(); drawCard(); } });
+  B.on("chain", function (p) { if (B.view !== "calc") return; if (p === "fees") { feeCalc(); utxoCalc(); } if (p === "hr" || p === "blocks") mining(); if (p === "blocks") { hours(); drawCard(); } });
 })();

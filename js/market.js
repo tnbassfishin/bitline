@@ -613,7 +613,70 @@
     save();
   });
 
+  var VENUES = {
+    kraken: { name: "Kraken", pair: "· US dollar", sub: "BTC/USD live from Kraken" },
+    coinbase: { name: "Coinbase", pair: "· US dollar", sub: "BTC/USD live from Coinbase" },
+    okx: { name: "OKX", pair: "· Tether USD", sub: "BTC/USDT live from OKX" }
+  };
+  var venue = (B.load().venue && VENUES[B.load().venue]) ? B.load().venue : "kraken";
+  var venuePoll = null;
+
+  function applyHistoryRows(rows, myGen) {
+    if (myGen !== gen) return;
+    raw = rows;
+    if (venue === "kraken" && !NATIVE[interval]) rows = fold(rows, interval);
+    else if (venue !== "kraken") rows = fold(rows, interval);
+    candles.setData(rows);
+    data = rows;
+    scheduleInd();
+    volume.setData(rows.map(function (c) { return { time: c.time, value: c.volume, color: volColor(c) }; }));
+    if (pendingRange && rows.length > 1) {
+      var yr = new Date().getUTCFullYear(), to = rows[rows.length - 1].time;
+      var from = pendingRange === "ytd" ? Date.UTC(yr, 0, 1) / 1000 : pendingRange === "all" ? rows[0].time : to - (+pendingRange) * 365.25 * 86400;
+      chart.timeScale().setVisibleRange({ from: Math.max(from, rows[0].time), to: to });
+    } else chart.timeScale().fitContent();
+    if (rows.length) showPrice(rows[rows.length - 1].close);
+    msg.style.display = "none";
+  }
+
+  function coinbaseGran(iv) {
+    var sec = iv * 60;
+    var supported = [60, 300, 900, 3600, 21600, 86400];
+    var best = 60;
+    for (var i = 0; i < supported.length; i++) if (supported[i] <= sec) best = supported[i];
+    return best;
+  }
+  function okxBar(iv) {
+    var map = { 1: "1m", 3: "3m", 5: "5m", 15: "15m", 30: "30m", 60: "1H", 120: "2H", 240: "4H", 360: "6H", 720: "12H", 1440: "1D", 10080: "1W", 43200: "1M" };
+    if (map[iv]) return map[iv];
+    var keys = Object.keys(map).map(Number).sort(function (a, b) { return a - b; });
+    var best = 60;
+    for (var i = 0; i < keys.length; i++) if (keys[i] <= iv) best = keys[i];
+    return map[best];
+  }
+
   function loadHistory(myGen) {
+    if (venue === "coinbase") {
+      return B.getJSON("https://api.exchange.coinbase.com/products/BTC-USD/candles?granularity=" + coinbaseGran(interval))
+        .then(function (arr) {
+          if (!Array.isArray(arr) || !arr.length) throw new Error("empty");
+          var rows = arr.map(function (r) {
+            return { time: +r[0], low: +r[1], high: +r[2], open: +r[3], close: +r[4], volume: +r[5] };
+          }).sort(function (a, b) { return a.time - b.time; });
+          applyHistoryRows(rows, myGen);
+        });
+    }
+    if (venue === "okx") {
+      return B.getJSON("https://www.okx.com/api/v5/market/candles?instId=BTC-USDT&bar=" + okxBar(interval) + "&limit=300")
+        .then(function (j) {
+          var arr = j && j.data;
+          if (!Array.isArray(arr) || !arr.length) throw new Error("empty");
+          var rows = arr.map(function (r) {
+            return { time: Math.floor(+r[0] / 1000), open: +r[1], high: +r[2], low: +r[3], close: +r[4], volume: +r[5] };
+          }).sort(function (a, b) { return a.time - b.time; });
+          applyHistoryRows(rows, myGen);
+        });
+    }
     return B.getJSON("https://api.kraken.com/0/public/OHLC?pair=" + COIN.rest + "&interval=" + baseOf(interval))
       .then(function (j) {
         if (myGen !== gen) return;
@@ -622,19 +685,7 @@
         var rows = j.result[key].map(function (r) {
           return { time: r[0], open: +r[1], high: +r[2], low: +r[3], close: +r[4], volume: +r[6] };
         });
-        raw = rows;
-        if (!NATIVE[interval]) rows = fold(rows, interval);
-        candles.setData(rows);
-        data = rows;
-        scheduleInd();
-        volume.setData(rows.map(function (c) { return { time: c.time, value: c.volume, color: volColor(c) }; }));
-        if (pendingRange && rows.length > 1) {
-          var yr = new Date().getUTCFullYear(), to = rows[rows.length - 1].time;
-          var from = pendingRange === "ytd" ? Date.UTC(yr, 0, 1) / 1000 : pendingRange === "all" ? rows[0].time : to - (+pendingRange) * 365.25 * 86400;
-          chart.timeScale().setVisibleRange({ from: Math.max(from, rows[0].time), to: to });
-        } else chart.timeScale().fitContent();
-        if (rows.length) showPrice(rows[rows.length - 1].close);
-        msg.style.display = "none";
+        applyHistoryRows(rows, myGen);
       });
   }
 
@@ -696,10 +747,106 @@
         '<span class="r">' + new Date(t.timestamp).toLocaleTimeString([], { hour12: false }) + '</span></div>';
     }).join("");
   }
-  B.on("view", function (v) { if (v === "market") { schedule(); setTimeout(function () { B.thumb($("tf")); B.thumb($("tabs")); }, 30); } });
+  B.on("view", function (v) { if (v === "market") { schedule(); setTimeout(function () { B.thumb($("tf")); B.thumb($("tabs")); if ($("mktVenue")) B.thumb($("mktVenue")); }, 30); pollVenueTape(); } });
   document.addEventListener("visibilitychange", schedule);
 
+  function setTickerStats(pct, high, low, vol) {
+    if (isFinite(pct)) {
+      B.change = pct;
+      $("chg").textContent = F.pct(pct);
+      $("chg").className = "chg num " + (pct >= 0 ? "pos" : "neg");
+      $("kChg").textContent = F.pct(pct);
+      $("kChg").style.color = pct >= 0 ? UP : DOWN;
+    }
+    if (high > 0) $("hi").textContent = F.usdRaw(high);
+    if (low > 0) $("lo").textContent = F.usdRaw(low);
+    if (vol >= 0) $("vol").textContent = new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 }).format(vol) + " BTC";
+    B.emit("ticker", { change_pct: pct, high: high, low: low, volume: vol });
+  }
+
+  function pollCoinbaseBook(myGen) {
+    B.getJSON("https://api.exchange.coinbase.com/products/BTC-USD/book?level=2").then(function (j) {
+      if (myGen !== gen) return;
+      bids.clear(); asks.clear();
+      (j.bids || []).slice(0, 25).forEach(function (l) { bids.set(+l[0], +l[1]); });
+      (j.asks || []).slice(0, 25).forEach(function (l) { asks.set(+l[0], +l[1]); });
+      schedule();
+    }).catch(function () {});
+  }
+  function connectCoinbase(myGen) {
+    pollCoinbaseBook(myGen);
+    B.getJSON("https://api.exchange.coinbase.com/products/BTC-USD/ticker").then(function (j) {
+      if (myGen !== gen || !j || !(+j.price > 0)) return;
+      setState(true, "Live");
+      showPrice(+j.price);
+      if (+j.volume > 0) $("vol").textContent = new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 }).format(+j.volume) + " BTC";
+    }).catch(function () {});
+    B.getJSON("https://api.exchange.coinbase.com/products/BTC-USD/trades?limit=24").then(function (arr) {
+      if (myGen !== gen || !Array.isArray(arr)) return;
+      tradeList = arr.map(function (t) {
+        return { price: +t.price, qty: +t.size, side: t.side === "buy" ? "sell" : "buy", timestamp: t.time };
+      }).slice(0, 24);
+      schedule();
+    }).catch(function () {});
+    venuePoll = setInterval(function () { if (myGen === gen && !document.hidden && B.view === "market") pollCoinbaseBook(myGen); }, 5000);
+    ws = new WebSocket("wss://ws-feed.exchange.coinbase.com");
+    ws.onopen = function () {
+      setState(true, "Live");
+      ws.send(JSON.stringify({ type: "subscribe", product_ids: ["BTC-USD"], channels: ["ticker", "matches"] }));
+    };
+    ws.onmessage = function (e) {
+      if (myGen !== gen) return;
+      var m; try { m = JSON.parse(e.data); } catch (x) { return; }
+      if (m.type === "ticker" && +m.price > 0) {
+        var p = +m.price, op = +m.open_24h;
+        showPrice(p);
+        if (op > 0) setTickerStats(((p - op) / op) * 100, +m.high_24h, +m.low_24h, +m.volume_24h);
+      } else if ((m.type === "match" || m.type === "last_match") && +m.price > 0) {
+        var tr = { price: +m.price, qty: +m.size, side: m.side === "buy" ? "sell" : "buy", timestamp: m.time || new Date().toISOString() };
+        tradeList = [tr].concat(tradeList).slice(0, 24);
+        schedule();
+      }
+    };
+    ws.onclose = function () {
+      if (myGen !== gen) return;
+      setState(false, "Reconnecting");
+      retry = setTimeout(function () { connectCoinbase(myGen); }, 2500);
+    };
+    ws.onerror = function () { try { ws.close(); } catch (x) {} };
+  }
+
+  function connectOkx(myGen) {
+    function tickOkx() {
+      if (myGen !== gen) return;
+      B.getJSON("https://www.okx.com/api/v5/market/ticker?instId=BTC-USDT").then(function (j) {
+        if (myGen !== gen || !j || !j.data || !j.data[0]) return;
+        var t = j.data[0], p = +t.last, op = +t.open24h;
+        setState(true, "Live");
+        if (p > 0) showPrice(p);
+        if (op > 0) setTickerStats(((p - op) / op) * 100, +t.high24h, +t.low24h, +t.vol24h);
+      }).catch(function () {});
+      B.getJSON("https://www.okx.com/api/v5/market/books?instId=BTC-USDT&sz=25").then(function (j) {
+        if (myGen !== gen || !j || !j.data || !j.data[0]) return;
+        bids.clear(); asks.clear();
+        (j.data[0].bids || []).forEach(function (l) { bids.set(+l[0], +l[1]); });
+        (j.data[0].asks || []).forEach(function (l) { asks.set(+l[0], +l[1]); });
+        schedule();
+      }).catch(function () {});
+      B.getJSON("https://www.okx.com/api/v5/market/trades?instId=BTC-USDT&limit=24").then(function (j) {
+        if (myGen !== gen || !j || !Array.isArray(j.data)) return;
+        tradeList = j.data.map(function (t) {
+          return { price: +t.px, qty: +t.sz, side: t.side === "buy" ? "buy" : "sell", timestamp: new Date(+t.ts).toISOString() };
+        }).slice(0, 24);
+        schedule();
+      }).catch(function () {});
+    }
+    tickOkx();
+    venuePoll = setInterval(function () { if (!document.hidden && B.view === "market") tickOkx(); }, 4000);
+  }
+
   function connect(myGen) {
+    if (venue === "coinbase") { connectCoinbase(myGen); return; }
+    if (venue === "okx") { connectOkx(myGen); return; }
     ws = new WebSocket("wss://ws.kraken.com/v2");
     ws.onopen = function () {
       setState(true, "Live");
@@ -725,16 +872,8 @@
       } else if (m.channel === "trade") {
         onTrades(m);
       } else if (m.channel === "ticker") {
-        var t = m.data[0], pct = t.change_pct;
-        B.change = pct;
-        $("chg").textContent = F.pct(pct);
-        $("chg").className = "chg num " + (pct >= 0 ? "pos" : "neg");
-        $("kChg").textContent = F.pct(pct);
-        $("kChg").style.color = pct >= 0 ? UP : DOWN;
-        $("hi").textContent = F.usdRaw(t.high);
-        $("lo").textContent = F.usdRaw(t.low);
-        $("vol").textContent = new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 }).format(t.volume) + " BTC";
-        B.emit("ticker", t);
+        var t = m.data[0];
+        setTickerStats(t.change_pct, t.high, t.low, t.volume);
       }
     };
     ws.onclose = function () {
@@ -745,22 +884,79 @@
     ws.onerror = function () { try { ws.close(); } catch (x) {} };
   }
 
+  function syncVenueUI() {
+    var v = VENUES[venue] || VENUES.kraken;
+    if ($("bookVenue")) $("bookVenue").textContent = v.name;
+    if ($("mktPair")) $("mktPair").textContent = v.pair;
+    if ($("mktVenue")) {
+      [].forEach.call($("mktVenue").querySelectorAll("button[data-venue]"), function (b) {
+        b.setAttribute("aria-pressed", String(b.dataset.venue === venue));
+      });
+      B.thumb($("mktVenue"));
+    }
+  }
+  if ($("mktVenue")) {
+    $("mktVenue").addEventListener("click", function (e) {
+      var b = e.target.closest("button[data-venue]"); if (!b || b.dataset.venue === venue) return;
+      venue = b.dataset.venue;
+      B.save({ venue: venue });
+      syncVenueUI();
+      start();
+    });
+  }
+
   function start() {
     gen++;
     var myGen = gen;
     clearTimeout(retry);
+    clearInterval(venuePoll); venuePoll = null;
     replayStop(); replay = false; if ($("rctl")) $("rctl").hidden = true;
     bids.clear(); asks.clear(); tradeList = []; data = []; raw = [];
+    syncVenueUI();
     loadCmp();
     schedule();
     if (ws) { ws.onclose = null; try { ws.close(); } catch (x) {} }
     setState(false, "Waiting for data");
     loadHistory(myGen).catch(function (err) {
       msg.style.display = "grid";
-      msg.textContent = "Couldn't load price history from Kraken (" + err.message + "). Reload to try again.";
+      msg.textContent = "Couldn't load price history from " + (VENUES[venue] ? VENUES[venue].name : "exchange") + " (" + err.message + "). Reload to try again.";
     });
     connect(myGen);
   }
+
+  // Live Cross-Exchange Spot & Perpetual Tape (Kraken, Coinbase, OKX, Deribit Perp)
+  var vtLast = 0;
+  function pollVenueTape() {
+    var box = $("venueTape");
+    if (!box || Date.now() - vtLast < 14000) return;
+    vtLast = Date.now();
+    Promise.all([
+      B.getJSON("https://api.kraken.com/0/public/Ticker?pair=XBTUSD").then(function (j) { var r = j && j.result && Object.values(j.result)[0]; return r ? { p: +r.c[0], v: +(r.v && r.v[1]) || 0 } : null; }).catch(function () { return null; }),
+      B.getJSON("https://api.exchange.coinbase.com/products/BTC-USD/ticker").then(function (j) { return j && +j.price > 0 ? { p: +j.price, v: +j.volume || 0 } : null; }).catch(function () { return null; }),
+      B.getJSON("https://www.okx.com/api/v5/market/ticker?instId=BTC-USDT").then(function (j) { var d = j && j.data && j.data[0]; return d && +d.last > 0 ? { p: +d.last, v: +d.vol24h || 0 } : null; }).catch(function () { return null; }),
+      B.getJSON("https://www.deribit.com/api/v2/public/ticker?instrument_name=BTC-PERPETUAL").then(function (j) { var r = j && j.result; return r && +r.last_price > 0 ? { p: +r.last_price, f: r.funding_8h } : null; }).catch(function () { return null; })
+    ]).then(function (arr) {
+      var kr = arr[0], cb = arr[1], ok = arr[2], db = arr[3];
+      var spots = [kr, cb, ok].filter(Boolean).map(function (x) { return x.p; });
+      if (spots.length < 2) return;
+      var hi = Math.max.apply(null, spots), lo = Math.min.apply(null, spots);
+      var spreadUsd = hi - lo, spreadBps = lo > 0 ? (spreadUsd / lo) * 10000 : 0;
+      var cbPrem = cb && kr && kr.p > 0 ? ((cb.p - kr.p) / kr.p) * 100 : null;
+      var aggVol = (kr ? kr.v : 0) + (cb ? cb.v : 0) + (ok ? ok.v : 0);
+      var cells = [];
+      if (kr) cells.push('<div class="vt-c"><span>Kraken BTC/USD</span><b>' + F.usdRaw(kr.p) + '</b></div>');
+      if (cb) cells.push('<div class="vt-c"><span>Coinbase BTC/USD</span><b>' + F.usdRaw(cb.p) + '</b></div>');
+      if (ok) cells.push('<div class="vt-c"><span>OKX BTC/USDT</span><b>' + F.usdRaw(ok.p) + '</b></div>');
+      if (db) cells.push('<div class="vt-c"><span>Deribit Perp</span><b>' + F.usdRaw(db.p) + '</b></div>');
+      if (cbPrem != null) cells.push('<div class="vt-c"><span>Coinbase premium</span><b class="' + (cbPrem >= 0 ? "pos" : "neg") + '">' + F.pct(cbPrem, 3) + '</b></div>');
+      cells.push('<div class="vt-c"><span>Cross-venue spread</span><b>' + F.usdRaw(spreadUsd) + ' <em class="muted">(' + spreadBps.toFixed(1) + ' bps)</em></b></div>');
+      if (aggVol > 0) cells.push('<div class="vt-c"><span>3-venue 24h vol</span><b>' + F.int(aggVol) + ' BTC</b></div>');
+      box.innerHTML = '<div class="vt-row">' + cells.join("") + '</div>';
+      box.hidden = false;
+    }).catch(function () {});
+  }
+  setInterval(function () { if (B.view === "market" && !document.hidden) pollVenueTape(); }, 20000);
+  pollVenueTape();
 
   function markRange() { [].forEach.call($("mr").querySelectorAll("button"), function (x) { x.setAttribute("aria-pressed", String(x.dataset.r === pendingRange)); }); B.thumb($("mr")); }
   function setTf(i, noSave) {

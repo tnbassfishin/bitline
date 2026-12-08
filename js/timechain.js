@@ -36,8 +36,8 @@
 
   // ── Layout ──
   var R = { sup: 182, era: 158, dif: 134, day: 110 };
-  function ringBg(r, w) { return '<circle cx="200" cy="200" r="' + r + '" class="dial-bg" stroke-width="' + w + '"/>'; }
-  function ringFg(id, r, w, cls) { return '<circle cx="200" cy="200" r="' + r + '" id="' + id + '" class="dial-fg ' + cls + '" stroke-width="' + w + '" pathLength="1000" stroke-dasharray="0 1000" transform="rotate(-90 200 200)"/>'; }
+  function ringBg(r) { return '<circle cx="200" cy="200" r="' + r + '" class="dial-bg"/>'; }
+  function ringFg(id, r, cls) { return '<circle cx="200" cy="200" r="' + r + '" id="' + id + '" class="dial-fg ' + cls + '" pathLength="1000" stroke-dasharray="0 1000" transform="rotate(-90 200 200)"/>'; }
 
   root.innerHTML =
     '<div class="stack">' +
@@ -45,11 +45,11 @@
       '<section class="card dialcard">' +
         '<div class="card-head"><h2>Timechain clock</h2><span class="muted" id="tcMode">Live</span></div>' +
         '<div class="dial-wrap"><svg class="dial" id="dial" viewBox="-14 -14 428 428" role="img" aria-label="Timechain clock">' +
-          ringBg(R.sup, 14) + ringBg(R.era, 14) + ringBg(R.dif, 14) +
-          ringFg("rSup", R.sup, 14, "sup") + ringFg("rEra", R.era, 14, "era") + ringFg("rDif", R.dif, 14, "dif") +
+          ringBg(R.sup) + ringBg(R.era) + ringBg(R.dif) +
+          ringFg("rSup", R.sup, "sup") + ringFg("rEra", R.era, "era") + ringFg("rDif", R.dif, "dif") +
           '<g class="dial-tk" aria-hidden="true"><text x="200" y="-3" text-anchor="middle">0</text><text x="' + (200 + R.sup + 18) + '" y="203" text-anchor="middle">25</text><text x="200" y="' + (400 + 11) + '" text-anchor="middle">50</text><text x="' + (200 - R.sup - 18) + '" y="203" text-anchor="middle">75</text></g>' +
           '<g id="supTicks"></g><g id="dayRing"></g><g id="dayHand"></g>' +
-          '<circle class="dial-now" cx="200" cy="200" r="' + R.sup + '" pathLength="1000" stroke-dasharray="4 996" aria-hidden="true"/>' +
+          '<circle class="dial-now" cx="200" cy="200" r="' + (R.sup + 7) + '" pathLength="1000" stroke-dasharray="4 996" aria-hidden="true"/>' +
           '<text x="200" y="168" class="dial-k" id="dialLabel">Block</text>' +
           '<text x="200" y="210" class="dial-h" id="dialH">—</text>' +
           '<text x="200" y="236" class="dial-d" id="dialD">—</text>' +
@@ -66,7 +66,7 @@
         '</div>' +
       '</section>' +
       '<div class="tc-side">' +
-        '<section class="card tile"><div class="t-label"><svg><use href="#i-blocks"/></svg><span id="atTitle">This block</span></div>' +
+        '<section class="card tile"><div class="t-label"><span id="atTitle">This block</span></div>' +
           '<div class="t-big" id="atWhen">—</div><div class="t-sub" id="atAgo">&nbsp;</div>' +
           '<div class="t-rows">' +
             '<div class="kv"><span>Bitcoin price that day</span><b id="atPrice">—</b></div>' +
@@ -76,8 +76,8 @@
           '</div>' +
           '<div class="sheet-actions"><span class="muted" id="atEvent"></span><span class="tb-space"></span><button class="btn" id="atOpen" type="button">Block details</button></div>' +
         '</section>' +
-        '<section class="card tile"><div class="t-label"><svg><use href="#i-cal"/></svg><span id="otdTitle">On this day</span></div><div class="otd" id="otd"></div></section>' +
-        '<section class="card tile"><div class="t-label"><svg><use href="#i-search"/></svg>Block and date finder</div>' +
+        '<section class="card tile"><div class="t-label"><span id="otdTitle">On this day</span></div><div class="otd" id="otd"></div></section>' +
+        '<section class="card tile"><div class="t-label">Block and date finder</div>' +
           '<div class="finder"><label>Block height<input id="fH" type="text" inputmode="numeric" placeholder="e.g. 1,050,000" spellcheck="false"></label><div class="f-out" id="fHo">&nbsp;</div>' +
           '<label>Date<input id="fD" type="date"></label><div class="f-out" id="fDo">&nbsp;</div></div>' +
         '</section>' +
@@ -126,7 +126,7 @@
     var g = "", sup = 0;
     for (var e = 0; e < 7; e++) {
       sup += 210000 * Math.floor(5e9 / Math.pow(2, e));
-      var a = sup / 21e14 * 2 * Math.PI - Math.PI / 2, r1 = R.sup - 10, r2 = R.sup + 10;
+      var a = sup / 21e14 * 2 * Math.PI - Math.PI / 2, r1 = R.sup - 4.5, r2 = R.sup + 4.5;
       g += '<line x1="' + (200 + Math.cos(a) * r1).toFixed(1) + '" y1="' + (200 + Math.sin(a) * r1).toFixed(1) + '" x2="' + (200 + Math.cos(a) * r2).toFixed(1) + '" y2="' + (200 + Math.sin(a) * r2).toFixed(1) + '" class="notch"/>';
     }
     $("supTicks").innerHTML = g;

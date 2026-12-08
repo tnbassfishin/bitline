@@ -2,8 +2,10 @@
 (function () {
   "use strict";
   var B = window.Bitline, C = B.chain, S = B.stats, $ = B.$, F = B.fmt, esc = B.esc;
-  // [key, label, days or special, past-label]
-  var RANGES = [["1h", "1H"], ["6h", "6H"], ["1d", "1D"], ["3d", "3D"], ["7d", "1W"], ["14d", "2W"], ["30", "1M"], ["90", "3M"], ["180", "6M"], ["ytd", "YTD"], ["365", "1Y"], ["730", "2Y"], ["1825", "5Y"], ["3650", "10Y"], ["all", "All"]];
+  // Primary segmented bar (7 periods) + secondary overflow selector (8 periods)
+  var PRIMARY_RANGES = [["1d", "1D"], ["7d", "1W"], ["30", "1M"], ["90", "3M"], ["ytd", "YTD"], ["365", "1Y"], ["all", "All"]];
+  var EXTRA_RANGES = [["1h", "1H"], ["6h", "6H"], ["3d", "3D"], ["14d", "2W"], ["180", "6M"], ["730", "2Y"], ["1825", "5Y"], ["3650", "10Y"]];
+  var RANGES = PRIMARY_RANGES.concat(EXTRA_RANGES);
   var LABELS = { "1h": "past hour", "6h": "past 6 hours", "3d": "past 3 days", "14d": "past 2 weeks", "1d": "past 24 hours", "7d": "past week", "30": "past month", "90": "past 3 months", "180": "past 6 months", ytd: "year to date", "365": "past year", "730": "past 2 years", "1825": "past 5 years", "3650": "past 10 years" };
   var INTRA = { "1h": { i: 1, secs: 3600 }, "6h": { i: 1, secs: 21600 }, "3d": { i: 15, secs: 3 * 86400 }, "14d": { i: 30, secs: 14 * 86400 }, "1d": { i: 5, secs: 86400 }, "7d": { i: 30, secs: 7 * 86400 } }, intra = {};
   var root = $("v-overview");
@@ -12,24 +14,24 @@
   // ── Layout ──
   var SECTIONS = [
     { title: "Market", tiles: [
-      ["mcap", "Market cap", "i-market"], ["ath", "All-time high", "i-bolt", "meter"], ["range", "24-hour range", "i-market", "range"],
-      ["spd", "Sats per dollar", "i-coin"], ["gold", "Price in gold", "i-gold"], ["vol", "24-hour trading volume", "i-market"],
-      ["dom", "Bitcoin dominance", "i-half", "meter"], ["fng", "Fear and greed", "i-gauge", "gauge"]
+      ["mcap", "Market cap"], ["ath", "All-time high", "meter"], ["range", "24-hour range", "range"],
+      ["spd", "Sats per dollar"], ["gold", "Price in gold"], ["vol", "24-hour trading volume"],
+      ["dom", "Bitcoin dominance", "meter"], ["fng", "Fear and greed", "gauge"]
     ] },
     { title: "Network and mining", tiles: [
-      ["hash", "Hashrate", "i-cpu", "spark"], ["diff", "Difficulty", "i-gauge", "meter"], ["btime", "Average block time", "i-clock"],
-      ["tx", "Transactions, 24 hours", "i-blocks"], ["fee", "Next-block fee", "i-bolt"], ["mp", "Mempool", "i-mempool", "meter"],
-      ["sub", "Block subsidy", "i-coin"], ["fees", "Fees paid, 24 hours", "i-coin"], ["rev", "Miner revenue, 24 hours", "i-cpu"], ["hp", "Hashprice", "i-cpu"]
+      ["hash", "Hashrate", "spark"], ["diff", "Difficulty", "meter"], ["btime", "Average block time"],
+      ["tx", "Transactions, 24 hours"], ["fee", "Next-block fee"], ["mp", "Mempool", "meter"],
+      ["sub", "Block subsidy"], ["fees", "Fees paid, 24 hours"], ["rev", "Miner revenue, 24 hours"], ["hp", "Hashprice"]
     ] },
     { title: "Supply", tiles: [
-      ["issued", "Bitcoin issued", "i-coin", "meter"], ["left", "Left to mine", "i-blocks"], ["infl", "Inflation rate", "i-gauge"], ["era", "Halving era", "i-half", "meter"]
+      ["issued", "Bitcoin issued", "meter"], ["left", "Left to mine"], ["infl", "Inflation rate"], ["era", "Halving era", "meter"]
     ] },
     { title: "Valuation", note: "Models describe the past. They don't predict the future.", tiles: [
-      ["ma200", "200-day average", "i-market", "range"], ["ma200w", "200-week average", "i-market", "range"],
-      ["mayer", "Mayer multiple", "i-gauge", "range"], ["pl", "Power-law trend", "i-market", "range"]
+      ["ma200", "200-day average", "range"], ["ma200w", "200-week average", "range"],
+      ["mayer", "Mayer multiple", "range"], ["pl", "Power-law trend", "range"]
     ] },
     { title: "Lightning", tiles: [
-      ["lncap", "Network capacity", "i-bolt"], ["lnch", "Channels", "i-bolt"], ["lnnodes", "Nodes", "i-bolt"]
+      ["lncap", "Network capacity"], ["lnch", "Channels"], ["lnnodes", "Nodes"]
     ] }
   ];
 
@@ -49,7 +51,7 @@
   ];
 
   function tileHTML(t) {
-    var id = t[0], extra = t[3], x = "";
+    var id = t[0], extra = t[2], x = "";
     if (extra === "meter") x = '<div class="meter"><i id="ov-' + id + '-m"></i></div>';
     if (extra === "range") x = '<div class="rangebar" id="ov-' + id + '-r"><i></i><b></b></div><div class="range-l"><span id="ov-' + id + '-lo"></span><span id="ov-' + id + '-hi"></span></div>';
     if (extra === "spark") x = '<svg class="spark" id="ov-' + id + '-sp" viewBox="0 0 200 40" preserveAspectRatio="none"></svg>';
@@ -66,19 +68,20 @@
       '<section class="card pricecard">' +
         '<div class="pc-top"><div><div class="asset">Bitcoin<span class="muted" id="ovCurName">· US dollar</span></div>' +
         '<div class="price num" id="ovPrice">—</div><div class="pc-sub"><span class="chg" id="ovChg">—</span><span class="muted" id="ovChgLabel">past 24 hours</span><button class="pc-alert" id="ovAlert" type="button"><svg><use href="#i-bell"/></svg>Set alert</button></div></div>' +
-        '<div class="seg" id="ovRange" role="group" aria-label="Chart range">'+RANGES.map(function(r){return '<button type="button" data-r="'+r[0]+'">'+r[1]+'</button>';}).join("")+'</div></div>' +
+        '<div class="pc-ranges"><div class="seg" id="ovRange" role="group" aria-label="Chart range">' + PRIMARY_RANGES.map(function (r) { return '<button type="button" data-r="' + r[0] + '">' + r[1] + '</button>'; }).join("") + '</div>' +
+        '<select id="ovRangeMore" class="pc-more" aria-label="More chart ranges"><option value="">More</option>' + EXTRA_RANGES.map(function (r) { return '<option value="' + r[0] + '">' + r[1] + '</option>'; }).join("") + '</select></div></div>' +
         '<div class="pc-chart" id="ovChart"><svg id="ovSvg" preserveAspectRatio="none"></svg><div class="pc-read" id="ovRead"></div><div class="loading pc-load" id="ovLoad"><span class="spinner"></span>Loading price history</div></div>' +
         '<div class="pc-changes" id="ovChanges"></div>' +
       '</section>' +
       '<section class="card heroblock" id="ovBlockCard">' +
-        '<div class="t-label"><svg><use href="#i-blocks"/></svg>Latest block</div>' +
+        '<div class="t-label">Latest block</div>' +
         '<div class="hb-h" id="ovHeight" role="button" tabindex="0">—</div><div class="t-sub" id="ovAge">&nbsp;</div>' +
         '<div class="hb-fill"><div class="kv"><span>Block space</span><b id="ovFull">—</b></div><div class="meter"><i id="ovFullBar"></i></div></div>' +
         '<div class="t-rows"><div class="kv"><span>Mined by</span><b id="ovPool">—</b></div><div class="kv"><span>Reward</span><b id="ovReward">—</b></div><div class="kv"><span>Transactions</span><b id="ovTx">—</b></div><div class="kv"><span>Size</span><b id="ovSize">—</b></div><div class="kv"><span>Median fee</span><b id="ovMed">—</b></div></div>' +
         '<button class="btn hb-clock" id="ovClock" type="button"><svg><use href="#i-clock"/></svg>Block Clock</button>' +
       '</section>' +
       '<section class="card heroring">' +
-        '<div class="t-label"><svg><use href="#i-half"/></svg>Next halving</div>' +
+        '<div class="t-label">Next halving</div>' +
         '<svg class="ring" viewBox="0 0 120 120"><circle cx="60" cy="60" r="50" class="ring-bg"/><circle cx="60" cy="60" r="50" class="ring-fg" id="ovRing" pathLength="100" stroke-dasharray="0 100"/>' +
         '<text x="60" y="58" class="ring-n" id="ovRingN">—</text><text x="60" y="76" class="ring-t">blocks left</text></svg>' +
         '<div class="t-sub ctr" id="ovHalvWhen">&nbsp;</div>' +
@@ -86,11 +89,11 @@
       '</section>' +
     '</div>' +
     '<div class="pulse" id="ovPulse">' +
-      '<section class="card pl-card clickable" tabindex="0" role="button" data-link="view:mempool" aria-label="Open the mempool"><div class="pl-head"><h2 class="t-label"><svg><use href="#i-mempool"/></svg>Mempool</h2><span class="pl-go">Open</span></div>' +
+      '<section class="card pl-card clickable" tabindex="0" role="button" data-link="view:mempool" aria-label="Open the mempool"><div class="pl-head"><h2 class="t-label">Mempool</h2><span class="pl-go">Open</span></div>' +
         '<div class="pl-fees" id="plFees"></div><div class="pl-blocks" id="plBlocks" aria-label="Next blocks to be mined"></div><div class="t-sub" id="plMemSub">&nbsp;</div></section>' +
-      '<section class="card pl-card" id="plRecentCard"><div class="pl-head"><h2 class="t-label"><svg><use href="#i-blocks"/></svg>Recent blocks</h2><button class="pl-go" type="button" data-link="view:blocks">All blocks</button></div>' +
+      '<section class="card pl-card" id="plRecentCard"><div class="pl-head"><h2 class="t-label">Recent blocks</h2><button class="pl-go" type="button" data-link="view:blocks">All blocks</button></div>' +
         '<div class="pl-list" id="plRecent"></div></section>' +
-      '<section class="card pl-card clickable" tabindex="0" role="button" data-link="view:portfolio" aria-label="Open your portfolio"><div class="pl-head"><h2 class="t-label"><svg><use href="#i-wallet"/></svg>Portfolio</h2><span class="pl-go">Open</span></div>' +
+      '<section class="card pl-card clickable" tabindex="0" role="button" data-link="view:portfolio" aria-label="Open your portfolio"><div class="pl-head"><h2 class="t-label">Portfolio</h2><span class="pl-go">Open</span></div>' +
         '<div id="plPort"></div></section>' +
     '</div>' +
     '<div class="sec ov-pins" id="ovPins" data-sec="Pinned" hidden><div class="sec-head"><h2 class="section-title">Pinned</h2><span class="muted">Your favorites. Change them in Customize.</span></div><div class="tiles" id="ovPinTiles"></div></div>' +
@@ -245,13 +248,32 @@
   ovCh.addEventListener("pointerup", scrubHide);
   ovCh.addEventListener("pointercancel", scrubHide);
   ovCh.addEventListener("pointerleave", function (e) { if (e.pointerType === "mouse") scrubHide(); });
-  [].forEach.call($("ovRange").querySelectorAll("button"), function (b) { b.setAttribute("aria-pressed", String(b.dataset.r === range)); });
+  function syncRangeUI() {
+    var inPrimary = false;
+    [].forEach.call($("ovRange").querySelectorAll("button"), function (b) {
+      var on = b.dataset.r === range;
+      if (on) inPrimary = true;
+      b.setAttribute("aria-pressed", String(on));
+    });
+    var more = $("ovRangeMore");
+    if (more) {
+      more.value = inPrimary ? "" : range;
+      more.classList.toggle("active", !inPrimary);
+    }
+    B.thumb && B.thumb($("ovRange"));
+  }
+  syncRangeUI();
   $("ovRange").addEventListener("click", function (e) {
     var b = e.target.closest("button[data-r]");
     if (!b) return;
     range = b.dataset.r;
-    [].forEach.call($("ovRange").querySelectorAll("button"), function (x) { x.setAttribute("aria-pressed", String(x === b)); });
-    B.thumb($("ovRange")); B.save({ ovRange: range });
+    syncRangeUI(); B.save({ ovRange: range });
+    renderChart();
+  });
+  $("ovRangeMore").addEventListener("change", function () {
+    if (!this.value) return;
+    range = this.value;
+    syncRangeUI(); B.save({ ovRange: range });
     renderChart();
   });
 

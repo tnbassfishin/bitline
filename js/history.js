@@ -35,7 +35,7 @@
     var c = B.css("--accent-stroke") || B.css("--accent") || "#f7931a";
     var rgb = B.css("--accent-rgb") || "247, 147, 26";
     chart.applyOptions({ layout: { textColor: B.css("--label-2") }, grid: { horzLines: { color: B.css("--grid") } } });
-    series.applyOptions({ lineColor: c, topColor: "rgba(" + rgb + ", .08)", bottomColor: "rgba(" + rgb + ", .02)" });
+    series.applyOptions({ lineColor: c, topColor: "rgba(" + rgb + ", .05)", bottomColor: "rgba(" + rgb + ", .05)" });
   }
   theme();
   B.on("theme", theme);

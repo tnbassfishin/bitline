@@ -2,28 +2,32 @@
 (function () {
   "use strict";
   var B = window.Bitline, $ = B.$, esc = B.esc;
+  // [name, fill, rgb, lightInk (>=5.4:1 on #fbfaf6), darkInk (>=6.5:1 on #141413), btnInk]
   var COLORS = [
-    ["Orange", "#f7931a", "247, 147, 26", "#ffad47", "#0c0c0b"],
-    ["Blue", "#2563eb", "37, 99, 235", "#60a5fa", "#ffffff"],
-    ["Green", "#15803d", "21, 128, 61", "#4ade80", "#ffffff"],
-    ["Bronze", "#8c5a3c", "140, 90, 60", "#c48b66", "#ffffff"],
-    ["Slate", "#475569", "71, 85, 105", "#94a3b8", "#ffffff"],
-    ["Red", "#b83b2d", "184, 59, 45", "#e56b5e", "#ffffff"]
+    ["Orange", "#f7931a", "247, 147, 26", "#a85200", "#f7931a", "#0c0c0b"],
+    ["Blue", "#2563eb", "37, 99, 235", "#1d4ed8", "#60a5fa", "#ffffff"],
+    ["Green", "#15803d", "21, 128, 61", "#166534", "#4ade80", "#ffffff"],
+    ["Bronze", "#8c5a3c", "140, 90, 60", "#75492e", "#d49b76", "#ffffff"],
+    ["Slate", "#475569", "71, 85, 105", "#334155", "#94a3b8", "#ffffff"],
+    ["Red", "#b83b2d", "184, 59, 45", "#992b1f", "#f07568", "#ffffff"]
   ];
-  var st = B.load(), accent = st.accent || "Orange", hidden = st.hidden || [], pins = st.pins || [];
+  var st = B.load(), accent = st.accent || "Orange", hidden = st.hidden || [], pins = st.pins || [], syncing = false;
 
-  function applyAccent() {
+  function applyAccent(fromTheme) {
+    if (syncing) return;
     var c = COLORS.filter(function (x) { return x[0] === accent; })[0] || COLORS[0], r = document.documentElement.style;
     if (c[0] === "Orange") {
-      ["--accent", "--accent-fill", "--accent-stroke", "--accent-2", "--accent-rgb", "--accent-soft", "--accent-text", "--accent-btn", "--accent-ink"].forEach(function (k) { r.removeProperty(k); });
-      B.emit("theme", B.themePref);
+      ["--accent", "--accent-fill", "--accent-stroke", "--accent-2", "--accent-rgb", "--accent-soft", "--accent-text", "--accent-ink"].forEach(function (k) { r.removeProperty(k); });
+      if (!fromTheme) { syncing = true; B.emit("theme", B.themePref); syncing = false; }
       return;
     }
-    r.setProperty("--accent", c[1]); r.setProperty("--accent-fill", c[1]); r.setProperty("--accent-stroke", c[1]);
-    r.setProperty("--accent-2", c[3]); r.setProperty("--accent-rgb", c[2]);
-    r.setProperty("--accent-soft", "rgba(" + c[2] + ", .12)"); r.setProperty("--accent-text", c[1]); r.setProperty("--accent-btn", c[1]); r.setProperty("--accent-ink", c[4]);
-    B.emit("theme", B.themePref);
+    var dark = B.isDark(), ink = dark ? c[4] : c[3];
+    r.setProperty("--accent", c[1]); r.setProperty("--accent-fill", c[1]); r.setProperty("--accent-stroke", ink);
+    r.setProperty("--accent-2", c[4]); r.setProperty("--accent-rgb", c[2]);
+    r.setProperty("--accent-soft", "rgba(" + c[2] + ", " + (dark ? ".14" : ".09") + ")"); r.setProperty("--accent-text", ink); r.setProperty("--accent-ink", c[5]);
+    syncing = true; B.emit("theme", B.themePref); syncing = false;
   }
+  B.on("theme", function () { applyAccent(true); });
   function key(el) { return el.id ? el.id : "sec:" + el.querySelector(".section-title").textContent; }
   function applyHidden() {
     [].forEach.call(document.querySelectorAll("#v-overview .sec, #v-overview .tile"), function (el) {

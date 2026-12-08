@@ -274,7 +274,7 @@
   B.openHeight = openHeight;
   B.routes.block = function (h) { if (/^\d{1,8}$/.test(h)) openHeight(+h); };
   B.routes.tx = function (id) { if (/^[0-9a-fA-F]{64}$/.test(id)) { showLoading("Transaction"); C.tx(id.toLowerCase()).then(showTx).catch(function () { fail("Couldn't load that transaction."); }); } };
-  B.routes.address = function (a) { openAddress(a); };
+  B.routes.address = function (a) { var norm = B.normalizeAddress(a); if (norm) openAddress(norm); };
   B.openBlock = function (b) {
     if (b && b.id) { showLoading("Block"); C.blockByHash(b.id).then(showBlock).catch(function () { showBlock(b); }); }
   };
@@ -322,7 +322,8 @@
         .catch(function () { fail("Nothing found for that hash."); });
       return;
     }
-    if (/^(bc1|BC1)[0-9a-zA-Z]{11,87}$/.test(q) || /^[13][a-km-zA-HJ-NP-Z1-9]{25,34}$/.test(q)) { openAddress(q); return; }
+    var addr = B.normalizeAddress(q);
+    if (addr) { openAddress(addr); return; }
     B.toast("Enter a block height, a block hash, a transaction ID or an address.");
   }
   B.search = search;

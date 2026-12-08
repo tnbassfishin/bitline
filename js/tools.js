@@ -226,12 +226,15 @@
   $("wlForm").addEventListener("submit", function (e) {
     e.preventDefault();
     var a = $("wlAddr").value.trim();
+    if (/^[5KL][1-9A-HJ-NP-Za-km-z]{50,51}$/.test(a) || /^[9c][1-9A-HJ-NP-Za-km-z]{50,51}$/.test(a)) {
+      B.toast("That's a private key. Never paste it here. Use a public address or xpub instead."); $("wlAddr").value = ""; return;
+    }
     if (/^[xyztuvXYZTUV](pub|prv)/.test(a) || /^(sh|wsh)\(/i.test(a.replace(/\s+/g, ""))) {
       a = a.replace(/\s+/g, "");
       // Private keys are recognised by their decoded version bytes in BitlineXpub.parse (every BIP32 and SLIP-132 kind), not by a text search
       if (/^[xyztuvXYZTUV]prv/.test(a)) { B.toast("That's a private key. Never paste it here. Use the xpub instead."); $("wlAddr").value = ""; return; }
       if (!window.BitlineXpub) { B.toast("Wallet support didn't load."); return; }
-      var ty = /^(sh|wsh)\(/.test(a) ? "" : $("wlType").value;
+      var ty = /^xpub/.test(a) ? $("wlType").value : "";
       if (wl.some(function (w) { return w.x === a && (w.t || "") === ty; })) { B.toast("Already following that wallet."); return; }
       if (wl.length >= 25) { B.toast("You can follow up to 25 items."); return; }
       window.BitlineXpub.parse(a, ty).then(function () {
@@ -239,7 +242,9 @@
       }).catch(function (err) { if (err.privateKey) $("wlAddr").value = ""; B.toast(err.message); });
       return;
     }
-    if (!/^(bc1[0-9a-z]{11,87}|[13][a-km-zA-HJ-NP-Z1-9]{25,34})$/i.test(a)) { B.toast("That doesn't look like a Bitcoin address."); return; }
+    var norm = B.normalizeAddress(a);
+    if (!norm) { B.toast("That doesn't look like a Bitcoin address."); return; }
+    a = norm;
     if (wl.some(function (w) { return w.a === a; })) { B.toast("Already following that address."); return; }
     if (wl.length >= 25) { B.toast("You can follow up to 25 addresses."); return; }
     wl.push({ a: a, n: $("wlName").value.trim() }); wlSave(); $("wlAddr").value = ""; $("wlName").value = ""; wlRender(); wlLoad();

@@ -286,6 +286,48 @@ const { mocks, now } = require("./mocks");
     const n = await window.BitlineXpub.parse(d + "#" + window.BitlineXpub.descriptorChecksum(d)); return !!n.multi && n.nodes.length === 2; }, [zpub, xpubB])]);
   await sec.goto(`http://localhost:${port}/index.html#/tx/${HOSTILE_TX}`); await sec.waitForTimeout(2000);
   checks.push(["API data with markup where a number belongs is not turned into HTML", await sec.evaluate(() => !document.getElementById("injected") && /Transaction/.test(document.getElementById("detailTitle").textContent))]);
+  // Audit regressions: WIF private key cleared, malformed hash & invalid address route safe, watchlist sanitizer bounds
+  await sec.keyboard.press("Escape"); await sec.waitForTimeout(200);
+  await sec.goto(`http://localhost:${port}/index.html#/block/%E0%A4%A`); await sec.waitForTimeout(400);
+  await sec.goto(`http://localhost:${port}/index.html#/address/not-a-valid-address`); await sec.waitForTimeout(400);
+  checks.push(["malformed hash and invalid address route cause no errors and do not open detail sheet", secErr.length === 0 && await sec.evaluate(() => !document.getElementById("detail").classList.contains("on"))]);
+  await sec.goto(`http://localhost:${port}/index.html#/portfolio`); await sec.waitForTimeout(600);
+  await sec.fill("#wlAddr", "5HueCGU8rMjxEXxiPuD5BDku4MkFqeZyd4dZ1jvhTVqvbTLvyTJ"); await sec.click("#wlForm button[type=submit]"); await sec.waitForTimeout(300);
+  checks.push(["WIF private keys are refused and cleared", (await sec.inputValue("#wlAddr")) === "" && /private key/i.test(await sec.textContent("#toastText"))]);
+  await sec.selectOption("#wlType", "p2tr");
+  await sec.fill("#wlAddr", zpub); await sec.click("#wlForm button[type=submit]");
+  await sec.waitForFunction(() => /native SegWit/.test(document.getElementById("wlList").textContent), null, { timeout: 15000 }).catch(() => {});
+  checks.push(["zpub still scans as native SegWit when dropdown is set to taproot", /native SegWit/.test(await sec.textContent("#wlList"))]);
+  const wlSan = await sec.evaluate(() => {
+    const body = new Uint8Array(82); body.set([0x01, 0x9d, 0x9c, 0xfe]); // unlisted version, b[45] === 0
+    const customPriv = window.BitlineXpub.b58encode(body);
+    const o = window.Bitline.sanitize({
+      watchlist: [
+        { x: "xprv9s21ZrQH143K3QTDL4LXw2F7HEK3wJUD2nW2nRk4stbPy6cq3jPPqjiChkVvvNKmPGJxWUtg6LnF5kejMRNNU3TGtRBeJgk33yuGBxrMPHi" },
+        { x: customPriv },
+        { a: "5HueCGU8rMjxEXxiPuD5BDku4MkFqeZyd4dZ1jvhTVqvbTLvyTJ" },
+        { a: "bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq", extra: "dropme", al: Array.from({ length: 50 }, (_, i) => "a" + i) }
+      ],
+      push: { id: "a".repeat(32) }
+    });
+    const probe = document.createElement("div");
+    probe.setAttribute("data-s", "margin-top:8px;position:fixed;z-index:9999;background:url(https://evil.test/x)");
+    document.body.appendChild(probe);
+    window.Bitline.applyStyles(probe);
+    const cssSafe = probe.style.marginTop === "8px" && !probe.style.position && !probe.style.zIndex && !probe.style.background;
+    probe.remove();
+    return { len: o.watchlist.length, hasExtra: "extra" in o.watchlist[0], alLen: o.watchlist[0].al.length, pushDropped: o.push === undefined, cssSafe };
+  });
+  checks.push(["watchlist sanitizer strips xprv/WIF/0x00-prefix keys, extra props, caps w.al, requires push token, and data-s blocks unsafe CSS", wlSan.len === 1 && !wlSan.hasExtra && wlSan.alLen === 30 && wlSan.pushDropped && wlSan.cssSafe]);
+  checks.push(["vendored lightweight-charts v4.1.7 loads with SRI intact", await sec.evaluate(() => !!window.LightweightCharts && window.LightweightCharts.version() === "4.1.7")]);
+  const frameHost = await browser.newPage();
+  await frameHost.route(/^https?:\/\/(?!localhost|127\.0\.0\.1)/, route => route.abort());
+  await frameHost.setContent(`<iframe id="f" sandbox="allow-scripts allow-same-origin" src="http://localhost:${port}/index.html"></iframe>`);
+  await frameHost.waitForTimeout(800);
+  const childFrame = frameHost.frames().find(fr => fr.url().includes(`localhost:${port}`));
+  const frameHidden = !!(childFrame && await childFrame.evaluate(() => document.documentElement.style.display === "none"));
+  await frameHost.close();
+  checks.push(["framed document is hidden by clickjacking guard", frameHidden]);
   secErr.forEach(e => errors.push("security page: " + e));
 
   // Desktop UX polish checks

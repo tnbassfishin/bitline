@@ -1,0 +1,6 @@
+/*
+  X-Frame-Options: DENY
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: no-referrer
+  Permissions-Policy: camera=(), microphone=(), geolocation=()
+  Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self'; manifest-src 'self'; worker-src 'self'; connect-src https://api.kraken.com wss://ws.kraken.com https://mempool.space wss://mempool.space https://blockstream.info https://api.alternative.me https://api.blockchain.info https://api.coingecko.com https://community-api.coinmetrics.io; font-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'

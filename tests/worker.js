@@ -1,7 +1,8 @@
 /* Tests the background-alert Worker's logic: rule checks, input cleaning and VAPID signing. No network needed. */
 const path = require("path");
+const X = require("../js/xpub.js");
 (async () => {
-  const { evaluate, cleanRules, neededState, cheapness, feeFor, pushEndpointOk } = await import(path.join(__dirname, "../worker/src/rules.mjs"));
+  const { evaluate, cleanRules, neededState, cheapness, feeFor, pushEndpointOk, normalizeAddress } = await import(path.join(__dirname, "../worker/src/rules.mjs"));
   const { vapidHeader, importPrivate, b64u, fromB64u } = await import(path.join(__dirname, "../worker/src/vapid.mjs"));
   const checks = [];
   const ok = (n, c) => checks.push([n, !!c]);
@@ -24,6 +25,27 @@ const path = require("path");
   ok("rules are capped", cleanRules(Array.from({ length: 200 }, () => ({ t: "block" }))).length === 50);
   const need = neededState([{ t: "tx", v: id }, { t: "tx", v: id }, { t: "addr", v: "x" }]); ok("needed state dedupes", need.tx.length === 1 && need.addr.length === 1);
 
+  // Strict Bitcoin address validation and deduplication
+  ok("valid addresses pass (p2wpkh, p2tr, p2pkh, p2sh, uppercase bech32)",
+    normalizeAddress("bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq") === "bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq" &&
+    normalizeAddress("BC1QAR0SRRR7XFKVY5L643LYDNW9RE59GTZZWF5MDQ") === "bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq" &&
+    normalizeAddress("bc1p5cyxnuxmeuwuvkwfem96lqzszd02n6xdcjrs20cac6yqjjwudpxqkedrcr") === "bc1p5cyxnuxmeuwuvkwfem96lqzszd02n6xdcjrs20cac6yqjjwudpxqkedrcr" &&
+    normalizeAddress("1LqBGSKuX5yYUonjxT5qGfpUsXKYYWeabA") === "1LqBGSKuX5yYUonjxT5qGfpUsXKYYWeabA" &&
+    normalizeAddress("37VucYSaXLCAsxYyAPfbSi9eh4iEcbShgf") === "37VucYSaXLCAsxYyAPfbSi9eh4iEcbShgf"
+  );
+  ok("invalid addresses rejected (bad checksum, mixed-case bech32, invalid base58 chars)",
+    !normalizeAddress("bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdr") &&
+    !normalizeAddress("Bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq") &&
+    !normalizeAddress("1LqBGSKuX5yYUonjxT5qGfpUsXKYYWeabB") &&
+    !normalizeAddress("1OlI00000000000000000000000000000")
+  );
+  const deduped = cleanRules([
+    { t: "addr", v: "bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq", n: 0 },
+    { t: "addr", v: "BC1QAR0SRRR7XFKVY5L643LYDNW9RE59GTZZWF5MDQ", n: 0 },
+    { t: "addr", v: "bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdr", n: 0 }
+  ]);
+  ok("cleanRules normalizes, validates checksums, and deduplicates addresses", deduped.length === 1 && deduped[0].v === "bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq");
+
   // "Fees are cheap": a row puts all its vsize in one fee bucket, so the fee we read back is that bucket's level
   const row = (t, bucket) => ({ added: t, vsizes: Array.from({ length: 39 }, (_, i) => i === bucket ? 5e6 : 0) });
   ok("feeFor walks down to the covering bucket", feeFor(row(1, 12).vsizes, 1) === 30 && feeFor(row(1, 0).vsizes, 1) === 1);
@@ -34,7 +56,9 @@ const path = require("path");
   r = evaluate([{ t: "feeCheap", v: 70 }, { t: "feeCheap", v: 90 }], { cheap: ch });
   ok("feeCheap fires only past its threshold and is one-shot", r.fired.length === 1 && r.keep.length === 1 && r.keep[0].v === 90);
   ok("neededState flags feeCheap", neededState([{ t: "feeCheap", v: 70 }]).cheap === true && neededState([{ t: "block" }]).cheap === false);
-  const many = cleanRules([{ t: "block" }, ...Array.from({ length: 12 }, (_, i) => ({ t: "tx", v: i.toString(16).padStart(64, "0") })), ...Array.from({ length: 36 }, () => ({ t: "addr", v: "bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq", n: 0 }))]);
+  const zNode = await X.parse("zpub6rFR7y4Q2AijBEqTUquhVz398htDFrtymD9xYYfG1m4wAcvPhXNfE3EfH1r1ADqtfSdVCToUG868RvUUkgDKf31mGDtKsAYz2oz2AGutZYs");
+  const distinctAddrs = (await X.addresses(zNode, 0, 0, 36)).map(a => a.address);
+  const many = cleanRules([{ t: "block" }, ...Array.from({ length: 12 }, (_, i) => ({ t: "tx", v: i.toString(16).padStart(64, "0") })), ...distinctAddrs.map(a => ({ t: "addr", v: a, n: 0 }))]);
   ok("a device gets at most 10 transaction and 30 address lookups", many.filter(r => r.t === "tx").length === 10 && many.filter(r => r.t === "addr").length === 30 && many.some(r => r.t === "block"));
   ok("feeCheap cleaned to 50-95", cleanRules([{ t: "feeCheap", v: 70 }, { t: "feeCheap", v: 10 }, { t: "feeCheap", v: 99 }]).length === 1);
 
@@ -64,30 +88,68 @@ const path = require("path");
     if (u.includes("kraken.com")) return new Response(JSON.stringify({ result: { XXBTZUSD: { c: ["71000", "1"] } } }));
     if (u.includes("fees/recommended")) return new Response(JSON.stringify({ fastestFee: 12 }));
     if (u.includes("blocks/tip/height")) return new Response("900001");
-    if (u.includes("push.example.test")) { pushes.push({ u, o }); return new Response(null, { status: /\/fake/.test(u) ? 404 : 201 }); }
+    if (u.includes("push.example.test")) {
+      pushes.push({ u, o });
+      if (/\/redir/.test(u)) return new Response(null, { status: 302, headers: { location: "https://evil.test/" } });
+      return new Response(null, { status: /\/fake/.test(u) ? 404 : 201 });
+    }
     return new Response("{}", { status: 404 });
   };
-  const sub = await worker.default.fetch(new Request("https://w.test/subscribe", { method: "POST", headers: { origin: "https://example.test" }, body: JSON.stringify({ subscription: { endpoint: "https://push.example.test/abc" }, rules: [{ t: "price", dir: "above", v: 70000 }, { t: "block" }] }) }), env);
-  const sid = (await sub.json()).id, id2 = sid;
-  ok("subscribe stores a record", /^[0-9a-f]{32}$/.test(sid) && store.has("sub:" + sid));
+  const postWith = (e, path, body, token, origin = "https://example.test") => {
+    const headers = { "content-type": "application/json" };
+    if (origin) headers.origin = origin;
+    if (token) headers.authorization = "Bearer " + token;
+    return worker.default.fetch(new Request("https://w.test" + path, { method: "POST", headers, body: JSON.stringify(body) }), e);
+  };
+  const post = (path, body, origin = "https://example.test", token = null) => postWith(env, path, body, token, origin);
+
+  const sub = await post("/subscribe", { subscription: { endpoint: "https://push.example.test/abc" }, rules: [{ t: "price", dir: "above", v: 70000 }, { t: "block" }] });
+  const subBody = await sub.json(), sid = subBody.id, tok = subBody.token;
+  ok("subscribe stores a record and issues a bearer token", /^[0-9a-f]{32}$/.test(sid) && /^[0-9a-f]{64}$/.test(tok) && store.has("sub:" + sid));
   ok("cors header uses the allowed origin", sub.headers.get("access-control-allow-origin") === "https://example.test");
-  ok("a new device is confirmed with one push to its address", pushes.length === 1 && pushes[0].u === "https://push.example.test/abc");
-  const hello = await (await worker.default.fetch(new Request("https://w.test/pending?id=" + sid), env)).json();
+  ok("a new device is confirmed with one push using redirect:manual and timeout", pushes.length === 1 && pushes[0].u === "https://push.example.test/abc" && pushes[0].o.redirect === "manual" && !!pushes[0].o.signal);
+  const hello = await (await post("/pending", { id: sid }, "https://example.test", tok)).json();
   ok("the confirmation push shows a welcome message", hello.items.length === 1 && /Background alerts are on/.test(hello.items[0].body));
   await worker.run(env);
   ok("a due rule sends one empty push with a VAPID header", pushes.length === 2 && /^vapid t=/.test(pushes[1].o.headers.Authorization) && pushes[1].o.body === undefined);
-  const pend = await (await worker.default.fetch(new Request("https://w.test/pending?id=" + sid), env)).json();
+  const pend = await (await post("/pending", { id: sid }, "https://example.test", tok)).json();
   ok("pending returns the message once", pend.items.length === 1 && /rose above \$70,000/.test(pend.items[0].body));
-  const again = await (await worker.default.fetch(new Request("https://w.test/pending?id=" + sid), env)).json();
+  const again = await (await post("/pending", { id: sid }, "https://example.test", tok)).json();
   ok("pending is cleared after reading", again.items.length === 0);
   await worker.run(env);
   ok("a fired one-shot rule does not fire twice", pushes.length === 2);
-  const bad2 = await worker.default.fetch(new Request("https://w.test/subscribe", { method: "POST", headers: { origin: "https://example.test" }, body: JSON.stringify({ subscription: { endpoint: "http://insecure.test" }, rules: [] }) }), env);
+
+  // Security audit regressions: auth on /subscribe updates, /pending, /unsubscribe
+  const takeover = await post("/subscribe", { subscription: { endpoint: "https://push.example.test/abc" }, rules: [] });
+  const takeoverBody = await takeover.json();
+  ok("unauthenticated /subscribe on existing endpoint returns 401 and leaks neither id nor token",
+    takeover.status === 401 && !takeoverBody.id && !takeoverBody.token && JSON.parse(store.get("sub:" + sid)).rules.length === 1);
+  const authedUpd = await post("/subscribe", { subscription: { endpoint: "https://push.example.test/abc" }, rules: [{ t: "block" }, { t: "height", v: 999999 }] }, "https://example.test", tok);
+  ok("authenticated /subscribe updates existing rules", authedUpd.status === 200 && JSON.parse(store.get("sub:" + sid)).rules.length === 2);
+  const opt = await worker.default.fetch(new Request("https://w.test/pending", { method: "OPTIONS", headers: { origin: "https://example.test" } }), env);
+  ok("OPTIONS preflight allows authorization header and POST", opt.status === 204 && opt.headers.get("access-control-allow-origin") === "https://example.test" && /authorization/i.test(opt.headers.get("access-control-allow-headers") || ""));
+  ok("GET /pending is refused with 405", (await worker.default.fetch(new Request("https://w.test/pending?id=" + sid), env)).status === 405);
+  ok("POST /pending without valid token returns 401",
+    (await post("/pending", { id: sid })).status === 401 &&
+    (await post("/pending", { id: sid }, "https://example.test", "0".repeat(64))).status === 401);
+  ok("POST /unsubscribe without valid token returns 401 uniformly for existing and unknown ids (no existence oracle)",
+    (await post("/unsubscribe", { id: sid })).status === 401 &&
+    (await post("/unsubscribe", { id: "f".repeat(32) })).status === 401 &&
+    (await post("/unsubscribe", { id: "f".repeat(32) }, "https://example.test", "0".repeat(64))).status === 401 &&
+    store.has("sub:" + sid));
+  const oversized = await worker.default.fetch(new Request("https://w.test/unsubscribe", {
+    method: "POST",
+    headers: { origin: "https://example.test", "content-type": "application/json" },
+    body: JSON.stringify({ id: sid, pad: "x".repeat(4000) })
+  }), env);
+  ok("oversized POST /unsubscribe body is rejected with 413", oversized.status === 413);
+
+  const bad2 = await post("/subscribe", { subscription: { endpoint: "http://insecure.test" }, rules: [] });
   ok("non-https endpoints are refused", bad2.status === 400);
-  await worker.default.fetch(new Request("https://w.test/unsubscribe", { method: "POST", headers: { origin: "https://example.test" }, body: JSON.stringify({ id: sid }) }), env);
-  ok("unsubscribe deletes the record", !store.has("sub:" + sid));
+  await post("/unsubscribe", { id: sid }, "https://example.test", tok);
+  ok("authenticated unsubscribe deletes the record", !store.has("sub:" + sid));
+
   // abuse limits
-  const post = (path, body, origin = "https://example.test") => worker.default.fetch(new Request("https://w.test" + path, { method: "POST", headers: origin ? { origin } : {}, body: JSON.stringify(body) }), env);
   ok("push endpoint allowlist", pushEndpointOk("https://fcm.googleapis.com/fcm/send/x") && pushEndpointOk("https://updates.push.services.mozilla.com/wpush/v2/x") && pushEndpointOk("https://web.push.apple.com/x") && pushEndpointOk("https://db5p.notify.windows.com/?token=x"));
   ok("push endpoint allowlist refuses strangers", !pushEndpointOk("https://victim.example/x") && !pushEndpointOk("https://fcm.googleapis.com.evil.test/x") && !pushEndpointOk("https://user:pw@fcm.googleapis.com/x") && !pushEndpointOk("https://fcm.googleapis.com:8443/x") && !pushEndpointOk("http://fcm.googleapis.com/x") && !pushEndpointOk("not a url"));
   ok("subscribe refuses a stranger's address", (await post("/subscribe", { subscription: { endpoint: "https://victim.example/hit" }, rules: [{ t: "block" }] })).status === 400);
@@ -106,34 +168,60 @@ const path = require("path");
   const kvStore = (strictLimit) => { const st = new Map(); let hook = null; return { st, setHook: (f) => { hook = f; },
     get: async (k, t) => { const v = st.has(k) ? (t === "json" ? JSON.parse(st.get(k)) : st.get(k)) : null; if (hook) { const f = hook; hook = null; await f(); } return v; },
     put: async (k, v) => { st.set(k, v); }, delete: async (k) => { st.delete(k); },
-    list: async ({ prefix, limit = 1000 }) => { if (strictLimit && limit > 1000) throw new Error("Invalid key_count_limit of " + limit); const keys = [...st.keys()].filter(k => k.startsWith(prefix)).sort().slice(0, limit).map(name => ({ name })); if (hook) { const f = hook; hook = null; await f(); } return { keys, list_complete: true }; } }; }; // the hook runs after the first read, before the caller writes
+    list: async ({ prefix, limit = 1000 }) => { if (strictLimit && limit > 1000) throw new Error("Invalid key_count_limit of " + limit); const keys = [...st.keys()].filter(k => k.startsWith(prefix)).sort().slice(0, limit).map(name => ({ name })); if (hook) { const f = hook; hook = null; await f(); } return { keys, list_complete: true }; } }; };
   const envWith = (SUBS, extra = {}) => ({ ...env, SUBS, ...extra });
-  const subscribeTo = (e, endpoint, rules) => worker.default.fetch(new Request("https://w.test/subscribe", { method: "POST", headers: { origin: "https://example.test" }, body: JSON.stringify({ subscription: { endpoint }, rules }) }), e);
-  // 1. KV list() refuses a limit over 1000; the default MAX_SUBS of 1000 used to ask for 1001 and fail every subscribe
+  const subscribeTo = (e, endpoint, rules, token = null) => postWith(e, "/subscribe", { subscription: { endpoint }, rules }, token);
+
+  // 1. KV list() refuses a limit over 1000
   const kv1 = kvStore(true);
   for (const max of ["1000", undefined, "5000"]) ok("subscribe works with MAX_SUBS=" + max + " under KV's 1000-key list limit", (await subscribeTo(envWith(kv1, { MAX_SUBS: max }), "https://push.example.test/limit-" + max, [{ t: "block" }])).status === 200);
-  // 2. A made-up push address is refused by the push service and takes no place
+
+  // 2. A made-up or redirecting push address is refused and takes no place
   const kv2 = kvStore(true), e2 = envWith(kv2, { MAX_SUBS: "2" });
   const fake = await subscribeTo(e2, "https://push.example.test/fake-1", [{ t: "price", dir: "above", v: 999999998 }]);
-  ok("a push address the push service refuses is not stored", fake.status === 400 && ![...kv2.st.keys()].some(k => k.startsWith("sub:") || k.startsWith("pend:")));
+  const redir = await subscribeTo(e2, "https://push.example.test/redir-1", [{ t: "price", dir: "above", v: 999999998 }]);
+  ok("a push address the push service refuses or redirects is not stored", fake.status === 400 && redir.status === 400 && ![...kv2.st.keys()].some(k => k.startsWith("sub:") || k.startsWith("pend:")));
   for (let i = 0; i < 5; i++) await subscribeTo(e2, "https://push.example.test/fake-" + (i + 2), [{ t: "price", dir: "above", v: 999999998 }]);
   ok("made-up addresses can't fill the device cap", (await subscribeTo(e2, "https://push.example.test/real-user", [{ t: "block" }])).status === 200);
+
   // 3. A /pending read that overlaps a cron run must not bring back a one-shot rule that just fired
   const kv3 = kvStore(true), e3 = envWith(kv3, { MAX_SUBS: "10" });
-  const id3 = (await (await subscribeTo(e3, "https://push.example.test/race", [{ t: "price", dir: "above", v: 70000 }])).json()).id;
-  await worker.default.fetch(new Request("https://w.test/pending?id=" + id3), e3); // the welcome message
+  const s3 = await (await subscribeTo(e3, "https://push.example.test/race", [{ t: "price", dir: "above", v: 70000 }])).json();
+  const id3 = s3.id, tok3 = s3.token;
+  await postWith(e3, "/pending", { id: id3 }, tok3); // welcome message
   const p0 = pushes.length;
-  kv3.setHook(() => worker.run(e3)); // the cron runs after /pending's first read and before its writes
-  const raced = await (await worker.default.fetch(new Request("https://w.test/pending?id=" + id3), e3)).json();
-  const late = raced.items.length ? raced : await (await worker.default.fetch(new Request("https://w.test/pending?id=" + id3), e3)).json();
+  kv3.setHook(() => worker.run(e3)); // cron runs after /pending's auth read and before list/delete
+  const raced = await (await postWith(e3, "/pending", { id: id3 }, tok3)).json();
+  const late = raced.items.length ? raced : await (await postWith(e3, "/pending", { id: id3 }, tok3)).json();
   ok("the fired alert is still delivered after the overlap", late.items.some(x => /rose above/.test(x.body)));
   await worker.run(e3);
   ok("a one-shot alert fires once even when /pending overlaps the cron", pushes.length - p0 === 1 && !JSON.parse(kv3.st.get("sub:" + id3)).rules.length);
-  // 4. Unsubscribe also removes waiting messages
-  await subscribeTo(e3, "https://push.example.test/race", [{ t: "price", dir: "above", v: 70000 }]);
+
+  // 4. Mid-run /subscribe update is preserved (not clobbered by cron) and mid-run /unsubscribe is not resurrected
+  await subscribeTo(e3, "https://push.example.test/race", [{ t: "price", dir: "above", v: 70000 }], tok3);
+  kv3.setHook(() => subscribeTo(e3, "https://push.example.test/race", [{ t: "price", dir: "above", v: 70000 }, { t: "height", v: 999999 }], tok3));
   await worker.run(e3);
-  await worker.default.fetch(new Request("https://w.test/unsubscribe", { method: "POST", headers: { origin: "https://example.test" }, body: JSON.stringify({ id: id3 }) }), e3);
-  ok("unsubscribe removes the record and its waiting messages", ![...kv3.st.keys()].some(k => k.includes(id3)));
+  const afterMerge = JSON.parse(kv3.st.get("sub:" + id3)).rules;
+  ok("mid-run /subscribe keeps newly added rules while dropping fired one-shot", afterMerge.length === 1 && afterMerge[0].t === "height" && afterMerge[0].v === 999999);
+
+  await subscribeTo(e3, "https://push.example.test/race", [{ t: "price", dir: "above", v: 70000 }], tok3);
+  kv3.setHook(() => postWith(e3, "/unsubscribe", { id: id3 }, tok3));
+  await worker.run(e3);
+  ok("mid-run /unsubscribe is not resurrected by cron", !kv3.st.has("sub:" + id3));
+
+  // 5. Missing secrets fail closed (500) without writing to KV; dedicated ID_HMAC_SECRET decouples id from VAPID key; no wildcard CORS when ALLOWED_ORIGIN unset
+  const kv4 = kvStore(true);
+  const noSecret = await subscribeTo(envWith(kv4, { VAPID_PRIVATE_JWK: "", ALLOWED_ORIGIN: "" }), "https://push.example.test/nosec", [{ t: "block" }]);
+  ok("missing VAPID_PRIVATE_JWK fails closed (500), writes nothing to KV, and omits wildcard CORS",
+    noSecret.status === 500 && kv4.st.size === 0 && !noSecret.headers.get("access-control-allow-origin"));
+  const withDedicated = await (await subscribeTo(envWith(kv4, { ID_HMAC_SECRET: "a".repeat(64) }), "https://push.example.test/abc", [{ t: "block" }])).json();
+  ok("dedicated ID_HMAC_SECRET produces distinct id from VAPID-derived id", /^[0-9a-f]{32}$/.test(withDedicated.id) && withDedicated.id !== sid);
+
+  // 6. Unsubscribe removes the record and all its waiting messages
+  const s5 = await (await subscribeTo(e3, "https://push.example.test/clean", [{ t: "price", dir: "above", v: 70000 }])).json();
+  await worker.run(e3);
+  await postWith(e3, "/unsubscribe", { id: s5.id }, s5.token);
+  ok("unsubscribe removes the record and its waiting messages", ![...kv3.st.keys()].some(k => k.includes(s5.id)));
   globalThis.fetch = realFetch;
 
   let bad = 0; checks.forEach(([n, c]) => { console.log((c ? "ok   " : "FAIL ") + n); if (!c) bad++; });

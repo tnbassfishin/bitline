@@ -15,7 +15,7 @@ self.addEventListener("install", function (e) {
 });
 self.addEventListener("activate", function (e) {
   e.waitUntil(caches.keys().then(function (keys) {
-    return Promise.all(keys.filter(function (k) { return k !== CACHE; }).map(function (k) { return caches.delete(k); }));
+    return Promise.all(keys.filter(function (k) { return k !== CACHE && k !== "bitline-push"; }).map(function (k) { return caches.delete(k); }));
   }).then(function () { return self.clients.claim(); }));
 });
 self.addEventListener("fetch", function (e) {
@@ -51,14 +51,20 @@ self.addEventListener("fetch", function (e) {
   }).catch(function () { return caches.match(req).then(function (hit) { return hit || caches.match("index.html"); }); }));
 });
 
-// Background alerts: the push carries no text, so ask the alert service what to show.
+// Background alerts: the push carries no text, so ask the alert service what to show via authenticated POST /pending.
 self.addEventListener("message", function (e) {
-  if (e.data && e.data.type === "push-config" && /^https:\/\/[^\s]+$/.test(String(e.data.url)) && /^[0-9a-f]{32}$/.test(String(e.data.id))) e.waitUntil(caches.open("bitline-push").then(function (c) { return c.put("config", new Response(JSON.stringify({ url: e.data.url, id: e.data.id }))); }));
+  if (e.data && e.data.type === "push-config" && /^https:\/\/[^\s]+$/.test(String(e.data.url)) && /^[0-9a-f]{32}$/.test(String(e.data.id)) && /^[0-9a-f]{64}$/.test(String(e.data.token))) {
+    e.waitUntil(caches.open("bitline-push").then(function (c) { return c.put("config", new Response(JSON.stringify({ url: e.data.url, id: e.data.id, token: e.data.token }))); }));
+  }
 });
 self.addEventListener("push", function (e) {
   e.waitUntil(caches.open("bitline-push").then(function (c) { return c.match("config"); }).then(function (r) { return r ? r.json() : null; }).then(function (cfg) {
-    if (!cfg) return [{ title: "Bitline", body: "You have an alert." }];
-    return fetch(cfg.url.replace(/\/$/, "") + "/pending?id=" + encodeURIComponent(cfg.id)).then(function (res) { return res.json(); }).then(function (j) { return j.items && j.items.length ? j.items : [{ title: "Bitline", body: "You have an alert." }]; }).catch(function () { return [{ title: "Bitline", body: "You have an alert." }]; });
+    if (!cfg || !cfg.id || !cfg.token) return [{ title: "Bitline", body: "You have an alert." }];
+    return fetch(cfg.url.replace(/\/$/, "") + "/pending", {
+      method: "POST",
+      headers: { "content-type": "application/json", authorization: "Bearer " + cfg.token },
+      body: JSON.stringify({ id: cfg.id })
+    }).then(function (res) { return res.ok ? res.json() : null; }).then(function (j) { return j && j.items && j.items.length ? j.items : [{ title: "Bitline", body: "You have an alert." }]; }).catch(function () { return [{ title: "Bitline", body: "You have an alert." }]; });
   }).then(function (items) {
     return Promise.all(items.slice(0, 5).map(function (it) { return self.registration.showNotification(it.title || "Bitline", { body: it.body || "", icon: "icon-192.png", badge: "icon-192.png", tag: it.title + it.body }); }));
   }));

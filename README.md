@@ -69,9 +69,9 @@ Bitline has four places to go: **Dashboard**, **Markets** (Market, Charts), **Ne
 | **Market** | Live candlesticks, volume, order book and trades from Kraken across 21 timeframes like TradingView (1m to 12M; the in-between ones are built from Kraken's native candles), with eight chart types (candles, hollow, Heikin Ashi, Renko, bars, line, area, baseline), linear, log and percent scales, range presets (YTD to All), a legend, RSI, MACD, Stochastic, ATR, OBV, VWAP, moving averages and Bollinger Bands, Ichimoku, Renko, a compare-with-another-coin overlay, bar-by-bar replay, drawing tools (horizontal line, trend line, Fibonacci), and right-aligned utility controls for link sharing, image export and full screen. |
 | **Blocks** | Every block of the last 24 hours on one timeline colored by fee level, and a list of recent blocks with miner, size and fees. Search by block height, block hash, transaction ID or Bitcoin address, and step block by block in the details. |
 | **Mempool** | Live mining chronometer ring and projected block stats, flat-tinted fee and mempool history, theme-aware sight-glass block chambers waiting to be mined next to the newest mined blocks, fees for four speeds in sat/vB and dollars, mempool size, the next difficulty adjustment, hashrate and the halving countdown. |
-| **Charts** | 21 Bitcoin charts (price, market cap, hashrate, difficulty, miner revenue, fees, transactions, block size, mempool, addresses, UTXOs, supply, MVRV, realized price and cap, Puell multiple, Lightning) with one shared range from 1W to All, refreshed every few minutes while open. Expand any chart for a log scale, to compare it with another, or to download it as CSV or an image. If blockchain.info is down, the charts that mempool.space can rebuild still load. Below them: mining pool share, difficulty adjustment history, the mempool by fee rate and the top Lightning nodes. |
+| **Charts** | 140 Bitcoin charts organized across 12 filterable categories (Price Projections, Indicators, On-Chain, Price Over Time, Halving, Stock to Flow, Performance, Mining, Moving Averages, Macro, HODL Waves, and Market/ETF/Network) with instant search, lazy rendering, and a shared range from 1W to All. Includes multi-series models (Power Law, Rainbow, S2F, Pi Cycle, Mayer Bands, Hash Ribbons, Yearly Candles) and custom canvas visualizations (Halving Spiral, HODL Waves, Reward Era overlays, Realized Movement Zones). Expand any chart for a log scale, dual-axis comparison, or CSV/PNG export. Below them: mining pool share, difficulty adjustment history, the mempool by fee rate and the top Lightning nodes. |
 | **Portfolio** | Log buys and sells and see holdings, value today, profit and loss, average buy price and first-in-first-out tax lots with realized and unrealized gains. It stays in your browser; export or import it as JSON. |
-| **Calculators** | A what-if ("what if I had bought $50 a week"), a fee helper with the cheapest hours of the day, a mining profit calculator (with the effect of the next difficulty change) and a shareable price card. |
+| **Calculators** | A what-if ("what if I had bought $50 a week"), a Bitcoin vs Gold return comparison calculator for any custom date range, a fee helper with the cheapest hours of the day, a mining profit calculator (with the effect of the next difficulty change) and a shareable price card. |
 | **Customize** | Pick a WCAG AA dual-theme accent color (adapts automatically between Light and Dark modes) and hide any Overview section or tile (from the sidebar or ⌘K). You can also pin tiles to a row at the top of the Dashboard and copy a link that carries your look. |
 | **Command palette** | Press ⌘K to jump to any page or chart, search a block, transaction or address, or change currency and sound. |
 | **Block Clock** | The latest block number in giant type, full screen (with OLED black mode), with the time, price, fees, difficulty and a live countdown to the last block (about 2140). |
@@ -131,6 +131,8 @@ Then visit http://localhost:8000. There's no build step, no account and no API k
 | Price history back to 2010 and 24-hour transaction totals | [blockchain.info](https://www.blockchain.com/explorer/charts), with Kraken as a fallback for prices |
 | Gold price, volume and dominance | [CoinGecko](https://www.coingecko.com). Market cap is price times supply, and the all-time high comes from the price history, checked against CoinGecko. |
 | Fear and greed index | [alternative.me](https://alternative.me/crypto/fear-and-greed-index/) |
+| On-chain valuation & Tether supply | [CoinMetrics Community API](https://docs.coinmetrics.io/api/v4) |
+| Daily cached Macro, UTXO-age On-Chain, HODL Waves & Spot ETF snapshots | Refreshed daily into `data/*.json` via `.github/workflows/update-datasets.yml` (`scripts/fetch-datasets.mjs`) from public Yahoo Finance / FRED (Gold, Silver, S&P 500, DXY, MSTR) and [BGeometrics](https://bitcoin-data.com/) free endpoints |
 
 Charts are drawn with [Lightweight Charts](https://github.com/tradingview/lightweight-charts) by TradingView, bundled in `js/vendor/` under its Apache 2.0 license.
 
@@ -157,19 +159,22 @@ Settings, your portfolio, followed addresses and wallet keys (xpub, ypub, zpub) 
 | `js/chain.js` | Live network data from mempool.space |
 | `js/blocks.js` | The block explorer |
 | `js/mempool.js` | The mempool and fees view, and the Mining now card |
-| `js/charts.js` | The Charts page and the expanded chart |
+| `js/chart-data.js` | Batched live data engine, static dataset loaders, and quantitative indicator math |
+| `js/chart-catalog.js` | Definitions for all 140 Bitcoin charts across 12 categories |
+| `js/charts.js` | Categorized Charts directory, lazy rendering, custom canvas renderers, and expanded sheet |
 | `js/network.js` | Mining pool share, difficulty history, fee levels and Lightning nodes |
 | `js/alerts.js` | Fee, block height, transaction and address alerts |
 | `js/history.js` | Fee and mempool history on the Mempool page |
 | `js/rail.js` | The block rail under every page title |
 | `js/palette.js` | The ⌘K command palette |
 | `js/customize.js` | Accent color, hidden and pinned Overview tiles, share links and backups |
-| `js/tools.js` | Portfolio and calculators |
+| `js/tools.js` | Portfolio and calculators (including Bitcoin vs Gold return comparison) |
 | `js/xpub.js` | Address derivation for followed wallets (xpub, ypub, zpub, descriptors) |
 | `js/push.js`, `js/push-config.js` | Background alerts through your own Worker |
+| `scripts/fetch-datasets.mjs`, `data/` | Daily dataset updater and compact JSON snapshots for Macro, UTXO-age, HODL Waves and ETF charts |
 | `fonts/` | IBM Plex Sans and IBM Plex Mono, self-hosted |
 | `sw.js`, `manifest.webmanifest` | Make Bitline installable and usable offline |
-| `tests/` | `npm test` runs the alert Worker tests, a layout test (every page at phone, tablet and desktop widths) and a browser smoke test with mocked data. `npm run shots` also saves screenshots to `./shots`. `npm run check:api` checks that the live data sources still answer as expected. |
+| `tests/` | `npm test` runs the alert Worker tests, xpub tests, 140-chart integrity test (`tests/charts.js`), layout test (every page at phone, tablet and desktop widths) and browser smoke test with mocked data. `npm run shots` also saves screenshots to `./shots`. `npm run check:api` checks that the live data sources still answer as expected. |
 | `worker/` | The optional background-alert Worker for Cloudflare, with its own README. |
 
 Pages can be linked to directly, for example `#/charts`, `#/block/900000`, `#/tx/<id>`, `#/address/<address>` and `#/chart/hash/1year`.

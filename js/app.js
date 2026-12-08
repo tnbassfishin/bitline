@@ -8,9 +8,9 @@
     market: { title: "Market", sub: "BTC/USD live from Kraken" },
     blocks: { title: "Blocks", sub: "Last 24 hours and chain history" },
     mempool: { title: "Mempool", sub: "Unconfirmed queue and fee market" },
-    charts: { title: "Charts", sub: "21 live Bitcoin series" },
+    charts: { title: "Charts", sub: "140 Bitcoin charts, models & on-chain series" },
     portfolio: { title: "Portfolio", sub: "Local holdings and watchlists" },
-    calc: { title: "Calculators", sub: "DCA, fees, mining and share card" }
+    calc: { title: "Calculators", sub: "DCA, BTC vs Gold, fees, mining and share card" }
   };
 
   // Four destinations. Every page keeps its own route (#/blocks, #/charts…), so links, search and shortcuts still land where they did.

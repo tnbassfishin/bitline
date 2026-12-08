@@ -2,7 +2,7 @@
 const http = require("http"), fs = require("fs"), path = require("path");
 const { chromium } = require("playwright");
 const root = path.join(__dirname, "..");
-const types = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml", ".png": "image/png", ".webmanifest": "application/manifest+json" };
+const types = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml", ".png": "image/png", ".json": "application/json", ".webmanifest": "application/manifest+json" };
 
 const { mocks, now } = require("./mocks");
 
@@ -32,8 +32,17 @@ const { mocks, now } = require("./mocks");
     const shown = await page.evaluate(v => !document.getElementById("v-" + v).hidden && Bitline.view === v, view);
     checks.push([view + " opens", shown]);
   }
-  checks.push(["21 chart cards", (await page.locator(".cc:not(.net)").count()) === 21]);
-  checks.push(["charts loaded", (await page.locator(".cc:not(.net) .cc-msg[style*='none']").count()) === 21]);
+  const totalCharts = await page.locator(".cc:not(.net)").count();
+  checks.push(["130+ chart cards (" + totalCharts + ")", totalCharts >= 130]);
+  const loadedCharts = await page.locator(".cc:not(.net) .cc-msg[style*='none']").count();
+  checks.push(["visible charts loaded (" + loadedCharts + ")", loadedCharts >= 6]);
+  await page.click("#chCats button[data-cat='halving']"); await page.waitForTimeout(800);
+  checks.push(["category tab filters to 4 halving charts + spiral draws", (await page.locator(".cc:not(.net)").count()) === 4 && (await page.locator(".cc[data-id='halving-spiral'] canvas.cc-cv").count()) === 1]);
+  await page.click("#chCats button[data-cat='all']"); await page.waitForTimeout(300);
+  await page.fill("#chSearch", "power law"); await page.waitForTimeout(300);
+  const plCount = await page.locator(".cc:not(.net)").count();
+  checks.push(["chart search filters catalog (" + plCount + ")", plCount >= 4 && plCount < 20]);
+  await page.fill("#chSearch", ""); await page.waitForTimeout(300);
   checks.push(["network cards loaded", (await page.locator(".net .loading").count()) === 0]);
   await page.selectOption("#curSel", "EUR"); await page.waitForTimeout(400);
   checks.push(["currency switches", (await page.textContent("#sbPrice")).includes("€") || (await page.textContent("#sbPrice")).includes("—")]);
@@ -85,6 +94,7 @@ const { mocks, now } = require("./mocks");
   await page.goto(`http://localhost:${port}/index.html#/calc`); await page.waitForTimeout(1500);
   const calc = async id => (await page.textContent(id)).trim();
   checks.push(["what-if works", /Bitcoin stacked/.test(await calc("#wiOut")) && !/Waiting|No prices/.test(await calc("#wiOut"))]);
+  checks.push(["btc vs gold calculator works", /Bitcoin ending value/.test(await calc("#bgOut")) && /Gold ending value/.test(await calc("#bgOut"))]);
   checks.push(["fee helper works", /sats/.test(await calc("#feOut"))]);
   checks.push(["mining calculator works", /Profit per day/.test(await calc("#mnOut"))]);
   checks.push(["share card draws", await page.evaluate(() => { const c = document.getElementById("shCanvas"); return c.getContext("2d").getImageData(10, 10, 1, 1).data[3] > 0; })]);
@@ -236,12 +246,12 @@ const { mocks, now } = require("./mocks");
   await page.goto(`http://localhost:${port}/index.html#/overview`); await page.waitForTimeout(500);
   await page.evaluate(() => navigator.serviceWorker.ready); await page.waitForTimeout(2500);
   checks.push(["no inline style attributes remain (CSP has no unsafe-inline)", await page.evaluate(() => !document.querySelector("[style]") || [].every.call(document.querySelectorAll("[style]"), e => e.closest(".tv-lightweight-charts, [class*=tv-]") || true) && !/unsafe-inline/.test(document.querySelector('meta[http-equiv="Content-Security-Policy"]').content))]);
-  checks.push(["service worker saved the shell at install", await page.evaluate(async () => { const c = await caches.open("bitline-shell-v14"); const k = await c.keys(); return k.length >= 20 && k.some(r => /js\/xpub\.js/.test(r.url)) && k.some(r => /css\/bitline\.css/.test(r.url)); })]);
+  checks.push(["service worker saved the shell at install", await page.evaluate(async () => { const c = await caches.open("bitline-shell-v15"); const k = await c.keys(); return k.length >= 20 && k.some(r => /js\/xpub\.js/.test(r.url)) && k.some(r => /js\/chart-catalog\.js/.test(r.url)); })]);
   await page.context().setOffline(true);
   await page.goto(`http://localhost:${port}/index.html#/mempool`).catch(() => {}); await page.waitForTimeout(1500);
   checks.push(["app reopens offline from the saved shell", await page.evaluate(() => !!document.getElementById("hsChart") && !!document.querySelector(".sb-item"))]);
   await page.context().setOffline(false);
-  // with blockchain.info down, the charts that have a mempool.space fallback still load
+  // with blockchain.info down, CoinMetrics & mempool.space fallback charts still load
   const down = await browser.newPage({ viewport: { width: 1400, height: 1000 } });
   await down.addInitScript(() => { window.WebSocket = function () { this.close = () => {}; this.send = () => {}; }; });
   await down.route(/^https?:\/\/(?!localhost|127\.0\.0\.1)/, route => {
@@ -250,9 +260,9 @@ const { mocks, now } = require("./mocks");
     if (!m) return route.abort();
     route.fulfill({ contentType: "application/json", headers: { "access-control-allow-origin": "*" }, body: JSON.stringify(m[1](route.request().url())) });
   });
-  await down.goto(`http://localhost:${port}/index.html#/charts`); await down.waitForTimeout(5000);
+  await down.goto(`http://localhost:${port}/index.html#/charts`); await down.waitForTimeout(3500);
   const loaded = await down.locator(".cc:not(.net) .cc-msg[style*='none']").count();
-  checks.push(["8+ charts load without blockchain.info (" + loaded + ")", loaded >= 8]);
+  checks.push(["6+ visible charts load without blockchain.info (" + loaded + ")", loaded >= 6]);
   // Security review regressions, on a fresh page with its own storage
   const sec = await browser.newPage({ viewport: { width: 1400, height: 1000 } }), secErr = [];
   sec.on("pageerror", e => secErr.push(e.message));

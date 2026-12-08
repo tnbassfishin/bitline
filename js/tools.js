@@ -358,6 +358,11 @@
     field("wiEvery", "How often", '<select id="ID"><option value="7">Every week</option><option value="14">Every 2 weeks</option><option value="30">Every month</option><option value="1">Every day</option></select>') +
     field("wiStart", "Starting", '<input id="ID" type="date" value="2018-01-01" max="' + today() + '">') +
     '</form><div class="stat-row" id="wiOut"></div><div class="tl" id="wiChart"></div><p class="note" data-s="padding:0 18px 14px">A look at the past. It doesn\'t predict the future, and ignores fees and taxes.</p></section>' +
+    '<section class="card"><div class="card-head"><h2>Bitcoin vs Gold return comparison</h2><span class="muted">Compare any date range between BTC and Gold (USD)</span></div><form class="form" id="bgForm" autocomplete="off">' +
+    field("bgAmt", "Investment (USD)", '<input id="ID" type="text" inputmode="decimal" value="1000">') +
+    field("bgStart", "Start date", '<input id="ID" type="date" value="2020-01-01" min="2010-07-18" max="' + today() + '">') +
+    field("bgEnd", "End date", '<input id="ID" type="date" value="' + today() + '" min="2010-07-19" max="' + today() + '">') +
+    '</form><div class="stat-row" id="bgOut"></div><div class="tl" id="bgChart"></div><p class="note" data-s="padding:0 18px 14px">Uses daily BTC and Gold (USD/oz) closing prices. Historical comparison only.</p></section>' +
     '<section class="card"><div class="card-head"><h2>What a transaction costs</h2><span class="muted" id="feNote">Fees right now</span></div><form class="form" id="feForm" autocomplete="off">' +
     field("feKind", "Transaction", '<select id="ID"><option value="141">Send, 1 input, 2 outputs (SegWit)</option><option value="154">Send, Taproot</option><option value="226">Send, legacy address</option><option value="400">Consolidate several coins</option><option value="custom">My own size</option></select>') +
     field("feSize", "Size in vB", '<input id="ID" type="text" inputmode="numeric" value="141">') +
@@ -390,6 +395,63 @@
     $("wiChart").innerHTML = lineChart([{ pts: pts, color: "var(--up)", area: true }, { pts: inv_pts, color: "var(--label-3)" }], 800, 160) + '<div class="tl-key"><span><i data-s="background:var(--up)"></i>Value</span><span><i data-s="background:var(--label-3)"></i>Put in</span></div>';
   }
   ["wiMode", "wiAmt", "wiEvery", "wiStart"].forEach(function (id) { $(id).addEventListener("input", whatIf); $(id).addEventListener("change", whatIf); });
+
+  /* Bitcoin vs Gold Return Comparison */
+  var goldHist = null, goldLoading = false;
+  function goldAt(t) {
+    if (!goldHist || !goldHist.length) return null;
+    if (t <= goldHist[0][0]) return goldHist[0][1];
+    var lo = 0, hi = goldHist.length - 1;
+    while (lo < hi) { var mid = (lo + hi + 1) >> 1; if (goldHist[mid][0] <= t) lo = mid; else hi = mid - 1; }
+    return goldHist[lo][1];
+  }
+  function btcVsGold() {
+    var h = S.history;
+    if (!goldHist && !goldLoading && B.chartData) {
+      goldLoading = true;
+      B.chartData.getLocal("macro").then(function (j) {
+        goldLoading = false;
+        if (j && j.gold && j.gold.length) { goldHist = j.gold; btcVsGold(); }
+      }).catch(function () { goldLoading = false; });
+    }
+    if (!h || h.length < 100 || !goldHist || !goldHist.length) {
+      $("bgOut").innerHTML = '<div class="empty">Loading Bitcoin & Gold historical prices…</div>';
+      $("bgChart").innerHTML = "";
+      return;
+    }
+    var amt = num("bgAmt"), t0 = ts($("bgStart").value), t1 = ts($("bgEnd").value);
+    if (!(amt > 0) || !(t0 > 0) || !(t1 > t0)) {
+      $("bgOut").innerHTML = '<div class="empty">Enter an investment amount and a valid start/end date range.</div>';
+      $("bgChart").innerHTML = "";
+      return;
+    }
+    var minT = Math.max(h[0][0], goldHist[0][0]);
+    if (t0 < minT) t0 = minT;
+    var b0 = S.priceAt(t0), b1 = t1 >= Date.now() / 1000 - 86400 && B.spot() ? B.spot() : S.priceAt(t1);
+    var g0 = goldAt(t0), g1 = goldAt(t1);
+    if (!(b0 > 0 && b1 > 0 && g0 > 0 && g1 > 0)) {
+      $("bgOut").innerHTML = '<div class="empty">No overlapping BTC & Gold prices for that range.</div>';
+      $("bgChart").innerHTML = "";
+      return;
+    }
+    var btcVal = amt * (b1 / b0), goldVal = amt * (g1 / g0);
+    var btcPct = (b1 / b0 - 1) * 100, goldPct = (g1 / g0 - 1) * 100;
+    var ratio = btcVal / goldVal;
+    $("bgOut").innerHTML =
+      stat("Bitcoin ending value", F.usdRaw0(btcVal), F.pct(btcPct, 1) + " (" + F.fixed(amt / b0, 5) + " BTC)", cls(btcPct)) +
+      stat("Gold ending value", F.usdRaw0(goldVal), F.pct(goldPct, 1) + " (" + F.fixed(amt / g0, 2) + " oz)", cls(goldPct)) +
+      stat("BTC vs Gold", F.fixed(ratio, 2) + "×", (btcVal >= goldVal ? "Bitcoin beat Gold by " : "Gold beat Bitcoin by ") + F.usdRaw0(Math.abs(btcVal - goldVal)), cls(btcVal - goldVal));
+    var step = Math.max(86400, Math.floor((t1 - t0) / 240));
+    var bPts = [], gPts = [];
+    for (var t = t0; t <= t1; t += step) {
+      var bp = S.priceAt(t), gp = goldAt(t);
+      if (bp > 0 && gp > 0) { bPts.push([t, amt * (bp / b0)]); gPts.push([t, amt * (gp / g0)]); }
+    }
+    bPts.push([t1, btcVal]); gPts.push([t1, goldVal]);
+    $("bgChart").innerHTML = lineChart([{ pts: bPts, color: "var(--accent)", area: true }, { pts: gPts, color: "#eab308" }], 800, 160) +
+      '<div class="tl-key"><span><i data-s="background:var(--accent)"></i>Bitcoin</span><span><i data-s="background:#eab308"></i>Gold</span></div>';
+  }
+  ["bgAmt", "bgStart", "bgEnd"].forEach(function (id) { $(id).addEventListener("input", btcVsGold); $(id).addEventListener("change", btcVsGold); });
 
   /* Fee helper */
   function feeCalc() {
@@ -465,7 +527,7 @@
     });
   }
 
-  function renderCalc() { whatIf(); feeCalc(); hours(); mining(); drawCard(); }
+  function renderCalc() { whatIf(); btcVsGold(); feeCalc(); hours(); mining(); drawCard(); }
   B.on("view", function (v) {
     if (v === "portfolio") wlLoad();
     if (v === "portfolio") { fillPrice(); pfRender(); }
@@ -473,7 +535,7 @@
   });
   B.on("price", function () { if (B.view === "portfolio") pfRender(); });
   B.on("currency", function () { if (B.view === "portfolio") pfRender(); if (B.view === "calc") renderCalc(); });
-  B.on("stats", function (p) { if (p === "history") { if (B.view === "calc") whatIf(); if (B.view === "portfolio") { fillPrice(); pfRender(); } } });
+  B.on("stats", function (p) { if (p === "history") { if (B.view === "calc") { whatIf(); btcVsGold(); } if (B.view === "portfolio") { fillPrice(); pfRender(); } } });
   B.on("day", function () { if (B.view === "calc") hours(); });
   B.on("chain", function (p) { if (B.view !== "calc") return; if (p === "fees") feeCalc(); if (p === "hr" || p === "blocks") mining(); if (p === "blocks") { hours(); drawCard(); } });
 })();

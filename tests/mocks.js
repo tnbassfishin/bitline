@@ -4,7 +4,29 @@ const daily = n => Array.from({ length: n }, (_, i) => ({ x: now - (n - i) * 864
 const block = h => ({ id: h.toString(16).padStart(64, "0"), height: h, timestamp: now - (979100 - h) * 600, tx_count: 2500, size: 1.6e6, weight: 3.9e6, difficulty: 1.4e14, extras: { medianFee: 3, feeRange: [1, 2, 3, 5, 9, 20, 80], totalFees: 2e7, reward: 3.145e8, pool: { name: "Foundry USA" } } });
 const mocks = [
   [/mempool\.space\/api\/v1\/statistics\//, () => Array.from({ length: 200 }, (_, i) => ({ added: now - (200 - i) * 60, count: 70000 + i * 10, vbytes_per_second: 3000 + (i % 20) * 50, mempool_byte_weight: 1.2e8 + i * 1e5, total_fee: 4e6, min_fee: 0.1, vsizes: Array.from({ length: 39 }, (_, k) => (k < 3 ? 1.2e7 : k < 12 ? 6e5 : 2e4) + i * 100) }))],
-  [/community-api\.coinmetrics\.io/, () => ({ data: Array.from({ length: 800 }, (_, i) => ({ asset: "btc", time: new Date((now - (800 - i) * 86400) * 1000).toISOString(), CapMVRVCur: String(1.5 + (i % 50) / 100), PriceUSD: String(60000 + i * 10), SplyCur: "19500000", IssTotUSD: String(3e7 + (i % 30) * 1e5) })) })],
+  [/community-api\.coinmetrics\.io/, u => {
+    if (/assets=usdt/.test(u)) {
+      return { data: Array.from({ length: 500 }, (_, i) => ({ asset: "usdt", time: new Date((now - (500 - i) * 86400) * 1000).toISOString(), SplyCur: String(1e11 + i * 1e8), CapMrktCurUSD: String(1e11 + i * 1e8) })) };
+    }
+    return {
+      data: Array.from({ length: 1800 }, (_, i) => {
+        const price = 10000 + i * 45 + Math.sin(i / 25) * 4000;
+        const supply = 18500000 + i * 600;
+        return {
+          asset: "btc",
+          time: new Date((now - (1800 - i) * 86400) * 1000).toISOString(),
+          CapMVRVCur: String(1.2 + (Math.sin(i / 80) + 1) * 0.9),
+          CapMrktCurUSD: String(price * supply),
+          PriceUSD: String(price),
+          SplyCur: String(supply),
+          IssTotNtv: "450",
+          IssTotUSD: String(450 * price),
+          FeeTotNtv: String(15 + (i % 20)),
+          HashRate: String(4e8 + i * 3e5)
+        };
+      })
+    };
+  }],
   [/kraken\.com\/0\/public\/OHLC/, () => ({ error: [], result: { XXBTZUSD: Array.from({ length: 300 }, (_, i) => [now - (300 - i) * 3600, "60000", "60100", "59900", String(60000 + i * 3), "60000", "5", 10]), last: 1 } })],
   [/kraken\.com\/0\/public\/Ticker/, () => ({ error: [], result: { XXBTZUSD: { c: ["60000", "1"] }, XXBTZEUR: { c: ["55000", "1"] } } })],
   [/api\.blockchain\.info\/charts\//, () => ({ values: daily(200) })],
@@ -16,7 +38,7 @@ const mocks = [
   [/mempool\.space\/api\/v1\/lightning\/statistics/, () => Array.from({ length: 50 }, (_, i) => ({ added: now - (50 - i) * 86400, total_capacity: 4e11, channel_count: 5e4, tor_nodes: 7e3, clearnet_nodes: 4e3, unannounced_nodes: 2e3, clearnet_tor_nodes: 1e3 }))],
   [/mempool\.space\/api\/v1\/mining\/pools/, () => ({ blockCount: 1000, pools: [{ name: "Foundry USA", blockCount: 300 }, { name: "AntPool", blockCount: 200 }] })],
   [/mempool\.space\/api\/v1\/mining\/difficulty-adjustments/, () => Array.from({ length: 30 }, (_, i) => [now - i * 1e6, 979000 - i * 2016, 1.4e14, 1 + Math.sin(i) / 20])],
-  [/mempool\.space\/api\/v1\/mining\/hashrate/, () => ({ hashrates: [{ timestamp: now - 86400, avgHashrate: 9e20 }, { timestamp: now, avgHashrate: 9.5e20 }], difficulty: [], currentHashrate: 9.5e20, currentDifficulty: 1.4e14 })],
+  [/mempool\.space\/api\/v1\/mining\/hashrate/, () => ({ hashrates: [{ timestamp: now - 86400, avgHashrate: 9e20 }, { timestamp: now, avgHashrate: 9.5e20 }], difficulty: [{ time: now - 86400, difficulty: 1.4e14 }, { time: now, difficulty: 1.45e14 }], currentHashrate: 9.5e20, currentDifficulty: 1.4e14 })],
   [/mempool\.space\/api\/v1\/lightning\/nodes/, () => [{ alias: "ACINQ", channels: 1700, capacity: 3e10 }]],
   [/mempool\.space\/api\/mempool/, () => ({ count: 50000, vsize: 3e7, total_fee: 5e6, fee_histogram: [[1, 5e5], [5, 3e5], [20, 1e5]] })],
   [/mempool\.space\/api\/v1\/fees\/mempool-blocks/, () => [{ blockSize: 1.4e6, blockVSize: 1e6, nTx: 2800, totalFees: 3e7, medianFee: 4, feeRange: [1, 2, 4, 9, 30] }]],
@@ -28,6 +50,6 @@ const mocks = [
   [/mempool\.space\/api\/address\//, () => ({ chain_stats: { funded_txo_sum: 5e5, spent_txo_sum: 1e5, funded_txo_count: 2, spent_txo_count: 1, tx_count: 3 }, mempool_stats: { funded_txo_sum: 0, spent_txo_sum: 0, funded_txo_count: 0, spent_txo_count: 0, tx_count: 0 } })],
   [/coingecko\.com\/api\/v3\/global/, () => ({ data: { market_cap_percentage: { btc: 55 } } })],
   [/coingecko\.com\/api\/v3\/coins/, () => ({ market_data: { current_price: { usd: 60000 }, market_cap: { usd: 1.2e12 }, total_volume: { usd: 3e10 }, ath: { usd: 73000 }, ath_date: { usd: "2024-03-14T00:00:00Z" }, high_24h: { usd: 61000 }, low_24h: { usd: 59000 } } })],
-  [/alternative\.me/, () => ({ data: [{ value: "60", value_classification: "Greed" }] })]
+  [/alternative\.me/, () => ({ data: Array.from({ length: 150 }, (_, i) => ({ value: String(35 + (i % 50)), value_classification: "Greed", timestamp: String(now - i * 86400) })) })]
 ];
 module.exports = { mocks, now };

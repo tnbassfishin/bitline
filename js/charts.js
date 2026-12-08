@@ -193,7 +193,7 @@
   function paint(st) {
     var up = st.data.length > 1 && st.data[st.data.length - 1].value >= st.data[0].value;
     var rgb = B.css(up ? "--up-rgb" : "--down-rgb"), col = B.css(up ? "--up" : "--down");
-    st.series.applyOptions({ lineColor: col, topColor: "rgba(" + rgb + ",.28)", bottomColor: "rgba(" + rgb + ",0)" });
+    st.series.applyOptions({ lineColor: col, topColor: "rgba(" + rgb + ",.07)", bottomColor: "rgba(" + rgb + ",.01)" });
     st.chart.applyOptions({
       layout: { textColor: B.css("--label-2") },
       grid: { vertLines: { visible: false }, horzLines: { color: B.css("--grid") },},
@@ -279,13 +279,14 @@
       rightPriceScale: { borderVisible: false, minimumWidth: 70 }, leftPriceScale: { borderVisible: false, visible: false, minimumWidth: 70 },
       timeScale: { borderVisible: false }, crosshair: { mode: 0 }
     });
-    big = { chart: chart, main: chart.addAreaSeries({ lineWidth: 2, priceLineVisible: false }), cmp: chart.addLineSeries({ lineWidth: 2, priceScaleId: "left", color: "#f7931a", priceLineVisible: false, visible: false }) };
+    big = { chart: chart, main: chart.addAreaSeries({ lineWidth: 2, priceLineVisible: false }), cmp: chart.addLineSeries({ lineWidth: 2, priceScaleId: "left", color: B.css("--accent-stroke") || "#f7931a", priceLineVisible: false, visible: false }) };
     return big;
   }
   function paintBig() {
     var st = cards[bigId], b = ensureBig();
     var up = st.data.length > 1 && st.data[st.data.length - 1].value >= st.data[0].value;
-    b.main.applyOptions({ lineColor: B.css(up ? "--up" : "--down"), topColor: "rgba(" + B.css(up ? "--up-rgb" : "--down-rgb") + ",.28)", bottomColor: "rgba(" + B.css(up ? "--up-rgb" : "--down-rgb") + ",0)", priceFormat: { type: "custom", formatter: st.c.fmt, minMove: 0.0001 } });
+    b.main.applyOptions({ lineColor: B.css(up ? "--up" : "--down"), topColor: "rgba(" + B.css(up ? "--up-rgb" : "--down-rgb") + ",.07)", bottomColor: "rgba(" + B.css(up ? "--up-rgb" : "--down-rgb") + ",.01)", priceFormat: { type: "custom", formatter: st.c.fmt, minMove: 0.0001 } });
+    b.cmp.applyOptions({ color: B.css("--accent-stroke") || "#f7931a" });
     b.chart.applyOptions({
       layout: { textColor: B.css("--label-2") },
       grid: { vertLines: { visible: false }, horzLines: { color: B.css("--grid") } },
@@ -294,7 +295,7 @@
   }
   function legend() {
     var a = cards[bigId].c, c = cmpId && CHARTS.filter(function (x) { return x.id === cmpId; })[0];
-    $("cbLegend").innerHTML = '<span><i data-s="background:var(--up)"></i>' + esc(a.t) + ' (right axis)</span>' + (c ? '<span><i data-s="background:#f7931a"></i>' + esc(c.t) + ' (left axis)</span>' : "");
+    $("cbLegend").innerHTML = '<span><i data-s="background:var(--up)"></i>' + esc(a.t) + ' (right axis)</span>' + (c ? '<span><i data-s="background:var(--accent-stroke)"></i>' + esc(c.t) + ' (left axis)</span>' : "");
   }
   function showCmp() {
     var b = ensureBig();

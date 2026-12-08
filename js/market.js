@@ -17,14 +17,20 @@
     return;
   }
 
-  var UP, DOWN, UPA, DOWNA;
+  var UP, DOWN, UPA, DOWNA, S1, S2, S3, S4, S5, ACC;
   function readColors() {
-    UP = B.css("--up") || "#329239"; DOWN = B.css("--down") || "#cf4646";
-    UPA = "rgba(" + B.css("--up-rgb") + ","; DOWNA = "rgba(" + B.css("--down-rgb") + ",";
+    UP = B.css("--up") || "#3fa847"; DOWN = B.css("--down") || "#e56363";
+    UPA = "rgba(" + (B.css("--up-rgb") || "63, 168, 71") + ","; DOWNA = "rgba(" + (B.css("--down-rgb") || "229, 99, 99") + ",";
+    ACC = B.css("--accent-stroke") || B.css("--accent") || "#f7931a";
+    S1 = B.css("--series-1") || ACC;
+    S2 = B.css("--series-2") || "#76a9d6";
+    S3 = B.css("--series-3") || "#d4a373";
+    S4 = B.css("--series-4") || "#6db87d";
+    S5 = B.css("--series-5") || "#8f8a81";
   }
   readColors();
 
-  var FONT = '"IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif';
+  var FONT = '"IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace';
   function baseOpts() {
     return {
       autoSize: true,
@@ -39,34 +45,34 @@
   var volume = chart.addHistogramSeries({ priceFormat: { type: "volume" }, priceScaleId: "vol", lastValueVisible: false, priceLineVisible: false });
   chart.priceScale("vol").applyOptions({ scaleMargins: { top: 0.84, bottom: 0 } });
 
-  var oo = baseOpts(); oo.rightPriceScale.scaleMargins = { top: 0.15, bottom: 0.1 };
+  var oo = baseOpts(); oo.rightPriceScale.scaleMargins = { top: 0.2, bottom: 0.14 };
   var osc = LightweightCharts.createChart($("osc"), oo);
   function line(color, extra) {
     return Object.assign({ color: color, lineWidth: 1.5, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false }, extra || {});
   }
-  var sSma = chart.addLineSeries(line("#f7931a", { visible: false }));
-  var sEma = chart.addLineSeries(line("#3b82f6", { visible: false }));
-  var sBbU = chart.addLineSeries(line("#8e8e93", { visible: false }));
-  var sBbM = chart.addLineSeries(line("#8e8e93", { visible: false, lineStyle: 2 }));
-  var sBbL = chart.addLineSeries(line("#8e8e93", { visible: false }));
-  var sRsi = osc.addLineSeries(line("#b774e9", { lineWidth: 2, autoscaleInfoProvider: function () { return { priceRange: { minValue: 0, maxValue: 100 } }; } }));
-  var rsiHi = sRsi.createPriceLine({ price: 70, color: "#8e8e93", lineWidth: 1, lineStyle: 2, axisLabelVisible: false, title: "" });
-  var rsiLo = sRsi.createPriceLine({ price: 30, color: "#8e8e93", lineWidth: 1, lineStyle: 2, axisLabelVisible: false, title: "" });
+  var sSma = chart.addLineSeries(line(S1, { visible: false }));
+  var sEma = chart.addLineSeries(line(S2, { visible: false }));
+  var sBbU = chart.addLineSeries(line(S5, { visible: false }));
+  var sBbM = chart.addLineSeries(line(S5, { visible: false, lineStyle: 2 }));
+  var sBbL = chart.addLineSeries(line(S5, { visible: false }));
+  var sRsi = osc.addLineSeries(line(S3, { lineWidth: 2, autoscaleInfoProvider: function () { return { priceRange: { minValue: 0, maxValue: 100 } }; } }));
+  var rsiHi = sRsi.createPriceLine({ price: 70, color: S5, lineWidth: 1, lineStyle: 2, axisLabelVisible: false, title: "" });
+  var rsiLo = sRsi.createPriceLine({ price: 30, color: S5, lineWidth: 1, lineStyle: 2, axisLabelVisible: false, title: "" });
   var sHist = osc.addHistogramSeries({ priceLineVisible: false, lastValueVisible: false, visible: false });
-  var sMacd = osc.addLineSeries(line("#3b82f6", { lineWidth: 2, visible: false }));
-  var sSig = osc.addLineSeries(line("#f7931a", { visible: false }));
+  var sMacd = osc.addLineSeries(line(S2, { lineWidth: 2, visible: false }));
+  var sSig = osc.addLineSeries(line(S1, { visible: false }));
 
-  var sVwap = chart.addLineSeries(line("#ffad47", { visible: false }));
-  var sMa200 = chart.addLineSeries(line("#cf4646", { visible: false }));
-  var sO1 = osc.addLineSeries(line("#46cf85", { lineWidth: 2, visible: false }));
-  var sO2 = osc.addLineSeries(line("#f7931a", { visible: false }));
-  var stoHi = sO1.createPriceLine({ price: 80, color: "#8e8e93", lineWidth: 1, lineStyle: 2, axisLabelVisible: false, title: "", lineVisible: false });
-  var stoLo = sO1.createPriceLine({ price: 20, color: "#8e8e93", lineWidth: 1, lineStyle: 2, axisLabelVisible: false, title: "", lineVisible: false });
+  var sVwap = chart.addLineSeries(line(S1, { visible: false }));
+  var sMa200 = chart.addLineSeries(line(DOWN, { visible: false }));
+  var sO1 = osc.addLineSeries(line(S4, { lineWidth: 2, visible: false }));
+  var sO2 = osc.addLineSeries(line(S1, { visible: false }));
+  var stoHi = sO1.createPriceLine({ price: 80, color: S5, lineWidth: 1, lineStyle: 2, axisLabelVisible: false, title: "", lineVisible: false });
+  var stoLo = sO1.createPriceLine({ price: 20, color: S5, lineWidth: 1, lineStyle: 2, axisLabelVisible: false, title: "", lineVisible: false });
 
-  var sIt = chart.addLineSeries(line("#3b82f6", { visible: false })), sIk = chart.addLineSeries(line("#cf4646", { visible: false }));
-  var sIa = chart.addLineSeries(line("#329239", { visible: false, lineWidth: 1 })), sIb = chart.addLineSeries(line("#f7931a", { visible: false, lineWidth: 1 }));
-  var sIc = chart.addLineSeries(line("#b774e9", { visible: false, lineWidth: 1, lineStyle: 2 }));
-  var sCmp = chart.addLineSeries({ priceScaleId: "left", color: "#46cf85", lineWidth: 2, priceLineVisible: false, lastValueVisible: true, visible: false });
+  var sIt = chart.addLineSeries(line(S2, { visible: false })), sIk = chart.addLineSeries(line(DOWN, { visible: false }));
+  var sIa = chart.addLineSeries(line(UP, { visible: false, lineWidth: 1 })), sIb = chart.addLineSeries(line(S1, { visible: false, lineWidth: 1 }));
+  var sIc = chart.addLineSeries(line(S3, { visible: false, lineWidth: 1, lineStyle: 2 }));
+  var sCmp = chart.addLineSeries({ priceScaleId: "left", color: S4, lineWidth: 2, priceLineVisible: false, lastValueVisible: true, visible: false });
 
   var syncing = false;
   function link(a, b) {
@@ -79,10 +85,10 @@
   }
   link(chart, osc); link(osc, chart);
 
-  function volColor(c) { return c.close >= c.open ? UPA + ".28)" : DOWNA + ".28)"; }
+  function volColor(c) { return c.close >= c.open ? UPA + ".24)" : DOWNA + ".24)"; }
   function applyTheme() {
     readColors();
-    var muted = B.css("--label-2"), grid = B.css("--grid"), cross = B.css("--label-3"), lab = B.isDark() ? "#48484a" : "#636366";
+    var muted = B.css("--label-2"), grid = B.css("--grid"), cross = B.css("--label-3"), lab = B.css("--fill-2") || (B.isDark() ? "#2b2926" : "#ded9cd");
     [chart, osc].forEach(function (c) {
       c.applyOptions({
         layout: { textColor: muted },
@@ -91,7 +97,15 @@
       });
     });
     candles.applyOptions({ upColor: UP, downColor: DOWN, borderUpColor: UP, borderDownColor: DOWN, wickUpColor: UP, wickDownColor: DOWN });
+    sSma.applyOptions({ color: S1 }); sEma.applyOptions({ color: S2 });
+    sBbU.applyOptions({ color: S5 }); sBbM.applyOptions({ color: S5 }); sBbL.applyOptions({ color: S5 });
+    sRsi.applyOptions({ color: S3 }); sMacd.applyOptions({ color: S2 }); sSig.applyOptions({ color: S1 });
+    sVwap.applyOptions({ color: S1 }); sMa200.applyOptions({ color: DOWN });
+    sO2.applyOptions({ color: S1 }); sCmp.applyOptions({ color: S4 });
+    sIt.applyOptions({ color: S2 }); sIk.applyOptions({ color: DOWN });
+    sIa.applyOptions({ color: UP }); sIb.applyOptions({ color: S1 }); sIc.applyOptions({ color: S3 });
     rsiHi.applyOptions({ color: cross }); rsiLo.applyOptions({ color: cross });
+    stoHi.applyOptions({ color: cross }); stoLo.applyOptions({ color: cross });
     if (data.length) volume.setData(data.map(function (c) { return { time: c.time, value: c.volume, color: volColor(c) }; }));
     scheduleInd();
   }
@@ -365,10 +379,11 @@
     if (altType !== mode.type) {
       if (alt) chart.removeSeries(alt);
       var o = { priceLineVisible: true, lastValueVisible: true };
+      var accRgb = B.css("--accent-rgb") || "247, 147, 26";
       alt = mode.type === "bars" ? chart.addBarSeries({ upColor: UP, downColor: DOWN })
-        : mode.type === "line" ? chart.addLineSeries({ color: B.css("--accent") || "#f7931a", lineWidth: 2 })
-        : mode.type === "area" ? chart.addAreaSeries({ lineColor: B.css("--accent") || "#f7931a", topColor: "rgba(247,147,26,.35)", bottomColor: "rgba(247,147,26,0)", lineWidth: 2 })
-        : mode.type === "baseline" ? chart.addBaselineSeries({ topLineColor: UP, bottomLineColor: DOWN, topFillColor1: UPA + ".25)", topFillColor2: UPA + ".02)", bottomFillColor1: DOWNA + ".02)", bottomFillColor2: DOWNA + ".25)", baseValue: { type: "price", price: data.length ? data[0].close : 0 } })
+        : mode.type === "line" ? chart.addLineSeries({ color: ACC, lineWidth: 2 })
+        : mode.type === "area" ? chart.addAreaSeries({ lineColor: ACC, topColor: "rgba(" + accRgb + ",.08)", bottomColor: "rgba(" + accRgb + ",.01)", lineWidth: 2 })
+        : mode.type === "baseline" ? chart.addBaselineSeries({ topLineColor: UP, bottomLineColor: DOWN, topFillColor1: UPA + ".10)", topFillColor2: UPA + ".01)", bottomFillColor1: DOWNA + ".01)", bottomFillColor2: DOWNA + ".10)", baseValue: { type: "price", price: data.length ? data[0].close : 0 } })
         : chart.addCandlestickSeries({ borderVisible: false, upColor: UP, downColor: DOWN, wickUpColor: UP, wickDownColor: DOWN }); // ha and renko
       alt.applyOptions(o); altType = mode.type;
     }
@@ -395,16 +410,16 @@
   });
 
   var tool = null, anchor = null, drawn = [], draws = (B.load().drawings || []);
-  var FIBS = [[0, "#8e8e93"], [.236, "#cf4646"], [.382, "#f7931a"], [.5, "#329239"], [.618, "#3b82f6"], [.786, "#b774e9"], [1, "#8e8e93"]];
+  function fibStops() { return [[0, S5], [.236, DOWN], [.382, S1], [.5, UP], [.618, S2], [.786, S3], [1, S5]]; }
   function paintDraw(d) {
-    if (d.k === "h") drawn.push({ pl: candles.createPriceLine({ price: d.p, color: "#f7931a", lineWidth: 1, lineStyle: 2, axisLabelVisible: true, title: "" }) });
+    if (d.k === "h") drawn.push({ pl: candles.createPriceLine({ price: d.p, color: ACC, lineWidth: 1, lineStyle: 2, axisLabelVisible: true, title: "" }) });
     else if (d.k === "tl") {
-      var ls = chart.addLineSeries({ color: "#3b82f6", lineWidth: 2, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false });
+      var ls = chart.addLineSeries({ color: S2, lineWidth: 2, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false });
       var a = d.a, b = d.b; if (a[0] > b[0]) { var t = a; a = b; b = t; }
       if (a[0] !== b[0]) ls.setData([{ time: a[0], value: a[1] }, { time: b[0], value: b[1] }]);
       drawn.push({ ls: ls });
     } else if (d.k === "fib") {
-      var pls = FIBS.map(function (f) { return candles.createPriceLine({ price: d.b[1] + (d.a[1] - d.b[1]) * f[0], color: f[1], lineWidth: 1, lineStyle: 2, axisLabelVisible: true, title: String(f[0]) }); });
+      var pls = fibStops().map(function (f) { return candles.createPriceLine({ price: d.b[1] + (d.a[1] - d.b[1]) * f[0], color: f[1], lineWidth: 1, lineStyle: 2, axisLabelVisible: true, title: String(f[0]) }); });
       drawn.push({ pls: pls });
     }
   }
@@ -565,7 +580,7 @@
     [sIt, sIk, sIa, sIb, sIc].forEach(function (x) { x.applyOptions({ visible: !!mode.ichi }); });
     sVwap.applyOptions({ visible: !!mode.vwap });
     sMa200.applyOptions({ visible: !!mode.ma200 });
-    sO1.applyOptions({ visible: mode.osc === "stoch" || mode.osc === "atr" || mode.osc === "obv", color: mode.osc === "obv" ? "#329239" : mode.osc === "atr" ? "#f7931a" : "#46cf85" });
+    sO1.applyOptions({ visible: mode.osc === "stoch" || mode.osc === "atr" || mode.osc === "obv", color: mode.osc === "obv" ? S4 : mode.osc === "atr" ? S1 : S4 });
     sO2.applyOptions({ visible: mode.osc === "stoch" });
     stoHi.applyOptions({ lineVisible: mode.osc === "stoch" }); stoLo.applyOptions({ lineVisible: mode.osc === "stoch" });
     $("oscbox").style.display = mode.osc ? "block" : "none";
@@ -784,7 +799,7 @@
     }).join("") : '<div class="al empty">No alerts yet.</div>';
     B.priceAlerts = alerts.length; B.emit("alertcount");
     alertLines.forEach(function (l) { try { candles.removePriceLine(l); } catch (e) {} });
-    alertLines = alerts.map(function (a) { return candles.createPriceLine({ price: a.price, color: "#f7931a", lineWidth: 1, lineStyle: 0, axisLabelVisible: true, title: "Alert" }); });
+    alertLines = alerts.map(function (a) { return candles.createPriceLine({ price: a.price, color: ACC, lineWidth: 1, lineStyle: 0, axisLabelVisible: true, title: "Alert" }); });
   }
   var alertLines = [];
   function checkAlerts(p) {

@@ -2,14 +2,27 @@
 (function () {
   "use strict";
   var B = window.Bitline, $ = B.$, esc = B.esc;
-  var COLORS = [["Orange", "#f7931a", "247, 147, 26", "#ffad47", "#121212"], ["Blue", "#2563eb", "37, 99, 235", "#60a5fa", "#ffffff"], ["Green", "#15803d", "21, 128, 61", "#4ade80", "#ffffff"], ["Teal", "#0f766e", "15, 118, 110", "#2dd4bf", "#ffffff"], ["Purple", "#7c3aed", "124, 58, 237", "#a78bfa", "#ffffff"], ["Pink", "#db2777", "219, 39, 119", "#f472b6", "#ffffff"], ["Red", "#dc2626", "220, 38, 38", "#f87171", "#ffffff"]];
+  var COLORS = [
+    ["Orange", "#f7931a", "247, 147, 26", "#ffad47", "#0c0c0b"],
+    ["Blue", "#2563eb", "37, 99, 235", "#60a5fa", "#ffffff"],
+    ["Green", "#15803d", "21, 128, 61", "#4ade80", "#ffffff"],
+    ["Bronze", "#8c5a3c", "140, 90, 60", "#c48b66", "#ffffff"],
+    ["Slate", "#475569", "71, 85, 105", "#94a3b8", "#ffffff"],
+    ["Red", "#b83b2d", "184, 59, 45", "#e56b5e", "#ffffff"]
+  ];
   var st = B.load(), accent = st.accent || "Orange", hidden = st.hidden || [], pins = st.pins || [];
 
   function applyAccent() {
     var c = COLORS.filter(function (x) { return x[0] === accent; })[0] || COLORS[0], r = document.documentElement.style;
-    if (c[0] === "Orange") { ["--accent", "--accent-2", "--accent-rgb", "--accent-soft", "--accent-text", "--accent-btn", "--accent-ink"].forEach(function (k) { r.removeProperty(k); }); return; }
-    r.setProperty("--accent", c[1]); r.setProperty("--accent-2", c[3]); r.setProperty("--accent-rgb", c[2]);
-    r.setProperty("--accent-soft", "rgba(" + c[2] + ", .14)"); r.setProperty("--accent-text", c[1]); r.setProperty("--accent-btn", c[1]); r.setProperty("--accent-ink", c[4]);
+    if (c[0] === "Orange") {
+      ["--accent", "--accent-fill", "--accent-stroke", "--accent-2", "--accent-rgb", "--accent-soft", "--accent-text", "--accent-btn", "--accent-ink"].forEach(function (k) { r.removeProperty(k); });
+      B.emit("theme", B.themePref);
+      return;
+    }
+    r.setProperty("--accent", c[1]); r.setProperty("--accent-fill", c[1]); r.setProperty("--accent-stroke", c[1]);
+    r.setProperty("--accent-2", c[3]); r.setProperty("--accent-rgb", c[2]);
+    r.setProperty("--accent-soft", "rgba(" + c[2] + ", .12)"); r.setProperty("--accent-text", c[1]); r.setProperty("--accent-btn", c[1]); r.setProperty("--accent-ink", c[4]);
+    B.emit("theme", B.themePref);
   }
   function key(el) { return el.id ? el.id : "sec:" + el.querySelector(".section-title").textContent; }
   function applyHidden() {

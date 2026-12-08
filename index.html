@@ -26,8 +26,8 @@
 <link rel="preload" href="fonts/ibm-plex-sans-400.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/ibm-plex-sans-600.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/ibm-plex-mono-700.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="css/bitline.css?v=oc1">
-<script src="js/core.js?v=oc1"></script>
+<link rel="stylesheet" href="css/bitline.css?v=oc3">
+<script src="js/core.js?v=oc3"></script>
 </head>
 <body>
 <svg width="0" height="0" data-s="position:absolute" aria-hidden="true">
@@ -63,12 +63,13 @@
   <symbol id="i-more" viewBox="0 0 20 20" fill="currentColor"><circle cx="4.5" cy="10" r="1.6"/><circle cx="10" cy="10" r="1.6"/><circle cx="15.5" cy="10" r="1.6"/></symbol>
   <symbol id="i-sliders" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M3 6h3.2M10.8 6H17M3 14h8.2M15.8 14H17"/><circle cx="8.5" cy="6" r="2.2"/><circle cx="13.5" cy="14" r="2.2"/></symbol>
   <symbol id="i-edit" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M11.3 2.7a1.5 1.5 0 0 1 2.1 2.1L5.6 12.6 2.5 13.5l.9-3.1z"/></symbol>
+  <symbol id="i-keys" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="4.5" width="15" height="11" rx="2"/><path d="M6 8.5h1M9.5 8.5h1M13 8.5h1M6.5 12h7"/></symbol>
 </svg>
 
 <div class="app">
   <aside class="sidebar">
     <div class="sb-top">
-      <svg viewBox="0 0 512 512" aria-hidden="true"><rect width="512" height="512" rx="115" fill="#121212"/><rect x="4" y="4" width="504" height="504" rx="111" fill="none" stroke="#4d4d4d" stroke-width="8"/><g stroke-linecap="round" stroke-width="14"><line x1="166" y1="190" x2="166" y2="350" stroke="#777777"/><line x1="256" y1="150" x2="256" y2="330" stroke="#ececec"/><line x1="346" y1="100" x2="346" y2="290" stroke="#f7931a"/></g><rect x="140" y="240" width="52" height="80" rx="10" fill="#777777"/><rect x="230" y="190" width="52" height="90" rx="10" fill="#ececec"/><rect x="320" y="130" width="52" height="100" rx="10" fill="#f7931a"/></svg>
+      <svg class="brand-mark" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 10v9M12 6v13M19 3v16" stroke="currentColor" stroke-width="1.4" stroke-linecap="square" opacity=".45"/><rect x="3.2" y="13" width="3.6" height="5" fill="currentColor" opacity=".55"/><rect x="10.2" y="9" width="3.6" height="7" fill="currentColor"/><rect x="17.2" y="5" width="3.6" height="8" class="bm-live"/></svg>
       <span class="brand-name">Bitline</span>
     </div>
     <nav class="sb-nav" aria-label="Sections">
@@ -80,7 +81,7 @@
       <div class="sb-head">Tools</div>
       <button class="sb-item" id="clockBtn" type="button"><svg><use href="#i-clock"/></svg>Block Clock</button>
       <button class="sb-item" id="czNavBtn" type="button"><svg><use href="#i-sliders"/></svg>Customize</button>
-      <button class="sb-item" id="keysBtn" type="button"><svg><use href="#i-search"/></svg>Shortcuts<kbd>?</kbd></button>
+      <button class="sb-item" id="keysBtn" type="button"><svg><use href="#i-keys"/></svg>Shortcuts<kbd>?</kbd></button>
       <button class="sb-item" id="alertBtn" type="button"><svg><use href="#i-bell"/></svg>Alerts<kbd id="alertCount"></kbd></button>
     </nav>
     <div class="sb-foot">
@@ -158,7 +159,7 @@
       <section class="view fill" id="v-market" aria-label="Market">
         <div class="hero">
           <div>
-            <div class="asset"><span class="coin">₿</span><span>Bitcoin</span><span class="muted">· US dollar</span></div>
+            <div class="asset"><span>Bitcoin</span><span class="muted">· US dollar</span></div>
             <div class="price num" id="price">—</div>
             <div class="sub"><span class="chg num" id="chg">—</span><span class="muted">past 24 hours</span></div>
           </div>
@@ -177,43 +178,48 @@
         <div class="grid" id="grid" data-tab="chart">
           <section class="card chartcard">
             <div class="bar">
-              <div class="ind"><button class="chip" id="indBtn" type="button" aria-expanded="false" aria-controls="chips">Indicators<span id="indN"></span></button>
-              <div class="chips" id="chips" role="group" aria-label="Indicators">
-                <button class="chip" data-k="sma" data-s="--c:#f7931a" type="button" aria-pressed="false">MA 20</button>
-                <button class="chip" data-k="ema" data-s="--c:#3b82f6" type="button" aria-pressed="false">EMA 50</button>
-                <button class="chip" data-k="bb" data-s="--c:#8e8e93" type="button" aria-pressed="false">Bollinger</button>
-                <button class="chip" data-k="rsi" data-s="--c:#b774e9" type="button" aria-pressed="true">RSI</button>
-                <button class="chip" data-k="macd" data-s="--c:#3b82f6" type="button" aria-pressed="false">MACD</button>
-                <button class="chip" data-k="vwap" data-s="--c:#ffad47" type="button" aria-pressed="false">VWAP</button>
-                <button class="chip" data-k="ma200" data-s="--c:#cf4646" type="button" aria-pressed="false">MA 200</button>
-                <button class="chip" data-k="stoch" data-s="--c:#46cf85" type="button" aria-pressed="false">Stoch</button>
-                <button class="chip" data-k="atr" data-s="--c:#f7931a" type="button" aria-pressed="false">ATR</button>
-                <button class="chip" data-k="ichi" data-s="--c:#3b82f6" type="button" aria-pressed="false">Ichimoku</button>
-                <button class="chip" data-k="obv" data-s="--c:#329239" type="button" aria-pressed="false">OBV</button>
-              </div></div>
               <div class="mtools">
+                <div class="ind"><button class="chip" id="indBtn" type="button" aria-expanded="false" aria-controls="chips">Indicators<span id="indN"></span></button>
+                <div class="chips" id="chips" role="group" aria-label="Indicators">
+                  <button class="chip" data-k="sma" data-s="--c:var(--series-1)" type="button" aria-pressed="false">MA 20</button>
+                  <button class="chip" data-k="ema" data-s="--c:var(--series-2)" type="button" aria-pressed="false">EMA 50</button>
+                  <button class="chip" data-k="bb" data-s="--c:var(--series-5)" type="button" aria-pressed="false">Bollinger</button>
+                  <button class="chip" data-k="rsi" data-s="--c:var(--series-3)" type="button" aria-pressed="true">RSI</button>
+                  <button class="chip" data-k="macd" data-s="--c:var(--series-2)" type="button" aria-pressed="false">MACD</button>
+                  <button class="chip" data-k="vwap" data-s="--c:var(--series-1)" type="button" aria-pressed="false">VWAP</button>
+                  <button class="chip" data-k="ma200" data-s="--c:var(--down)" type="button" aria-pressed="false">MA 200</button>
+                  <button class="chip" data-k="stoch" data-s="--c:var(--series-4)" type="button" aria-pressed="false">Stoch</button>
+                  <button class="chip" data-k="atr" data-s="--c:var(--series-1)" type="button" aria-pressed="false">ATR</button>
+                  <button class="chip" data-k="ichi" data-s="--c:var(--series-2)" type="button" aria-pressed="false">Ichimoku</button>
+                  <button class="chip" data-k="obv" data-s="--c:var(--series-4)" type="button" aria-pressed="false">OBV</button>
+                </div></div>
                 <select id="ctype" aria-label="Chart type"><option value="candle">Candles</option><option value="hollow">Hollow candles</option><option value="ha">Heikin Ashi</option><option value="renko">Renko</option><option value="bars">Bars</option><option value="line">Line</option><option value="area">Area</option><option value="baseline">Baseline</option></select>
                 <select id="ccmp" aria-label="Compare with another coin"><option value="">Compare…</option><option value="ETHUSD">Ethereum</option><option value="SOLUSD">Solana</option><option value="XRPUSD">XRP</option><option value="LTCUSD">Litecoin</option><option value="ADAUSD">Cardano</option><option value="DOGEUSD">Dogecoin</option></select>
                 <select id="cscale" aria-label="Price scale"><option value="normal">Linear</option><option value="log">Log</option><option value="percent">Percent</option></select>
-                <select id="clay" aria-label="Saved layouts"><option value="">Layouts</option></select><button class="chip" id="lSave" data-s="--c:#8e8e93" type="button">Save layout</button><button class="chip" id="lDel" data-s="--c:#8e8e93" type="button">Delete layout</button>
-                <span class="chips" id="dtools" role="group" aria-label="Drawing tools">
-                  <button class="chip" data-tool="h" data-s="--c:#f7931a" type="button" aria-pressed="false"><svg aria-hidden="true"><use href="#i-t-h"/></svg>Line</button>
-                  <button class="chip" data-tool="tl" data-s="--c:#3b82f6" type="button" aria-pressed="false"><svg aria-hidden="true"><use href="#i-t-tl"/></svg>Trend</button>
-                  <button class="chip" data-tool="fib" data-s="--c:#329239" type="button" aria-pressed="false"><svg aria-hidden="true"><use href="#i-t-fib"/></svg>Fib</button>
-                  <button class="chip" data-tool="alert" data-s="--c:#f7931a" type="button" aria-pressed="false"><svg aria-hidden="true"><use href="#i-t-alert"/></svg>Alert</button>
-                  <button class="chip" data-tool="replay" data-s="--c:#b774e9" type="button" aria-pressed="false"><svg aria-hidden="true"><use href="#i-t-replay"/></svg>Replay</button>
-                  <button class="chip" id="dClear" data-s="--c:#8e8e93" type="button">Clear</button>
-                  <button class="chip" id="dShare" data-s="--c:#8e8e93" type="button">Share</button>
-                  <button class="chip" id="dShot" data-s="--c:#8e8e93" type="button">Image</button>
-                  <button class="chip" id="dFull" data-s="--c:#8e8e93" type="button">Full screen</button>
-                </span>
+                <select id="clay" aria-label="Saved layouts"><option value="">Layouts</option></select><button class="chip" id="lSave" data-s="--c:var(--series-5)" type="button">Save</button><button class="chip" id="lDel" data-s="--c:var(--series-5)" type="button">Delete</button>
+                <span class="mtools-sep" aria-hidden="true"></span>
+                <button class="chip" id="dShare" data-s="--c:var(--series-5)" type="button">Share</button>
+                <button class="chip" id="dShot" data-s="--c:var(--series-5)" type="button">Image</button>
+                <button class="chip" id="dFull" data-s="--c:var(--series-5)" type="button">Full screen</button>
                 <span class="muted" id="dhint" aria-live="polite"></span>
-                <span id="rctl" class="chips" hidden><button class="chip" id="rStep" data-s="--c:#b774e9" type="button">Step</button><button class="chip" id="rPlay" data-s="--c:#b774e9" type="button">Play</button><select id="rSpeed" aria-label="Replay speed"><option value="800">Slow</option><option value="300" selected>Medium</option><option value="80">Fast</option></select><button class="chip" id="rExit" data-s="--c:#8e8e93" type="button">Exit replay</button></span>
+                <span id="rctl" class="chips" hidden><button class="chip" id="rStep" data-s="--c:var(--series-3)" type="button">Step</button><button class="chip" id="rPlay" data-s="--c:var(--series-3)" type="button">Play</button><select id="rSpeed" aria-label="Replay speed"><option value="800">Slow</option><option value="300" selected>Medium</option><option value="80">Fast</option></select><button class="chip" id="rExit" data-s="--c:var(--series-5)" type="button">Exit replay</button></span>
               </div>
             </div>
-            <div id="legend" class="legend" aria-hidden="true"></div>
-            <div id="chart"><div id="msg"></div></div>
-            <div id="oscbox"><div id="osclabel"></div><div id="osc"></div></div>
+            <div class="chart-stage">
+              <div class="chips drail" id="dtools" role="group" aria-label="Drawing tools">
+                <button class="chip" data-tool="h" data-s="--c:var(--series-1)" type="button" aria-pressed="false" title="Horizontal line" aria-label="Line"><svg aria-hidden="true"><use href="#i-t-h"/></svg><span>Line</span></button>
+                <button class="chip" data-tool="tl" data-s="--c:var(--series-2)" type="button" aria-pressed="false" title="Trend line" aria-label="Trend"><svg aria-hidden="true"><use href="#i-t-tl"/></svg><span>Trend</span></button>
+                <button class="chip" data-tool="fib" data-s="--c:var(--series-4)" type="button" aria-pressed="false" title="Fibonacci retracement" aria-label="Fib"><svg aria-hidden="true"><use href="#i-t-fib"/></svg><span>Fib</span></button>
+                <button class="chip" data-tool="alert" data-s="--c:var(--series-1)" type="button" aria-pressed="false" title="Price alert" aria-label="Alert"><svg aria-hidden="true"><use href="#i-t-alert"/></svg><span>Alert</span></button>
+                <button class="chip" data-tool="replay" data-s="--c:var(--series-3)" type="button" aria-pressed="false" title="Bar replay" aria-label="Replay"><svg aria-hidden="true"><use href="#i-t-replay"/></svg><span>Replay</span></button>
+                <button class="chip" id="dClear" data-s="--c:var(--series-5)" type="button" title="Clear drawings" aria-label="Clear"><svg aria-hidden="true"><use href="#i-close"/></svg><span>Clear</span></button>
+              </div>
+              <div class="chart-plot">
+                <div id="legend" class="legend" aria-hidden="true"></div>
+                <div id="chart"><div id="msg"></div></div>
+                <div id="oscbox"><div id="osclabel"></div><div id="osc"></div></div>
+              </div>
+            </div>
             <div class="kb-hint" aria-hidden="true"><kbd>I</kbd> indicators <kbd>Esc</kbd> cancel a tool</div>
           </section>
           <div class="side">
@@ -321,10 +327,10 @@
           <section class="card">
             <div class="card-head"><h2>Transaction fees</h2><span class="muted" id="feeNote">Cost of a typical transaction (140 vB)</span></div>
             <div class="fees">
-              <div class="fee" data-s="--c:#30b0c7"><div class="f-name"><i></i>No rush</div><div class="f-rate" id="fEco">—</div><div class="f-usd" id="fEcoU">—</div></div>
-              <div class="fee" data-s="--c:#34c759"><div class="f-name"><i></i>Within an hour</div><div class="f-rate" id="fHour">—</div><div class="f-usd" id="fHourU">—</div></div>
-              <div class="fee" data-s="--c:#ff9500"><div class="f-name"><i></i>Within 30 minutes</div><div class="f-rate" id="fHalf">—</div><div class="f-usd" id="fHalfU">—</div></div>
-              <div class="fee" data-s="--c:#ff3b30"><div class="f-name"><i></i>Next block</div><div class="f-rate" id="fFast">—</div><div class="f-usd" id="fFastU">—</div></div>
+              <div class="fee" data-s="--c:var(--fee-eco)"><div class="f-name"><i></i>No rush</div><div class="f-rate" id="fEco">—</div><div class="f-usd" id="fEcoU">—</div></div>
+              <div class="fee" data-s="--c:var(--fee-hour)"><div class="f-name"><i></i>Within an hour</div><div class="f-rate" id="fHour">—</div><div class="f-usd" id="fHourU">—</div></div>
+              <div class="fee" data-s="--c:var(--fee-half)"><div class="f-name"><i></i>Within 30 minutes</div><div class="f-rate" id="fHalf">—</div><div class="f-usd" id="fHalfU">—</div></div>
+              <div class="fee" data-s="--c:var(--fee-fast)"><div class="f-name"><i></i>Next block</div><div class="f-rate" id="fFast">—</div><div class="f-usd" id="fFastU">—</div></div>
             </div>
           </section>
           <div class="tiles">
@@ -519,24 +525,24 @@
 </div>
 
 <script src="js/vendor/lightweight-charts.standalone.production.js"></script>
-<script src="js/market.js?v=oc1"></script>
+<script src="js/market.js?v=oc3"></script>
 <script src="js/chain.js?v=oc1"></script>
 <script src="js/blocks.js?v=oc1"></script>
 <script src="js/mempool.js?v=oc1"></script>
 <script src="js/stats.js?v=oc2"></script>
 <script src="js/alerts.js?v=oc1"></script>
-<script src="js/charts.js?v=oc2"></script>
+<script src="js/charts.js?v=oc3"></script>
 <script src="js/network.js?v=oc2"></script>
 <script src="js/xpub.js?v=oc1"></script>
 <script src="js/tools.js?v=oc1"></script>
 <script src="js/push-config.js?v=oc1"></script>
 <script src="js/push.js?v=oc1"></script>
 <script src="js/palette.js?v=oc1"></script>
-<script src="js/history.js?v=oc1"></script>
+<script src="js/history.js?v=oc3"></script>
 <script src="js/rail.js?v=oc1"></script>
-<script src="js/overview.js?v=oc1"></script>
-<script src="js/customize.js?v=oc1"></script>
+<script src="js/overview.js?v=oc3"></script>
+<script src="js/customize.js?v=oc3"></script>
 <script src="js/timechain.js?v=oc1"></script>
-<script src="js/app.js?v=oc1"></script>
+<script src="js/app.js?v=oc3"></script>
 </body>
 </html>

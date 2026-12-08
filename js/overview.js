@@ -64,7 +64,7 @@
     '<div class="stack">' +
     '<div class="hero-row">' +
       '<section class="card pricecard">' +
-        '<div class="pc-top"><div><div class="asset"><span class="coin">₿</span>Bitcoin<span class="muted" id="ovCurName">· US dollar</span></div>' +
+        '<div class="pc-top"><div><div class="asset">Bitcoin<span class="muted" id="ovCurName">· US dollar</span></div>' +
         '<div class="price num" id="ovPrice">—</div><div class="pc-sub"><span class="chg" id="ovChg">—</span><span class="muted" id="ovChgLabel">past 24 hours</span><button class="pc-alert" id="ovAlert" type="button"><svg><use href="#i-bell"/></svg>Set alert</button></div></div>' +
         '<div class="seg" id="ovRange" role="group" aria-label="Chart range">'+RANGES.map(function(r){return '<button type="button" data-r="'+r[0]+'">'+r[1]+'</button>';}).join("")+'</div></div>' +
         '<div class="pc-chart" id="ovChart"><svg id="ovSvg" preserveAspectRatio="none"></svg><div class="pc-read" id="ovRead"></div><div class="loading pc-load" id="ovLoad"><span class="spinner"></span>Loading price history</div></div>' +
@@ -82,6 +82,7 @@
         '<svg class="ring" viewBox="0 0 120 120"><circle cx="60" cy="60" r="50" class="ring-bg"/><circle cx="60" cy="60" r="50" class="ring-fg" id="ovRing" pathLength="100" stroke-dasharray="0 100"/>' +
         '<text x="60" y="58" class="ring-n" id="ovRingN">—</text><text x="60" y="76" class="ring-t">blocks left</text></svg>' +
         '<div class="t-sub ctr" id="ovHalvWhen">&nbsp;</div>' +
+        '<div class="t-rows hr-meta"><div class="kv"><span>Current subsidy</span><b id="ovHalvSub">—</b></div><div class="kv"><span>Era progress</span><b id="ovHalvProg">—</b></div></div>' +
       '</section>' +
     '</div>' +
     '<div class="pulse" id="ovPulse">' +
@@ -183,11 +184,13 @@
     function Y(v) { return H - (v - min) / (max - min) * H; }
     var d = pts.map(function (p, i) { return (i ? "L" : "M") + X(p[0]).toFixed(1) + " " + Y(ys[i]).toFixed(1); }).join("");
     var up = pts[pts.length - 1][1] >= pts[0][1], col = up ? "var(--up)" : "var(--down)";
-    svg.innerHTML = '<defs><linearGradient id="ovGrad" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="' + (up ? "rgb(" + B.css("--up-rgb") + ")" : "rgb(" + B.css("--down-rgb") + ")") + '" stop-opacity=".28"/><stop offset="1" stop-opacity="0" stop-color="' + (up ? "rgb(" + B.css("--up-rgb") + ")" : "rgb(" + B.css("--down-rgb") + ")") + '"/></linearGradient></defs>' +
+    var openY = Y(ys[0]).toFixed(1), xEnd = (W - GUT).toFixed(1);
+    svg.innerHTML = '<defs><pattern id="ovHatch" width="6" height="6" patternTransform="rotate(45)" patternUnits="userSpaceOnUse"><line y2="6" stroke="' + col + '" stroke-opacity=".18" stroke-width="1"/></pattern></defs>' +
       gridLines(min, max, log, W, H, Y) +
-      '<path d="' + d + "L" + (W - GUT).toFixed(1) + " " + H + "L0 " + H + 'Z" fill="url(#ovGrad)"/>' +
-      '<path d="' + d + '" fill="none" stroke="' + col + '" stroke-width="2" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>' +
-      '<line id="ovCross" y1="0" y2="' + H + '" class="cross" data-s="display:none"/><circle id="ovDot" r="4.5" class="dot-c" data-s="display:none" fill="' + col + '"/>';
+      '<line x1="0" x2="' + xEnd + '" y1="' + openY + '" y2="' + openY + '" class="datum"/>' +
+      '<path d="' + d + "L" + xEnd + " " + H + "L0 " + H + 'Z" fill="url(#ovHatch)"/>' +
+      '<path d="' + d + '" fill="none" stroke="' + col + '" stroke-width="1.75" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>' +
+      '<line id="ovCross" y1="0" y2="' + H + '" class="cross" data-s="display:none"/><circle id="ovDot" r="4" class="dot-c" data-s="display:none" fill="' + col + '"/>';
     svg._map = { X: X, Y: Y, ys: ys, W: W };
     var first = pts[0][1], last = pts[pts.length - 1][1];
     var label = range === "all" ? "since " + new Date(pts[0][0] * 1000).getFullYear() : LABELS[range];
@@ -346,7 +349,17 @@
       return '<div data-h="' + (+b.height) + '" role="button" tabindex="0"><b>' + F.int(b.height) + '</b><span>' + esc(x.pool && x.pool.name || "—") + '</span><em>' + F.int(b.tx_count) + ' tx · ' + esc(F.agoShort(b.timestamp)) + '</em></div>';
     }).join("");
     var pf = Array.isArray(B.load().portfolio) ? B.load().portfolio : [], p = B.spot();
-    if (!pf.length) { $("plPort").innerHTML = '<div class="pl-empty">Track what you own and see its value and profit here.<span class="pl-go">Add a purchase</span></div>'; return; }
+    if (!pf.length) {
+      var spu = p ? F.int(1e8 / (p * B.cur.rate)) + " sats" : "—";
+      var hr = C.hr ? F.hash(C.hr.hashrate) : "—";
+      var da = C.da ? F.pct(C.da.difficultyChange, 1) + " in " + F.int(C.da.remainingBlocks) + " blk" : "—";
+      $("plPort").innerHTML = '<div class="pl-empty"><p class="pl-copy">Log buys or follow an xpub locally. Zero accounts or servers.</p>' +
+        '<div class="t-rows pl-bench"><div class="kv"><span>1 ' + esc(B.curUnit()) + '</span><b>' + esc(spu) + '</b></div>' +
+        '<div class="kv"><span>Hashrate</span><b>' + esc(hr) + '</b></div>' +
+        '<div class="kv"><span>Next difficulty</span><b>' + esc(da) + '</b></div></div>' +
+        '<span class="pl-go">Add a purchase</span></div>';
+      return;
+    }
     var btc = 0, net = 0; pf.forEach(function (e) { btc += e.btc; net += e.btc * e.price; });
     var val = p ? btc * p : null, pl = val != null ? val - net : null;
     $("plPort").innerHTML = '<div class="t-big">' + (val != null ? F.usd0(val) : "—") + '</div><div class="t-sub">' + +btc.toFixed(8) + ' BTC</div>' +
@@ -396,15 +409,22 @@
     svg.innerHTML = '<path d="' + d + 'L200 40L0 40Z" class="sp-a"/><path d="' + d + '" class="sp-l" vector-effect="non-scaling-stroke"/>';
   }
 
-  // ── Fear and greed gauge ──
+  // ── Fear and greed gauge (horological engraved arc, no rainbow gradient) ──
   function gauge(id, v) {
     var svg = $("ov-" + id + "-g");
     if (!svg) return;
-    var a = Math.PI * (1 - v / 100), cx = 60, cy = 60, r = 48;
-    var nx = cx + Math.cos(a) * (r - 8), ny = cy - Math.sin(a) * (r - 8);
-    svg.innerHTML = '<defs><linearGradient id="fgG" x1="0" x2="1"><stop offset="0" stop-color="#cf4646"/><stop offset=".5" stop-color="#f7931a"/><stop offset="1" stop-color="#329239"/></linearGradient></defs>' +
-      '<path d="M12 60A48 48 0 0 1 108 60" fill="none" stroke="url(#fgG)" stroke-width="9" stroke-linecap="round"/>' +
-      '<line x1="60" y1="60" x2="' + nx.toFixed(1) + '" y2="' + ny.toFixed(1) + '" class="needle"/><circle cx="60" cy="60" r="5" class="needle-c"/>';
+    var pct = Math.max(0, Math.min(100, +v || 0));
+    var a = Math.PI * (1 - pct / 100), cx = 60, cy = 60, r = 48;
+    var nx = cx + Math.cos(a) * (r - 9), ny = cy - Math.sin(a) * (r - 9);
+    var ticks = [25, 50, 75].map(function (t) {
+      var ta = Math.PI * (1 - t / 100);
+      return '<line x1="' + (cx + Math.cos(ta) * (r - 5)).toFixed(1) + '" y1="' + (cy - Math.sin(ta) * (r - 5)).toFixed(1) +
+        '" x2="' + (cx + Math.cos(ta) * (r + 5)).toFixed(1) + '" y2="' + (cy - Math.sin(ta) * (r + 5)).toFixed(1) + '" class="g-tick"/>';
+    }).join("");
+    svg.innerHTML = '<path d="M12 60A48 48 0 0 1 108 60" class="g-trk"/>' +
+      '<path d="M12 60A48 48 0 0 1 108 60" class="g-val" pathLength="100" stroke-dasharray="' + pct.toFixed(1) + ' 100"/>' +
+      ticks +
+      '<line x1="60" y1="60" x2="' + nx.toFixed(1) + '" y2="' + ny.toFixed(1) + '" class="needle"/><circle cx="60" cy="60" r="3.5" class="needle-c"/>';
   }
 
   // ── Monthly returns heatmap ──
@@ -488,9 +508,12 @@
       $("ovMed").textContent = x.medianFee != null ? F.rate(x.medianFee) + " sat/vB" : "—";
 
       var era = Math.floor(h / 210000), next = (era + 1) * 210000, left = next - h, avg = C.da && C.da.timeAvg ? C.da.timeAvg / 1000 : 600;
-      $("ovRing").setAttribute("stroke-dasharray", ((h % 210000) / 2100).toFixed(2) + " 100");
+      var eraPct = (h % 210000) / 2100;
+      $("ovRing").setAttribute("stroke-dasharray", eraPct.toFixed(2) + " 100");
       $("ovRingN").textContent = F.int(left);
       $("ovHalvWhen").textContent = "Around " + new Date(Date.now() + left * avg * 1000).toLocaleDateString([], { month: "long", day: "numeric", year: "numeric" });
+      if ($("ovHalvSub")) $("ovHalvSub").textContent = F.fixed(B.subsidy(h) / 1e8, 3) + " BTC";
+      if ($("ovHalvProg")) $("ovHalvProg").textContent = eraPct.toFixed(1) + "% · Era " + (era + 1);
     }
 
     renderPulse();

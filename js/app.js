@@ -47,6 +47,8 @@
     var hub = hubOf(view), memo = B.load().hubView || {};
     memo[hub] = view;
     B.view = view; B.hub = hub;
+    var appEl = document.querySelector(".app");
+    if (appEl) appEl.dataset.view = view;
     if (!fromHash && location.hash !== "#/" + view) { try { history.pushState(null, "", "#/" + view); } catch (e) {} }
     Object.keys(VIEWS).forEach(function (v) { $("v-" + v).hidden = v !== view; });
     [].forEach.call(document.querySelectorAll("[data-hub]"), function (b) {

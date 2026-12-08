@@ -174,7 +174,8 @@
     var fee = vals[vals.length - 1];
     return { fee: fee, pct: Math.round(vals.filter(function (v) { return v > fee; }).length / vals.length * 100), n: vals.length };
   };
-  var FEE_COLORS = ["6f7d8c", "73808b", "78828b", "7c858a", "80888a", "858b89", "898d88", "8e9088", "929387", "969587", "9b9886", "9f9b85", "a39d85", "a8a084", "aca17f", "b0a177", "b4a16f", "b9a168", "bda260", "c1a258", "c5a251", "c9a14a", "c79b48", "c59546", "c38f45", "c28943", "c08341", "be7d40", "bc773e", "bb713c", "b96b3b", "b7653a", "b55d3a", "b3563b", "b04f3b", "ae483b", "ac403b", "aa393c", "a8323c"];
+  // Perceptually uniform 5-zone thermal-ledger fee ramp: Slate Ash -> Pewter-Sage -> Ochre Brass -> Signal Amber -> Burnt Vermilion
+  var FEE_COLORS = ["4d5d6b", "506270", "536774", "576d77", "5b7379", "5f7c73", "65846e", "6e8b69", "799262", "899758", "9e9649", "b4943b", "c78e2d", "d68422", "df791c", "e4711b", "e5691c", "e3621d", "df5b1f", "da5421", "d54d23", "d04725", "cb4227", "c73d28", "c33829", "bf342a", "bc302b", "b82d2c", "b52a2c", "b2272d", "af252d", "ac232d", "a9212d", "a61f2d", "a31e2d", "a01c2d", "9d1b2d", "9a192d", "97182d"];
   B.feeColor = function (r) {
     r = r == null || isNaN(r) ? 0 : r;
     var i = 0;

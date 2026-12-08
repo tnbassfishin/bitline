@@ -282,6 +282,30 @@ const X = require("../js/xpub.js");
   ok("GET /proxy/<unknown> returns 404 (no SSRF)", p404.status === 404);
   const pWild = await worker.default.fetch(new Request("https://w.example/proxy/fng", { method: "GET" }), envWith(kvStore(true), { ALLOWED_ORIGIN: "*" }));
   ok("GET /proxy/fng fails closed with 500 on wildcard ALLOWED_ORIGIN", pWild.status === 500);
+  const rlDenied = { limit: async () => ({ success: false }) };
+  const pLimited = await worker.default.fetch(new Request("https://w.example/proxy/fng", { method: "GET" }), envWith(kvStore(true), { RL: rlDenied }));
+  ok("GET /proxy/fng enforces RL rate limiter with 429", pLimited.status === 429);
+  const noPubKey = await subscribeTo(envWith(kvStore(true), { VAPID_PUBLIC_KEY: "" }), "https://push.example.test/nopub", [{ t: "block" }]);
+  ok("missing VAPID_PUBLIC_KEY fails closed with 500", noPubKey.status === 500);
+  const shortHmac = await subscribeTo(envWith(kvStore(true), { ID_HMAC_SECRET: "too-short-secret" }), "https://push.example.test/short", [{ t: "block" }]);
+  ok("short ID_HMAC_SECRET (<32 chars) fails closed with 500", shortHmac.status === 500);
+  // Bounded outbound fetch concurrency in run(env)
+  const kvConc = kvStore(true), eConc = envWith(kvConc, { MAX_SUBS: "10", MAX_LOOKUPS: "20" });
+  let inFlight = 0, peakInFlight = 0;
+  globalThis.fetch = async (u, o) => {
+    const s = String(u);
+    if (/\/api\/tx\/[0-9a-f]{64}\/status/.test(s)) {
+      inFlight++; if (inFlight > peakInFlight) peakInFlight = inFlight;
+      await new Promise(res => setTimeout(res, 15));
+      inFlight--;
+      return new Response(JSON.stringify({ confirmed: false }));
+    }
+    return prevFetch(u, o);
+  };
+  await subscribeTo(eConc, "https://push.example.test/conc1", Array.from({ length: 10 }, (_, i) => ({ t: "tx", v: ("d" + i.toString(16)).padEnd(64, "0") })));
+  await subscribeTo(eConc, "https://push.example.test/conc2", Array.from({ length: 10 }, (_, i) => ({ t: "tx", v: ("e" + i.toString(16)).padEnd(64, "0") })));
+  await worker.run(eConc);
+  ok("cron run() bounds concurrent outbound fetches to <= 6 (peak " + peakInFlight + ")", peakInFlight > 0 && peakInFlight <= 6);
   globalThis.fetch = realFetch;
 
   let bad = 0; checks.forEach(([n, c]) => { console.log((c ? "ok   " : "FAIL ") + n); if (!c) bad++; });

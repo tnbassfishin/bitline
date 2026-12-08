@@ -144,12 +144,17 @@
     return Promise.resolve({ type: "NONSTANDARD", address: "", hex: hex });
   }
 
+  var MAX_INPUT_BYTES = 1048576; // 1 MiB cap to prevent client-side memory exhaustion
+  var MAX_MONEY = 2100000000000000n; // 21,000,000 BTC in satoshis (fits safely in IEEE-754 integer range)
+
   function Reader(bytes) {
     this.b = bytes;
     this.o = 0;
   }
   Reader.prototype.left = function () { return this.b.length - this.o; };
-  Reader.prototype.need = function (n) { if (this.o + n > this.b.length) throw new Error("Unexpected end of transaction data."); };
+  Reader.prototype.need = function (n) {
+    if (!Number.isInteger(n) || n < 0 || this.o + n > this.b.length) throw new Error("Unexpected end of transaction data.");
+  };
   Reader.prototype.u8 = function () { this.need(1); return this.b[this.o++]; };
   Reader.prototype.u16 = function () { this.need(2); var v = this.b[this.o] | (this.b[this.o + 1] << 8); this.o += 2; return v >>> 0; };
   Reader.prototype.u32 = function () {
@@ -158,16 +163,32 @@
     this.o += 4;
     return v;
   };
-  Reader.prototype.u64 = function () {
-    var lo = this.u32(), hi = this.u32();
-    return hi * 4294967296 + lo;
+  Reader.prototype.u64Big = function () {
+    var lo = BigInt(this.u32()), hi = BigInt(this.u32());
+    return (hi << 32n) | lo;
+  };
+  Reader.prototype.amount = function () {
+    var v = this.u64Big();
+    if (v > MAX_MONEY) throw new Error("Output amount exceeds 21,000,000 BTC money range.");
+    return v;
   };
   Reader.prototype.varint = function () {
     var f = this.u8();
     if (f < 0xfd) return f;
-    if (f === 0xfd) return this.u16();
-    if (f === 0xfe) return this.u32();
-    return this.u64();
+    if (f === 0xfd) {
+      var v16 = this.u16();
+      if (v16 < 0xfd) throw new Error("Non-canonical CompactSize integer.");
+      return v16;
+    }
+    if (f === 0xfe) {
+      var v32 = this.u32();
+      if (v32 <= 0xffff) throw new Error("Non-canonical CompactSize integer.");
+      return v32;
+    }
+    var v64 = this.u64Big();
+    if (v64 <= 0xffffffffn) throw new Error("Non-canonical CompactSize integer.");
+    if (v64 > BigInt(MAX_INPUT_BYTES)) throw new Error("CompactSize length exceeds maximum supported size.");
+    return Number(v64);
   };
   Reader.prototype.slice = function (n) {
     this.need(n);
@@ -185,20 +206,22 @@
   }
 
   function decodeRawTxBytes(bytes) {
+    if (bytes.length > MAX_INPUT_BYTES) throw new Error("Transaction exceeds 1 MB decoder limit.");
     var r = new Reader(bytes);
     var verStart = r.o;
     var version = r.u32();
     var verBytes = bytes.subarray(verStart, r.o);
 
     var isSegwit = false;
-    if (r.left() >= 2 && bytes[r.o] === 0x00 && bytes[r.o + 1] !== 0x00) {
+    if (r.left() >= 2 && bytes[r.o] === 0x00) {
+      if (bytes[r.o + 1] !== 0x01) throw new Error("Invalid SegWit flag byte (expected 0x01).");
       isSegwit = true;
       r.o += 2;
     }
 
     var bodyStart = r.o;
     var vinCount = r.varint();
-    if (vinCount > 10000) throw new Error("Implausible input count.");
+    if (vinCount < 1 || vinCount > 10000) throw new Error("Implausible input count.");
     var vin = [];
     for (var i = 0; i < vinCount; i++) {
       var prevHash = revHex(r.slice(32));
@@ -219,22 +242,25 @@
     }
 
     var voutCount = r.varint();
-    if (voutCount > 10000) throw new Error("Implausible output count.");
+    if (voutCount < 1 || voutCount > 10000) throw new Error("Implausible output count.");
     var rawVouts = [];
-    var totalOut = 0;
+    var totalOutBig = 0n;
     for (var j = 0; j < voutCount; j++) {
-      var val = r.u64();
+      var valBig = r.amount();
       var spkLen = r.varint();
       var spk = r.slice(spkLen);
-      totalOut += val;
-      rawVouts.push({ value: val, spk: spk });
+      totalOutBig += valBig;
+      if (totalOutBig > MAX_MONEY) throw new Error("Total transaction output exceeds 21,000,000 BTC.");
+      rawVouts.push({ value: Number(valBig), spk: spk });
     }
     var bodyEnd = r.o;
 
     if (isSegwit) {
+      var anyWitness = false;
       for (var w = 0; w < vinCount; w++) {
         var stackCount = r.varint();
         if (stackCount > 1000) throw new Error("Implausible witness stack.");
+        if (stackCount > 0) anyWitness = true;
         var items = [];
         for (var s = 0; s < stackCount; s++) {
           var ilen = r.varint();
@@ -242,6 +268,7 @@
         }
         vin[w].witness = items;
       }
+      if (!anyWitness) throw new Error("Non-canonical SegWit transaction with empty witness.");
     }
 
     var ltStart = r.o;
@@ -274,7 +301,7 @@
         locktimeLabel: locktime === 0 ? "None (0)" : locktime < 500000000 ? "Block " + locktime.toLocaleString("en-US") : new Date(locktime * 1000).toISOString().slice(0, 19).replace("T", " ") + " UTC",
         vin: vin,
         vout: res[1],
-        totalOutSats: totalOut,
+        totalOutSats: Number(totalOutBig),
         size: size,
         baseSize: baseSize,
         weight: weight,
@@ -284,19 +311,24 @@
   }
 
   function readPsbtMap(r) {
-    var entries = [];
+    var entries = [], seen = Object.create(null), terminated = false;
     while (r.left() > 0) {
       var klen = r.varint();
-      if (klen === 0) break;
+      if (klen === 0) { terminated = true; break; }
       var key = r.slice(klen);
+      var kHex = bytesToHex(key);
+      if (seen[kHex]) throw new Error("Duplicate key in PSBT map.");
+      seen[kHex] = true;
       var vlen = r.varint();
       var val = r.slice(vlen);
       entries.push({ type: key[0], key: key, val: val });
     }
+    if (!terminated) throw new Error("Unterminated PSBT map (missing 0x00 separator).");
     return entries;
   }
 
   function decodePsbtBytes(bytes) {
+    if (bytes.length > MAX_INPUT_BYTES) throw new Error("PSBT exceeds 1 MB decoder limit.");
     if (bytes.length < 10 || bytes[0] !== 0x70 || bytes[1] !== 0x73 || bytes[2] !== 0x62 || bytes[3] !== 0x74 || bytes[4] !== 0xff) {
       throw new Error("Not a valid PSBT (missing 0x70736274ff magic).");
     }
@@ -305,33 +337,53 @@
     var globalMap = readPsbtMap(r);
     var unsignedBytes = null, psbtVersion = 0, xpubCount = 0;
     globalMap.forEach(function (kv) {
-      if (kv.type === 0x00 && kv.key.length === 1) unsignedBytes = kv.val;
-      else if (kv.type === 0x01) xpubCount++;
-      else if (kv.type === 0xfb && kv.val.length >= 4) psbtVersion = (kv.val[0] | (kv.val[1] << 8) | (kv.val[2] << 16) | (kv.val[3] << 24)) >>> 0;
+      if (kv.type === 0x00) {
+        if (kv.key.length !== 1) throw new Error("Invalid PSBT_GLOBAL_UNSIGNED_TX key.");
+        unsignedBytes = kv.val;
+      } else if (kv.type === 0x01) {
+        xpubCount++;
+      } else if (kv.type === 0xfb) {
+        if (kv.key.length !== 1 || kv.val.length !== 4) throw new Error("Invalid PSBT_GLOBAL_VERSION entry.");
+        psbtVersion = (kv.val[0] | (kv.val[1] << 8) | (kv.val[2] << 16) | (kv.val[3] << 24)) >>> 0;
+      }
     });
     if (!unsignedBytes) throw new Error("PSBT v2 without global unsigned tx is not supported yet.");
     return decodeRawTxBytes(unsignedBytes).then(function (tx) {
+      if (tx.isSegwit) throw new Error("Invalid PSBT: global unsigned transaction must not contain witness data.");
+      if (tx.vin.some(function (i) { return i.scriptSigHex.length > 0; })) {
+        throw new Error("Invalid PSBT: global unsigned transaction must have empty scriptSigs.");
+      }
       var inMaps = [], outMaps = [];
       for (var i = 0; i < tx.vin.length; i++) inMaps.push(readPsbtMap(r));
       for (var j = 0; j < tx.vout.length; j++) outMaps.push(readPsbtMap(r));
+      if (r.left() !== 0) throw new Error("Trailing bytes after PSBT (" + r.left() + " bytes).");
 
       var inJobs = inMaps.map(function (map, idx) {
         var info = { value: null, type: "", address: "", signed: false, sigCount: 0, finalized: false };
-        var utxoJob = Promise.resolve();
+        var witJob = null, nonWitJob = null;
         map.forEach(function (kv) {
-          if (kv.type === 0x01 && kv.val.length >= 9) {
-            // PSBT_IN_WITNESS_UTXO: 8-byte value + varint + scriptPubKey
+          if (kv.type === 0x01) {
+            if (kv.key.length !== 1) throw new Error("Invalid PSBT_IN_WITNESS_UTXO key.");
+            // PSBT_IN_WITNESS_UTXO: 8-byte value + varint + scriptPubKey (exact length)
             var ur = new Reader(kv.val);
-            info.value = ur.u64();
+            var wVal = Number(ur.amount());
             var sl = ur.varint();
             var spk = ur.slice(sl);
-            utxoJob = classifyScript(spk).then(function (sc) { info.type = sc.type; info.address = sc.address; });
+            if (ur.left() !== 0) throw new Error("Trailing bytes in PSBT_IN_WITNESS_UTXO.");
+            witJob = classifyScript(spk).then(function (sc) {
+              return { value: wVal, type: sc.type, address: sc.address, scriptHex: sc.hex };
+            });
           } else if (kv.type === 0x00) {
-            // PSBT_IN_NON_WITNESS_UTXO: full prev tx
-            utxoJob = decodeRawTxBytes(kv.val).then(function (prevTx) {
+            if (kv.key.length !== 1) throw new Error("Invalid PSBT_IN_NON_WITNESS_UTXO key.");
+            // PSBT_IN_NON_WITNESS_UTXO: full prev tx — MUST match input outpoint txid (BIP174 / CVE-2020-14199)
+            nonWitJob = decodeRawTxBytes(kv.val).then(function (prevTx) {
+              if (prevTx.txid !== tx.vin[idx].txid) {
+                throw new Error("PSBT input #" + idx + " NON_WITNESS_UTXO txid mismatch (possible fee-spoofing attack).");
+              }
               var po = prevTx.vout[tx.vin[idx].vout];
-              if (po) { info.value = po.value; info.type = po.type; info.address = po.address; }
-            }).catch(function () {});
+              if (!po) throw new Error("PSBT input #" + idx + " vout index out of range in NON_WITNESS_UTXO.");
+              return { value: po.value, type: po.type, address: po.address, scriptHex: po.scriptHex };
+            });
           } else if (kv.type === 0x02 || kv.type === 0x13 || kv.type === 0x14) {
             info.signed = true;
             info.sigCount++;
@@ -340,18 +392,29 @@
             info.finalized = true;
           }
         });
-        return utxoJob.then(function () { return info; });
+        return Promise.all([witJob, nonWitJob]).then(function (pair) {
+          var w = pair[0], nw = pair[1];
+          if (w && nw && (w.value !== nw.value || w.scriptHex !== nw.scriptHex)) {
+            throw new Error("PSBT input #" + idx + " WITNESS_UTXO and NON_WITNESS_UTXO disagree.");
+          }
+          var u = nw || w;
+          if (u) { info.value = u.value; info.type = u.type; info.address = u.address; }
+          return info;
+        });
       });
 
-      var changeFlags = outMaps.map(function (map) {
-        return map.some(function (kv) { return kv.type === 0x02 || kv.type === 0x07; }); // BIP32 / Taproot derivation on output
+      var derivFlags = outMaps.map(function (map) {
+        return map.some(function (kv) { return kv.type === 0x02 || kv.type === 0x07; }); // Unverified BIP32 / Taproot derivation metadata
       });
 
       return Promise.all(inJobs).then(function (inInfo) {
-        var totalIn = 0, knownAll = inInfo.length > 0, signedCount = 0;
+        var totalInBig = 0n, knownAll = inInfo.length > 0, signedCount = 0;
         for (var k = 0; k < inInfo.length; k++) {
           if (inInfo[k].value == null) knownAll = false;
-          else totalIn += inInfo[k].value;
+          else {
+            totalInBig += BigInt(inInfo[k].value);
+            if (totalInBig > MAX_MONEY) throw new Error("Total PSBT input amount exceeds 21,000,000 BTC.");
+          }
           if (inInfo[k].signed) signedCount++;
           tx.vin[k].prevValue = inInfo[k].value;
           tx.vin[k].prevType = inInfo[k].type;
@@ -359,18 +422,23 @@
           tx.vin[k].signed = inInfo[k].signed;
           tx.vin[k].finalized = inInfo[k].finalized;
         }
-        for (var m = 0; m < tx.vout.length; m++) tx.vout[m].isChange = !!changeFlags[m];
+        // Never mark outputs as verified change solely from PSBT derivation tags without checking against the user's own wallet keys.
+        for (var m = 0; m < tx.vout.length; m++) {
+          tx.vout[m].hasDerivation = !!derivFlags[m];
+          tx.vout[m].isChange = false;
+        }
         // Estimate signed vSize if unsigned (add typical SegWit/Taproot witness weight per input)
         var estVsize = tx.vsize;
         if (!tx.isSegwit && inInfo.some(function (x) { return x.type === "P2WPKH" || x.type === "P2TR"; })) {
           var witBytes = 2 + inInfo.reduce(function (s, x) { return s + (x.type === "P2TR" ? 66 : 108); }, 0);
           estVsize = Math.ceil((tx.baseSize * 4 + witBytes) / 4);
         }
-        var feeSats = knownAll ? totalIn - tx.totalOutSats : null;
+        var totalIn = knownAll ? Number(totalInBig) : null;
+        var feeSats = knownAll ? Number(totalInBig - BigInt(tx.totalOutSats)) : null;
         tx.kind = "psbt";
         tx.psbtVersion = psbtVersion;
         tx.xpubCount = xpubCount;
-        tx.totalInSats = knownAll ? totalIn : null;
+        tx.totalInSats = totalIn;
         tx.feeSats = feeSats;
         tx.estVsize = estVsize;
         tx.feeRate = feeSats != null && estVsize > 0 ? feeSats / estVsize : null;
@@ -383,6 +451,7 @@
   function decodeAny(raw) {
     var s = String(raw || "").trim().replace(/\s+/g, "");
     if (!s) return Promise.reject(new Error("Paste a raw Bitcoin transaction (hex) or PSBT (base64 / hex)."));
+    if (s.length > MAX_INPUT_BYTES * 2) return Promise.reject(new Error("Input exceeds 1 MB decoder limit."));
     if (/^cHNidP/i.test(s)) {
       try { return decodePsbtBytes(b64ToBytes(s)); }
       catch (e) { return Promise.reject(new Error(e.message || "Invalid base64 PSBT.")); }

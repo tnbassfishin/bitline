@@ -27,7 +27,14 @@ function readExisting(file) {
 }
 
 function writeJson(file, obj) {
-  fs.writeFileSync(path.join(DATA_DIR, file), JSON.stringify(obj) + "\n", "utf8");
+  if (!obj || typeof obj !== "object" || Array.isArray(obj)) {
+    throw new Error(`Refusing to write malformed dataset object for ${file}`);
+  }
+  const serialized = JSON.stringify(obj) + "\n";
+  if (serialized.length > MAX_RESPONSE_BYTES) {
+    throw new Error(`Refusing to write oversized dataset ${file} (${serialized.length} bytes)`);
+  }
+  fs.writeFileSync(path.join(DATA_DIR, file), serialized, "utf8");
   const kb = (fs.statSync(path.join(DATA_DIR, file)).size / 1024).toFixed(1);
   console.log(`wrote data/${file} (${kb} KB)`);
 }
@@ -97,6 +104,9 @@ function fetchText(url, headers = {}, redirects = 0) {
         let nextUrl;
         try {
           const next = assertAllowedUrl(new URL(res.headers.location, parsed.href).href);
+          if (parsed.searchParams.has("token") && next.origin !== parsed.origin) {
+            throw new Error(`Refused cross-origin redirect for tokenized request: ${safeUrlForLog(url)}`);
+          }
           nextUrl = next.href;
         } catch (e) {
           reject(e);
@@ -535,7 +545,7 @@ async function updateProtocol() {
         else if (addr.startsWith("[")) ipv6++;
         else ipv4++;
 
-        const ua = String((info && info[1]) || "");
+        const ua = String((info && info[1]) || "").replace(/[^\x20-\x7e]/g, "");
         let label = "Other";
         const km = /Knots:([0-9a-zA-Z._-]+)/i.exec(ua);
         const sm = /\/Satoshi:(\d+\.\d+)/i.exec(ua);
@@ -547,7 +557,7 @@ async function updateProtocol() {
           label = "Bitcoin Core " + sm[1] + ".x";
         } else {
           other++;
-          const clean = ua.replace(/^\/|\/$/g, "").split(":")[0];
+          const clean = ua.replace(/^\/|\/$/g, "").split(":")[0].trim();
           if (clean) label = clean.slice(0, 24);
         }
         verCounts.set(label, (verCounts.get(label) || 0) + 1);

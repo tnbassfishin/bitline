@@ -1,0 +1,12 @@
+{
+  "name": "bitline-alerts-worker",
+  "private": true,
+  "type": "module",
+  "description": "Cloudflare Worker for Bitline background alerts and edge-cached public JSON feeds.",
+  "scripts": {
+    "deploy": "wrangler deploy"
+  },
+  "devDependencies": {
+    "wrangler": "3.114.15"
+  }
+}

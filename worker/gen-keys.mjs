@@ -17,16 +17,24 @@ if (process.argv.includes("--stdout")) {
   const dir = dirname(fileURLToPath(import.meta.url));
   const vapidFile = join(dir, ".vapid-private.jwk");
   const hmacFile = join(dir, ".id-hmac.secret");
-  writeFileSync(vapidFile, JSON.stringify(jwk) + "\n", { mode: 0o600 });
-  chmodSync(vapidFile, 0o600);
-  writeFileSync(hmacFile, hmacSecret + "\n", { mode: 0o600 });
-  chmodSync(hmacFile, 0o600);
+  try {
+    writeFileSync(vapidFile, JSON.stringify(jwk) + "\n", { mode: 0o600, flag: "wx" });
+    chmodSync(vapidFile, 0o600);
+    writeFileSync(hmacFile, hmacSecret + "\n", { mode: 0o600, flag: "wx" });
+    chmodSync(hmacFile, 0o600);
+  } catch (err) {
+    if (err && err.code === "EEXIST") {
+      console.error("Refusing to overwrite existing secret files (" + vapidFile + " / " + hmacFile + "). Remove them first if you intend to rotate keys.");
+      process.exit(1);
+    }
+    throw err;
+  }
   console.log("Wrote private secrets with mode 0600 (do not commit):");
   console.log("  " + vapidFile);
   console.log("  " + hmacFile + "\n");
   console.log("Upload them to Cloudflare without pasting through your clipboard:");
-  console.log("  cd worker");
-  console.log("  npx wrangler secret put VAPID_PRIVATE_JWK < .vapid-private.jwk");
-  console.log("  npx wrangler secret put ID_HMAC_SECRET < .id-hmac.secret");
+  console.log("  cd worker && npm ci");
+  console.log("  npx --no-install wrangler secret put VAPID_PRIVATE_JWK < .vapid-private.jwk");
+  console.log("  npx --no-install wrangler secret put ID_HMAC_SECRET < .id-hmac.secret");
   console.log("  rm .vapid-private.jwk .id-hmac.secret");
 }

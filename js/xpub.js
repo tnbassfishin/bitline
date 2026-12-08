@@ -238,19 +238,27 @@
       var m = /^(sh\(wsh|wsh|sh)\((sorted)?multi\((\d+),([^()]+)\)(\)+)$/.exec(d);
       // exactly one closing bracket per opening one: sh(wsh(...)) needs two after multi(...), wsh(...) and sh(...) need one
       if (!m || m[5].length !== (m[1] === "sh(wsh" ? 2 : 1)) throw new Error("Unsupported descriptor. Use wsh(sortedmulti(...)), sh(wsh(sortedmulti(...))) or sh(sortedmulti(...)).");
-      var need = +m[3], seenKeys = {}, allRecvOnly = true;
+      var need = +m[3], seenKeys = {}, anyRecvOnly = false, anyMultiBranch = false;
       var keys = m[4].split(",").map(function (k) {
         // An optional key origin ([fingerprint/48h/0h/0h/2h], as Bitcoin Core and Sparrow export) is read past; the key must be the account key.
         var km = /^(?:\[[0-9a-fA-F]{8}(?:\/\d+['hH]?)*\])?([1-9A-HJ-NP-Za-km-z]+)(?:\/(0|<0;1>)\/\*)?$/.exec(k);
         if (!km) throw new Error("Unsupported key in descriptor. Each key must be an account xpub, optionally with [origin] and /0/* or /<0;1>/*.");
-        if (km[2] !== "0") allRecvOnly = false;
+        if (km[2] === "0") anyRecvOnly = true;
+        else anyMultiBranch = true;
         if (Object.prototype.hasOwnProperty.call(seenKeys, km[1])) throw new Error("Duplicate key in multisig descriptor");
         seenKeys[km[1]] = 1;
         return km[1];
       });
+      if (anyRecvOnly && anyMultiBranch) throw new Error("Inconsistent derivation paths in multisig descriptor: all keys must use /0/* or all must support /<0;1>/*");
       if (need < 1 || keys.length < need || keys.length > 15) throw new Error("Invalid multisig threshold");
       return Promise.all(keys.map(parseMultiKey)).then(function (nodes) {
-        return { multi: true, wrap: m[1], sorted: !!m[2], need: need, nodes: nodes, recvOnly: allRecvOnly };
+        var seenPubs = Object.create(null);
+        for (var i = 0; i < nodes.length; i++) {
+          var pubHex = hex(compress(nodes[i].key));
+          if (seenPubs[pubHex]) throw new Error("Duplicate key in multisig descriptor");
+          seenPubs[pubHex] = true;
+        }
+        return { multi: true, wrap: m[1], sorted: !!m[2], need: need, nodes: nodes, recvOnly: anyRecvOnly };
       });
     });
   }
@@ -317,6 +325,7 @@
   }
   // Addresses [from, from+count) on the receive (0) or change (1) chain
   function addresses(node, change, from, count) {
+    if (node.recvOnly && change !== 0) return Promise.reject(new Error("This descriptor is receive-only (/0/*) and cannot derive change addresses"));
     var nodes = node.multi ? node.nodes : [node];
     return Promise.all(nodes.map(function (n) { return child(n, change); })).then(function (branches) {
       var out = [], p = Promise.resolve();

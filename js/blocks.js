@@ -337,14 +337,18 @@
 
     var bumpHtml = "";
     if (!st.confirmed && !isCoinbase && B.calcFeeBump) {
-      var defTarget = (C.fees && C.fees.fastestFee) || Math.max(5, Math.ceil((t.fee / vsize) * 1.5));
-      var b0 = B.calcFeeBump(vsize, t.fee || 0, defTarget, 110);
-      bumpHtml = '<div class="tx-bump" id="txBumpBox" data-vb="' + vsize.toFixed(2) + '" data-fee="' + (t.fee || 0) + '" data-rbf="' + (isRbf ? "1" : "0") + '">' +
+      var safeFee = Math.max(0, Math.floor(Number(t.fee) || 0));
+      var safeFast = C.fees && isFinite(Number(C.fees.fastestFee)) && Number(C.fees.fastestFee) > 0 ? Number(C.fees.fastestFee) : null;
+      var safeHalf = C.fees && isFinite(Number(C.fees.halfHourFee)) && Number(C.fees.halfHourFee) > 0 ? Number(C.fees.halfHourFee) : null;
+      var safeHour = C.fees && isFinite(Number(C.fees.hourFee)) && Number(C.fees.hourFee) > 0 ? Number(C.fees.hourFee) : null;
+      var defTarget = safeFast || Math.max(5, Math.ceil((safeFee / vsize) * 1.5));
+      var b0 = B.calcFeeBump(vsize, safeFee, defTarget, 110);
+      bumpHtml = '<div class="tx-bump" id="txBumpBox" data-vb="' + vsize.toFixed(2) + '" data-fee="' + safeFee + '" data-rbf="' + (isRbf ? "1" : "0") + '">' +
         '<div class="sec-head"><h2 class="section-title">Stuck-tx fee bump estimate</h2>' +
         '<div class="seg net-seg" id="txBumpSpd" role="group" aria-label="Target confirmation speed">' +
-        '<button type="button" data-rate="' + ((C.fees && C.fees.fastestFee) || defTarget) + '" aria-pressed="true">Next block</button>' +
-        '<button type="button" data-rate="' + ((C.fees && C.fees.halfHourFee) || Math.max(2, Math.round(defTarget * 0.8))) + '" aria-pressed="false">30 min</button>' +
-        '<button type="button" data-rate="' + ((C.fees && C.fees.hourFee) || Math.max(1, Math.round(defTarget * 0.6))) + '" aria-pressed="false">1 hr</button></div></div>' +
+        '<button type="button" data-rate="' + (safeFast || defTarget) + '" aria-pressed="true">Next block</button>' +
+        '<button type="button" data-rate="' + (safeHalf || Math.max(2, Math.round(defTarget * 0.8))) + '" aria-pressed="false">30 min</button>' +
+        '<button type="button" data-rate="' + (safeHour || Math.max(1, Math.round(defTarget * 0.6))) + '" aria-pressed="false">1 hr</button></div></div>' +
         '<div class="fields" id="txBumpOut">' +
         field("RBF replacement" + (isRbf ? "" : " (not signaled)"), F.int(b0.rbfTotal) + " sats <span class=\"muted\">(+" + F.int(b0.rbfExtra) + " · " + F.rate(b0.rbfRate) + " sat/vB)</span>") +
         field("CPFP child (110 vB)", F.int(b0.cpfpChildFee) + " sats <span class=\"muted\">(" + F.rate(b0.cpfpChildRate) + " sat/vB child)</span>") +
@@ -570,18 +574,29 @@
 
   $("detailBody").addEventListener("input", function (e) {
     if (e.target && e.target.id === "bcHex") {
-      var clean = e.target.value.trim().replace(/\s+/g, "");
-      var m = $("bcMeta"), prev = $("bcPreview");
+      var raw = e.target.value;
+      var clean = raw.trim().replace(/\s+/g, "");
+      var m = $("bcMeta"), prev = $("bcPreview"), sendBtn = $("bcSend");
+      if (B.looksLikeSecret && B.looksLikeSecret(raw)) {
+        e.target.value = "";
+        if (m) m.textContent = "0 bytes";
+        if (sendBtn) sendBtn.disabled = true;
+        if (prev) { prev.innerHTML = '<div class="neg">Refused: never paste a private key or seed phrase here.</div>'; prev.hidden = false; }
+        return;
+      }
+      if (sendBtn) sendBtn.disabled = /^(?:70736274ff|cHNidP)/i.test(clean);
       if (m) m.textContent = (clean.length % 2 === 0 ? Math.floor(clean.length / 2) + " bytes" : "Odd hex length");
       if (prev) {
         if (!clean || clean.length < 40 || !window.BitlineTx) { prev.hidden = true; prev.innerHTML = ""; return; }
         window.BitlineTx.decode(clean).then(function (tx) {
           if (!$("bcPreview")) return;
           if (tx.kind === "psbt") {
-            prev.innerHTML = '<div class="neg">That is a PSBT (not yet finalized/extracted to raw tx hex). Decode it in Calculators → Offline decoder.</div>';
+            if ($("bcSend")) $("bcSend").disabled = true;
+            prev.innerHTML = '<div class="neg">That is a PSBT (not yet finalized/extracted to raw tx hex). Broadcasting is disabled to avoid leaking xpubs/paths. Decode it in Calculators → Offline decoder.</div>';
             prev.hidden = false;
             return;
           }
+          if ($("bcSend")) $("bcSend").disabled = false;
           var dests = tx.vout.slice(0, 4).map(function (o) {
             return '<div class="txio-row"><span class="pill">' + esc(o.type) + '</span><span class="txio-addr"><code>' + esc(o.address || o.opReturn || "Script") + '</code></span><b>' + F.btc(o.value, 6) + '</b></div>';
           }).join("");

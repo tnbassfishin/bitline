@@ -2,9 +2,9 @@
 (function () {
   "use strict";
   var B = window.Bitline, $ = B.$, esc = B.esc;
-  // [name, fill, rgb, lightInk (>=5.4:1 on #fbfaf6), darkInk (>=6.5:1 on #141413), btnInk]
+  // [name, fill, rgb, lightInk (>=5.9:1 on #fcfbf8), darkInk (>=6.5:1 on #141413), btnInk]
   var COLORS = [
-    ["Orange", "#f7931a", "247, 147, 26", "#a85200", "#f7931a", "#0c0c0b"],
+    ["Orange", "#f7931a", "247, 147, 26", "#a64400", "#f7931a", "#0c0c0b"],
     ["Blue", "#2563eb", "37, 99, 235", "#1d4ed8", "#60a5fa", "#ffffff"],
     ["Green", "#15803d", "21, 128, 61", "#166534", "#4ade80", "#ffffff"],
     ["Bronze", "#8c5a3c", "140, 90, 60", "#75492e", "#d49b76", "#ffffff"],

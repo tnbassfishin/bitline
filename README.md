@@ -54,11 +54,11 @@ Bitline uses a **Broadsheet Chronometer Ledger** design system—one hairline-ru
 
 | Role | Dark | Light |
 | --- | --- | --- |
-| Page | `#0c0c0b` | `#f4f2ec` |
-| Ruled panels | `#141413` | `#fbfaf6` |
-| Hairlines & broadsheet rules | `#242320`, `#34322e`, `2px #e6e3db` | `#dedad0`, `#c8c3b7`, `2px #0f0f0e` |
+| Page | `#0a0a09` | `#efece4` |
+| Ruled panels | `#141413` | `#fcfbf8` |
+| Hairlines & broadsheet rules | `#242320`, `#34322e`, `2px #e6e3db` | `#dbd6cb`, `#c4bfb2`, `2px #0f0f0e` |
 | Static instrumentation & gauges | `#c9c5bc` | `#2c2a26` |
-| Live chain signal & primary accent | Bitcoin orange `#f7931a` | `#f7931a` (stroke `#c46200`, AA text `#a85200`) |
+| Live chain signal & primary accent | Bitcoin orange `#f7931a` | `#f7931a` (stroke `#d45a00`, AA text `#a64400`) |
 | Up and down | `#3fa847` green, `#e56363` red | `#1f7327` green, `#b82d2d` red |
 | Secondary & tertiary ink (WCAG AA) | `#a39e95`, `#8f8a81` | `#57534a`, `#69645a` |
 

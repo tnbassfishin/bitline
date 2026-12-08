@@ -32,10 +32,12 @@
   });
   var series = chart.addAreaSeries({ lineWidth: 2, priceLineVisible: true, lastValueVisible: true });
   function theme() {
-    var c = B.css("--accent-stroke") || B.css("--accent") || "#f7931a";
-    var rgb = B.css("--accent-rgb") || "247, 147, 26";
+    var sig = B.css("--accent-stroke") || B.css("--accent") || "#f7931a";
+    var ink = B.css("--ch-price") || B.css("--meter-ink") || "#e6e3db";
+    var dark = B.isDark();
+    var wash = dark ? "rgba(230, 227, 219, .06)" : "rgba(28, 27, 25, .055)";
     chart.applyOptions({ layout: { textColor: B.css("--label-2") }, grid: { horzLines: { color: B.css("--grid") } } });
-    series.applyOptions({ lineColor: c, topColor: "rgba(" + rgb + ", .05)", bottomColor: "rgba(" + rgb + ", .05)" });
+    series.applyOptions({ lineColor: ink, topColor: wash, bottomColor: "rgba(0, 0, 0, 0)", priceLineColor: sig, priceLineStyle: 2 });
   }
   theme();
   B.on("theme", theme);

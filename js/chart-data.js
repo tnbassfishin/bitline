@@ -150,7 +150,7 @@
         if (v.length < 5) throw new Error("empty diff");
         return v;
       }).catch(function () {
-        return B.getJSON("https://mempool.space/api/v1/mining/hashrate/3y").then(function (j) {
+        return B.getJSON(B.chainApi() + "/v1/mining/hashrate/3y").then(function (j) {
           return (j.difficulty || []).map(function (p) { return [dayTs(p.time), p.difficulty]; });
         });
       });
@@ -170,7 +170,7 @@
   // Blockchain.info + mempool.space fallback (for existing network charts)
   function ms(path, iv) {
     return cached("ms_" + path + "_" + iv, 60e3, function () {
-      return B.getJSON("https://mempool.space/api/v1/mining/" + path + "/" + iv);
+      return B.getJSON(B.chainApi() + "/v1/mining/" + path + "/" + iv);
     });
   }
   var BLOCKS_DAY = 144;
@@ -206,7 +206,7 @@
     var order = DAYS && DAYS <= 365 ? ["1y", "2y", "3y", "all"] : DAYS && DAYS <= 730 ? ["2y", "3y", "all"] : ["all", "3y", "2y"];
     function fetchIv(iv) {
       return cached("ln_" + iv, STALE, function () {
-        return B.getJSON("https://mempool.space/api/v1/lightning/statistics/" + iv).then(function (j) {
+        return B.getJSON(B.chainApi() + "/v1/lightning/statistics/" + iv).then(function (j) {
           if (!Array.isArray(j) || j.length < 2) throw new Error("empty");
           return j;
         });

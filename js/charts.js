@@ -850,6 +850,13 @@
     }
   }
 
+  function syncPinBtn(id) {
+    var b = $("cbPin"); if (!b) return;
+    var list = B.load().pinCharts || [], on = list.indexOf(id) >= 0;
+    b.setAttribute("aria-pressed", String(on));
+    b.textContent = on ? "Pinned" : "Pin";
+  }
+
   function expand(id) {
     var c = BY_ID[id]; if (!c) return;
     bigId = id; cmpId = "";
@@ -860,6 +867,7 @@
       return '<option value="' + esc(x.id) + '">' + esc(x.t) + '</option>';
     }).join("");
     $("cbLog").checked = !!c.log;
+    syncPinBtn(id);
     $("cbPlot").innerHTML = '<div class="loading" data-s="padding:40px"><span class="spinner"></span>Loading</div>';
     $("cbLegend").innerHTML = "";
     B.openSheet("chartBig");
@@ -891,6 +899,26 @@
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(function () { URL.revokeObjectURL(a.href); }, 2000);
   }
+  if ($("cbPin")) $("cbPin").addEventListener("click", function () {
+    if (!bigId) return;
+    var list = (B.load().pinCharts || []).slice();
+    var idx = list.indexOf(bigId);
+    if (idx >= 0) {
+      list.splice(idx, 1);
+      B.toast("Removed chart from Dashboard");
+    } else {
+      if (list.length >= 6) { B.toast("You can pin up to 6 charts to Dashboard."); return; }
+      list.push(bigId);
+      B.toast("Pinned chart to Dashboard");
+    }
+    B.save({ pinCharts: list });
+    syncPinBtn(bigId);
+    B.emit("pincharts", list);
+  });
+  if ($("cbEmbed")) $("cbEmbed").addEventListener("click", function () {
+    if (!bigId || !B.openEmbedBuilder) return;
+    B.openEmbedBuilder("chart", bigId);
+  });
   $("cbCsv").addEventListener("click", function () {
     if (!bigId || !bigRes) return;
     var pts = cleanPts(bigRes.primary);

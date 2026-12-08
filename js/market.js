@@ -867,4 +867,46 @@
     if (e.key === "i" || e.key === "I") { e.preventDefault(); toggleInd(); if ($("chips").classList.contains("open")) { var f = $("chips").querySelector(".chip"); if (f) f.focus(); } }
     else if (e.key === "Escape") { closeInd(); }
   });
+
+  // Derivatives & market microstructure strip (from daily/6h data/derivatives.json)
+  function loadDerivatives() {
+    var box = $("derivStrip");
+    if (!box) return;
+    fetch("data/derivatives.json").then(function (r) { if (!r.ok) throw 0; return r.json(); }).then(function (d) {
+      var s = d && d.snapshot;
+      if (!s) return;
+      var items = [];
+      if (s.fundingAnnualized != null) {
+        var fc = s.fundingAnnualized > 0 ? "pos" : s.fundingAnnualized < 0 ? "neg" : "";
+        items.push('<button class="dv-item" type="button" data-dchart="btc-funding-rate"><span>Perp funding (ann.)</span><b class="' + fc + '">' + F.pct(s.fundingAnnualized, 1) + '</b><em>' + (s.fundingRate8h != null ? F.pct(s.fundingRate8h, 4) + ' / 8h' : 'Deribit/OKX') + '</em></button>');
+      }
+      if (s.futuresOiUsd > 0) {
+        items.push('<button class="dv-item" type="button" data-dchart="btc-futures-oi"><span>Futures open interest</span><b>' + F.usd0(s.futuresOiUsd / 1e9) + 'B</b><em>OKX BTC contracts</em></button>');
+      }
+      if (s.futuresBasisPct != null) {
+        var bc = s.futuresBasisPct > 0 ? "pos" : s.futuresBasisPct < 0 ? "neg" : "";
+        items.push('<div class="dv-item"><span>Futures basis (ann.)</span><b class="' + bc + '">' + F.pct(s.futuresBasisPct, 1) + '</b><em>Deribit dated</em></div>');
+      }
+      if (s.dvol > 0) {
+        items.push('<button class="dv-item" type="button" data-dchart="btc-dvol"><span>BTC DVOL (30D IV)</span><b>' + F.fixed(s.dvol, 1) + '</b><em>Deribit implied vol</em></button>');
+      }
+      if (s.optionsOiBtc > 0) {
+        items.push('<div class="dv-item"><span>Options OI · P/C</span><b>' + F.int(Math.round(s.optionsOiBtc / 1000)) + 'k BTC</b><em>Put/Call ' + F.fixed(s.putCallRatio || 0, 2) + '</em></div>');
+      }
+      if (s.coinbasePremiumPct != null) {
+        var pc = s.coinbasePremiumPct > 0 ? "pos" : s.coinbasePremiumPct < 0 ? "neg" : "";
+        items.push('<div class="dv-item"><span>Coinbase premium</span><b class="' + pc + '">' + F.pct(s.coinbasePremiumPct, 3) + '</b><em>vs Kraken spot</em></div>');
+      }
+      if (!items.length) return;
+      box.innerHTML = '<div class="dv-head"><b>Derivatives &amp; microstructure</b><span class="muted">Updated ' + B.esc(d.updated ? new Date(d.updated).toLocaleDateString([], { month: "short", day: "numeric" }) : "recently") + '</span></div><div class="dv-row">' + items.join("") + '</div>';
+      box.hidden = false;
+    }).catch(function () {});
+  }
+  if ($("derivStrip")) {
+    $("derivStrip").addEventListener("click", function (e) {
+      var b = e.target.closest("[data-dchart]");
+      if (b && B.routes && B.routes.chart) B.routes.chart(b.dataset.dchart, "1year");
+    });
+    loadDerivatives();
+  }
 })();

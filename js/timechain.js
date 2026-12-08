@@ -314,7 +314,7 @@
       return;
     }
     out.textContent = "Looking up…";
-    B.getJSON("https://mempool.space/api/v1/mining/blocks/timestamp/" + Math.floor(t)).then(function (b) {
+    B.getJSON(B.chainApi() + "/v1/mining/blocks/timestamp/" + Math.floor(t)).then(function (b) {
       if ($("fD").value !== v) return;
       out.innerHTML = "Block <b>" + F.int(b.height) + "</b> was the latest block at noon that day";
     }).catch(function () {

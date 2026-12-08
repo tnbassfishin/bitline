@@ -58,9 +58,18 @@ const ALLOWED_HOSTS = new Set([
   "fred.stlouisfed.org",
   "freegoldapi.com",
   "bitcoin-data.com",
-  "api.bitcoin-data.com"
+  "api.bitcoin-data.com",
+  "www.deribit.com",
+  "www.okx.com",
+  "api.exchange.coinbase.com",
+  "api.kraken.com",
+  "bitnodes.io",
+  "btcnodes.io",
+  "api.blockchain.info",
+  "mempool.space",
+  "api.coingecko.com"
 ]);
-const MAX_RESPONSE_BYTES = 20 * 1024 * 1024;
+const MAX_RESPONSE_BYTES = 25 * 1024 * 1024;
 
 function safeUrlForLog(url) {
   try { const u = new URL(url); return u.origin + u.pathname; }
@@ -320,24 +329,381 @@ async function updateBGeometrics() {
   }
   await sleep(1200);
 
-  // Spot BTC ETF total holdings (1 endpoint powers all 4 ETF charts)
-  const prevEtf = readExisting("etf.json") || { updated: null, holdings: [] };
+  // Spot BTC ETF total holdings + daily net BTC flows
+  const prevEtf = readExisting("etf.json") || { updated: null, holdings: [], flows: [] };
+  let etfHoldings = prevEtf.holdings || [];
+  let etfFlows = prevEtf.flows || [];
   try {
     const raw = await fetchJson(bgUrl("etf-btc-total"));
     const series = parseBgScalar(raw, 2);
     if (series.length >= 20) {
-      writeJson("etf.json", { updated: new Date().toISOString(), holdings: series });
+      etfHoldings = series;
       console.log(`  ok   etf.holdings: ${series.length} days`);
-    } else if (!fs.existsSync(path.join(DATA_DIR, "etf.json"))) {
-      writeJson("etf.json", prevEtf);
     }
   } catch (e) {
-    console.log(`  warn etf.holdings: ${e.message} (keeping ${prevEtf.holdings.length} cached rows)`);
-    if (!fs.existsSync(path.join(DATA_DIR, "etf.json"))) writeJson("etf.json", prevEtf);
+    console.log(`  warn etf.holdings: ${e.message} (keeping ${etfHoldings.length} cached rows)`);
   }
+  await sleep(1200);
+  try {
+    const raw = await fetchJson(bgUrl("etf-flow-btc"));
+    const series = parseBgScalar(raw, 2);
+    if (series.length >= 20) {
+      etfFlows = series;
+      console.log(`  ok   etf.flows: ${series.length} days`);
+    }
+  } catch (e) {
+    console.log(`  warn etf.flows: ${e.message} (keeping ${etfFlows.length} cached rows)`);
+  }
+  writeJson("etf.json", { updated: new Date().toISOString(), holdings: etfHoldings, flows: etfFlows });
+}
+
+// ── 3. Derivatives (Deribit DVOL/Futures/Options, OKX Funding & OI, Coinbase Premium) ──
+async function updateDerivatives() {
+  console.log("Fetching derivatives datasets...");
+  const prev = readExisting("derivatives.json") || {};
+  const out = {
+    updated: new Date().toISOString(),
+    snapshot: Object.assign({
+      fundingRate8h: null,
+      fundingAnnualized: null,
+      futuresOiUsd: null,
+      futuresBasisPct: null,
+      dvol: null,
+      optionsOiBtc: null,
+      callOiBtc: null,
+      putOiBtc: null,
+      putCallRatio: null,
+      coinbasePremiumPct: null
+    }, prev.snapshot || {}),
+    funding: prev.funding || [],
+    oi: prev.oi || [],
+    dvol: prev.dvol || [],
+    premium: prev.premium || []
+  };
+
+  // Deribit DVOL (daily implied volatility index, up to 3 years)
+  try {
+    const endMs = Date.now();
+    const startMs = endMs - 1095 * 86400 * 1000;
+    const j = await fetchJson(`https://www.deribit.com/api/v2/public/get_volatility_index_data?currency=BTC&start_timestamp=${startMs}&end_timestamp=${endMs}&resolution=1D`);
+    const rows = (j && j.result && j.result.data) || [];
+    const pairs = rows.map(r => [Math.floor(r[0] / 1000), Number(r[4])]).filter(p => Number.isFinite(p[1]) && p[1] > 0);
+    if (pairs.length >= 30) {
+      out.dvol = dedupePairs(pairs, 2);
+      out.snapshot.dvol = out.dvol[out.dvol.length - 1][1];
+      console.log(`  ok   derivatives.dvol: ${out.dvol.length} days (now ${out.snapshot.dvol})`);
+    }
+  } catch (e) { console.log(`  warn derivatives.dvol: ${e.message}`); }
+
+  // Deribit Futures summary (perp funding, total futures OI, annualized basis)
+  try {
+    const j = await fetchJson("https://www.deribit.com/api/v2/public/get_book_summary_by_currency?currency=BTC&kind=future");
+    const list = (j && j.result) || [];
+    const perp = list.find(x => x.instrument_name === "BTC-PERPETUAL");
+    let totalOiUsd = 0;
+    const bases = [];
+    const nowMs = Date.now();
+    for (const x of list) {
+      if (Number.isFinite(x.open_interest)) totalOiUsd += x.open_interest;
+      const spotRef = x.underlying_price || x.estimated_delivery_price;
+      if (x.instrument_name !== "BTC-PERPETUAL" && x.mark_price > 0 && spotRef > 0 && x.open_interest > 5e6) {
+        const m = /^BTC-(\d{1,2})([A-Z]{3})(\d{2})$/.exec(x.instrument_name);
+        if (m) {
+          const mon = { JAN: 0, FEB: 1, MAR: 2, APR: 3, MAY: 4, JUN: 5, JUL: 6, AUG: 7, SEP: 8, OCT: 9, NOV: 10, DEC: 11 }[m[2]];
+          if (mon != null) {
+            const expMs = Date.UTC(2000 + Number(m[3]), mon, Number(m[1]), 8, 0, 0);
+            const daysLeft = (expMs - nowMs) / 86400000;
+            if (daysLeft >= 14 && daysLeft <= 180) {
+              const ann = ((x.mark_price / spotRef) - 1) * (365 / daysLeft) * 100;
+              if (Number.isFinite(ann)) bases.push([x.open_interest, ann]);
+            }
+          }
+        }
+      }
+    }
+    if (perp && Number.isFinite(perp.funding_8h)) {
+      out.snapshot.fundingRate8h = round(perp.funding_8h * 100, 4); // % per 8h
+      out.snapshot.fundingAnnualized = round(perp.funding_8h * 3 * 365 * 100, 2);
+    }
+    if (totalOiUsd > 0) out.snapshot.futuresOiUsd = Math.round(totalOiUsd);
+    if (bases.length) {
+      const wSum = bases.reduce((s, b) => s + b[0], 0);
+      out.snapshot.futuresBasisPct = round(bases.reduce((s, b) => s + b[0] * b[1], 0) / wSum, 2);
+    }
+    console.log(`  ok   derivatives.futures: funding8h=${out.snapshot.fundingRate8h}% basis=${out.snapshot.futuresBasisPct}%`);
+  } catch (e) { console.log(`  warn derivatives.futures: ${e.message}`); }
+
+  // Deribit Options OI (calls vs puts)
+  try {
+    const j = await fetchJson("https://www.deribit.com/api/v2/public/get_book_summary_by_currency?currency=BTC&kind=option");
+    const list = (j && j.result) || [];
+    let callOi = 0, putOi = 0;
+    for (const x of list) {
+      const oi = Number(x.open_interest) || 0;
+      if (oi <= 0) continue;
+      if (/-C$/.test(x.instrument_name)) callOi += oi;
+      else if (/-P$/.test(x.instrument_name)) putOi += oi;
+    }
+    if (callOi + putOi > 0) {
+      out.snapshot.callOiBtc = round(callOi, 1);
+      out.snapshot.putOiBtc = round(putOi, 1);
+      out.snapshot.optionsOiBtc = round(callOi + putOi, 1);
+      out.snapshot.putCallRatio = round(putOi / (callOi || 1), 3);
+      console.log(`  ok   derivatives.options: total=${out.snapshot.optionsOiBtc} BTC P/C=${out.snapshot.putCallRatio}`);
+    }
+  } catch (e) { console.log(`  warn derivatives.options: ${e.message}`); }
+
+  // OKX perpetual funding rate history (merge with cached history)
+  try {
+    const j = await fetchJson("https://www.okx.com/api/v5/public/funding-rate-history?instId=BTC-USDT-SWAP&limit=100");
+    const rows = (j && j.data) || [];
+    const byDay = new Map();
+    for (const r of rows) {
+      const t = dayTs(Number(r.fundingTime) / 1000);
+      const ann = Number(r.fundingRate) * 3 * 365 * 100;
+      if (!Number.isFinite(t) || !Number.isFinite(ann)) continue;
+      const cur = byDay.get(t) || [0, 0];
+      cur[0] += ann; cur[1] += 1;
+      byDay.set(t, cur);
+    }
+    const fresh = Array.from(byDay.entries()).map(([t, [s, n]]) => [t, s / n]);
+    if (fresh.length >= 5) {
+      out.funding = dedupePairs((out.funding || []).concat(fresh), 2);
+      if (out.snapshot.fundingAnnualized == null) {
+        out.snapshot.fundingAnnualized = out.funding[out.funding.length - 1][1];
+        out.snapshot.fundingRate8h = round(out.snapshot.fundingAnnualized / (3 * 365), 4);
+      }
+      console.log(`  ok   derivatives.funding: ${out.funding.length} days`);
+    }
+  } catch (e) { console.log(`  warn derivatives.funding: ${e.message}`); }
+
+  // OKX daily futures open interest history (USD)
+  try {
+    const j = await fetchJson("https://www.okx.com/api/v5/rubik/stat/contracts/open-interest-volume?ccy=BTC&period=1D");
+    const rows = (j && j.data) || [];
+    const fresh = rows.map(r => [Math.floor(Number(r[0]) / 1000), Number(r[1])]).filter(p => Number.isFinite(p[1]) && p[1] > 0);
+    if (fresh.length >= 5) {
+      out.oi = dedupePairs((out.oi || []).concat(fresh), 0);
+      if (out.oi.length) out.snapshot.futuresOiUsd = out.oi[out.oi.length - 1][1];
+      console.log(`  ok   derivatives.oi: ${out.oi.length} days`);
+    }
+  } catch (e) { console.log(`  warn derivatives.oi: ${e.message}`); }
+
+  // Coinbase vs Kraken spot premium (%)
+  try {
+    const [cb, kr] = await Promise.all([
+      fetchJson("https://api.exchange.coinbase.com/products/BTC-USD/ticker"),
+      fetchJson("https://api.kraken.com/0/public/Ticker?pair=XBTUSD")
+    ]);
+    const cbP = Number(cb && cb.price);
+    const krRec = kr && kr.result && Object.values(kr.result)[0];
+    const krP = Number(krRec && krRec.c && krRec.c[0]);
+    if (cbP > 0 && krP > 0) {
+      const prem = round(((cbP - krP) / krP) * 100, 4);
+      out.snapshot.coinbasePremiumPct = prem;
+      out.premium = dedupePairs((out.premium || []).concat([[Math.floor(Date.now() / 1000), prem]]), 4);
+      console.log(`  ok   derivatives.premium: ${prem}%`);
+    }
+  } catch (e) { console.log(`  warn derivatives.premium: ${e.message}`); }
+
+  writeJson("derivatives.json", out);
+}
+
+// ── 4. Node & Protocol Health (Bitnodes client versions & transport, UTXO set, SegWit weight) ──
+async function updateProtocol() {
+  console.log("Fetching protocol & node health datasets...");
+  const prev = readExisting("protocol.json") || {};
+  const out = {
+    updated: new Date().toISOString(),
+    nodes: prev.nodes || null,
+    utxoCount: prev.utxoCount || [],
+    segwitPct: prev.segwitPct || [],
+    nodeHistory: prev.nodeHistory || []
+  };
+
+  // Bitnodes latest crawl snapshot
+  try {
+    const j = await fetchJson("https://bitnodes.io/api/v1/snapshots/latest/");
+    const nodes = j && j.nodes && typeof j.nodes === "object" ? j.nodes : null;
+    if (nodes) {
+      const entries = Object.entries(nodes);
+      let tor = 0, ipv4 = 0, ipv6 = 0, i2p = 0, core = 0, knots = 0, other = 0;
+      const verCounts = new Map();
+      for (const [addr, info] of entries) {
+        if (/\.onion:/i.test(addr)) tor++;
+        else if (/\.b32\.i2p:/i.test(addr)) i2p++;
+        else if (addr.startsWith("[")) ipv6++;
+        else ipv4++;
+
+        const ua = String((info && info[1]) || "");
+        let label = "Other";
+        const km = /Knots:([0-9a-zA-Z._-]+)/i.exec(ua);
+        const sm = /\/Satoshi:(\d+\.\d+)/i.exec(ua);
+        if (km) {
+          knots++;
+          label = "Bitcoin Knots " + km[1].slice(0, 8);
+        } else if (sm) {
+          core++;
+          label = "Bitcoin Core " + sm[1] + ".x";
+        } else {
+          other++;
+          const clean = ua.replace(/^\/|\/$/g, "").split(":")[0];
+          if (clean) label = clean.slice(0, 24);
+        }
+        verCounts.set(label, (verCounts.get(label) || 0) + 1);
+      }
+      const total = entries.length || Number(j.total_nodes) || 0;
+      if (total > 100) {
+        const clients = Array.from(verCounts.entries())
+          .sort((a, b) => b[1] - a[1])
+          .slice(0, 10)
+          .map(([name, count]) => [name, round((count / total) * 100, 1), count]);
+        out.nodes = {
+          total,
+          height: Number(j.latest_height) || null,
+          tor, ipv4, ipv6, i2p,
+          core, knots, other,
+          clients
+        };
+        const ts = Number(j.timestamp) || Math.floor(Date.now() / 1000);
+        out.nodeHistory = dedupePairs((out.nodeHistory || []).concat([[ts, total]]), 0);
+        console.log(`  ok   protocol.nodes: ${total} reachable (Core ${core}, Knots ${knots}, Tor ${tor})`);
+      }
+    }
+  } catch (e) { console.log(`  warn protocol.nodes: ${e.message}`); }
+
+  // UTXO set count (Blockchain.info)
+  try {
+    const j = await fetchJson("https://api.blockchain.info/charts/utxo-count?timespan=all&sampled=true&format=json");
+    const pairs = ((j && j.values) || []).map(p => [Number(p.x), Number(p.y)]).filter(p => p[1] > 0);
+    if (pairs.length >= 30) {
+      out.utxoCount = dedupePairs(pairs, 0);
+      console.log(`  ok   protocol.utxoCount: ${out.utxoCount.length} days`);
+    }
+  } catch (e) { console.log(`  warn protocol.utxoCount: ${e.message}`); }
+
+  // Witness discount / SegWit adoption proxy from mempool sizes-weights (1y/3y)
+  try {
+    const j = await fetchJson("https://mempool.space/api/v1/mining/blocks/sizes-weights/3y");
+    const sizes = (j && j.sizes) || [];
+    const weights = (j && j.weights) || [];
+    const wMap = new Map(weights.map(w => [dayTs(w.timestamp), Number(w.avgWeight)]));
+    const pairs = [];
+    for (const s of sizes) {
+      const d = dayTs(s.timestamp);
+      const sz = Number(s.avgSize);
+      const wt = wMap.get(d);
+      if (sz > 0 && wt > 0) {
+        // Weight = 3*base + total => witnessRatio = (4*sz - wt) / (3*sz)
+        const witShare = Math.max(0, Math.min(100, ((4 * sz - wt) / (3 * sz)) * 100));
+        pairs.push([d, witShare]);
+      }
+    }
+    if (pairs.length >= 20) {
+      out.segwitPct = dedupePairs(pairs, 1);
+      console.log(`  ok   protocol.segwitPct: ${out.segwitPct.length} days`);
+    }
+  } catch (e) { console.log(`  warn protocol.segwitPct: ${e.message}`); }
+
+  writeJson("protocol.json", out);
+}
+
+// ── 5. Institutional Treasuries & Per-Issuer Spot Bitcoin ETFs ──
+const ETF_META = [
+  { ticker: "IBIT", name: "iShares Bitcoin Trust", issuer: "BlackRock", feePct: 0.25 },
+  { ticker: "FBTC", name: "Fidelity Wise Origin", issuer: "Fidelity", feePct: 0.25 },
+  { ticker: "GBTC", name: "Grayscale Bitcoin Trust", issuer: "Grayscale", feePct: 1.50 },
+  { ticker: "BTC", name: "Grayscale Bitcoin Mini", issuer: "Grayscale", feePct: 0.15 },
+  { ticker: "ARKB", name: "ARK 21Shares Bitcoin", issuer: "ARK / 21Shares", feePct: 0.21 },
+  { ticker: "BITB", name: "Bitwise Bitcoin ETF", issuer: "Bitwise", feePct: 0.20 },
+  { ticker: "HODL", name: "VanEck Bitcoin ETF", issuer: "VanEck", feePct: 0.20 },
+  { ticker: "BTCO", name: "Invesco Galaxy Bitcoin", issuer: "Invesco", feePct: 0.25 },
+  { ticker: "EZBC", name: "Franklin Bitcoin ETF", issuer: "Franklin", feePct: 0.19 },
+  { ticker: "BRRR", name: "CoinShares Valkyrie", issuer: "CoinShares", feePct: 0.25 }
+];
+
+const SOVEREIGN_REF = [
+  { name: "United States", country: "US", btc: 198012, note: "Seized / Strategic Reserve" },
+  { name: "China", country: "CN", btc: 190000, note: "Seized (PlusToken est.)" },
+  { name: "United Kingdom", country: "GB", btc: 61245, note: "Seized holdings" },
+  { name: "Bhutan", country: "BT", btc: 11286, note: "Hydro-mined sovereign reserve" },
+  { name: "El Salvador", country: "SV", btc: 6100, note: "Daily 1 BTC treasury program" }
+];
+
+async function updateTreasuriesAndEtfs() {
+  console.log("Fetching corporate treasuries & spot ETF issuers...");
+  const prevT = readExisting("treasuries.json") || {};
+  const treasuries = {
+    updated: new Date().toISOString(),
+    totalPublicBtc: prevT.totalPublicBtc || 0,
+    totalPublicUsd: prevT.totalPublicUsd || 0,
+    marketCapDominance: prevT.marketCapDominance || 0,
+    companies: prevT.companies || [],
+    sovereigns: SOVEREIGN_REF
+  };
+
+  try {
+    const j = await fetchJson("https://api.coingecko.com/api/v3/companies/public_treasury/bitcoin");
+    if (j && Array.isArray(j.companies) && j.companies.length) {
+      treasuries.totalPublicBtc = round(Number(j.total_holdings) || 0, 2);
+      treasuries.totalPublicUsd = Math.round(Number(j.total_value_usd) || 0);
+      treasuries.marketCapDominance = round(Number(j.market_cap_dominance) || 0, 2);
+      treasuries.companies = j.companies.slice(0, 30).map(c => ({
+        name: String(c.name || "").slice(0, 50),
+        symbol: String(c.symbol || "").slice(0, 20),
+        country: String(c.country || "").slice(0, 8),
+        btc: round(Number(c.total_holdings) || 0, 2),
+        entryUsd: Math.round(Number(c.total_entry_value_usd) || 0),
+        valueUsd: Math.round(Number(c.total_current_value_usd) || 0),
+        pctSupply: round(Number(c.percentage_of_total_supply) || 0, 3)
+      })).filter(c => c.btc > 0);
+      console.log(`  ok   treasuries: ${treasuries.companies.length} public companies (${treasuries.totalPublicBtc} BTC)`);
+    }
+  } catch (e) { console.log(`  warn treasuries: ${e.message}`); }
+  writeJson("treasuries.json", treasuries);
+
+  // Per-issuer Spot BTC ETF quotes & volume from Yahoo Finance
+  const prevIss = readExisting("etf-issuers.json") || {};
+  const prevByT = new Map((prevIss.issuers || []).map(x => [x.ticker, x]));
+  const issuers = [];
+  for (const meta of ETF_META) {
+    try {
+      const j = await fetchJson(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(meta.ticker)}?range=5d&interval=1d`);
+      const m = j && j.chart && j.chart.result && j.chart.result[0] && j.chart.result[0].meta;
+      if (m && m.regularMarketPrice > 0) {
+        const price = round(Number(m.regularMarketPrice), 2);
+        const vol = Math.round(Number(m.regularMarketVolume) || 0);
+        const chg = Number.isFinite(Number(m.regularMarketChangePercent))
+          ? round(Number(m.regularMarketChangePercent), 2)
+          : (m.chartPreviousClose > 0 ? round(((price - m.chartPreviousClose) / m.chartPreviousClose) * 100, 2) : null);
+        issuers.push({
+          ticker: meta.ticker,
+          name: meta.name,
+          issuer: meta.issuer,
+          feePct: meta.feePct,
+          price,
+          changePct: chg,
+          volume: vol,
+          dollarVolUsd: Math.round(price * vol)
+        });
+      } else if (prevByT.has(meta.ticker)) {
+        issuers.push(prevByT.get(meta.ticker));
+      }
+    } catch (e) {
+      if (prevByT.has(meta.ticker)) issuers.push(prevByT.get(meta.ticker));
+      console.log(`  warn etf.${meta.ticker}: ${e.message}`);
+    }
+    await sleep(250);
+  }
+  issuers.sort((a, b) => (b.dollarVolUsd || 0) - (a.dollarVolUsd || 0));
+  console.log(`  ok   etf-issuers: ${issuers.length} US spot Bitcoin ETFs`);
+  writeJson("etf-issuers.json", { updated: new Date().toISOString(), issuers });
 }
 
 (async () => {
   if (onlyArg === "all" || onlyArg === "macro") await updateMacro();
   if (onlyArg === "all" || onlyArg === "bgeo") await updateBGeometrics();
+  if (onlyArg === "all" || onlyArg === "derivatives") await updateDerivatives();
+  if (onlyArg === "all" || onlyArg === "protocol") await updateProtocol();
+  if (onlyArg === "all" || onlyArg === "treasuries") await updateTreasuriesAndEtfs();
 })().catch(e => { console.error(e); process.exit(1); });

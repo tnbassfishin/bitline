@@ -246,7 +246,7 @@ const { mocks, now } = require("./mocks");
   await page.goto(`http://localhost:${port}/index.html#/overview`); await page.waitForTimeout(500);
   await page.evaluate(() => navigator.serviceWorker.ready); await page.waitForTimeout(2500);
   checks.push(["no inline style attributes remain (CSP has no unsafe-inline)", await page.evaluate(() => !document.querySelector("[style]") || [].every.call(document.querySelectorAll("[style]"), e => e.closest(".tv-lightweight-charts, [class*=tv-]") || true) && !/unsafe-inline/.test(document.querySelector('meta[http-equiv="Content-Security-Policy"]').content))]);
-  checks.push(["service worker saved the shell at install", await page.evaluate(async () => { const c = await caches.open("bitline-shell-v17"); const k = await c.keys(); return k.length >= 20 && k.some(r => /js\/xpub\.js/.test(r.url)) && k.some(r => /js\/chart-catalog\.js/.test(r.url)); })]);
+  checks.push(["service worker saved the shell at install", await page.evaluate(async () => { const c = await caches.open("bitline-shell-v18"); const k = await c.keys(); return k.length >= 20 && k.some(r => /js\/xpub\.js/.test(r.url)) && k.some(r => /js\/chart-catalog\.js/.test(r.url)) && k.some(r => /js\/embed\.js/.test(r.url)); })]);
   await page.context().setOffline(true);
   await page.goto(`http://localhost:${port}/index.html#/mempool`).catch(() => {}); await page.waitForTimeout(1500);
   checks.push(["app reopens offline from the saved shell", await page.evaluate(() => !!document.getElementById("hsChart") && !!document.querySelector(".sb-item"))]);
@@ -488,6 +488,91 @@ const { mocks, now } = require("./mocks");
   await mob.evaluate(() => document.querySelector('.sec[data-sec="Valuation"] .sec-toggle').click()); await mob.waitForTimeout(200);
   checks.push(["phone: tapping a section title opens it, and it is remembered", await mob.evaluate(() => getComputedStyle(document.querySelector('.sec[data-sec="Valuation"] > .tiles')).display !== "none" && Bitline.load().collapsed.indexOf("Valuation") < 0)]);
   mobErr.forEach(e => errors.push("mobile page: " + e));
+
+  // Milestone 1–4 feature smoke checks
+  const m14 = await browser.newPage({ viewport: { width: 1400, height: 1000 } });
+  m14.on("pageerror", e => errors.push("m14: " + e.message));
+  await m14.addInitScript(() => { window.WebSocket = function () { this.close = () => {}; this.send = () => {}; }; });
+  await m14.route(/^https?:\/\/(?!localhost|127\.0\.0\.1)/, route => {
+    const m = mocks.find(x => x[0].test(route.request().url()));
+    if (!m) return route.abort();
+    route.fulfill({ contentType: "application/json", headers: { "access-control-allow-origin": "*" }, body: JSON.stringify(m[1](route.request().url())) });
+  });
+  await m14.goto(`http://localhost:${port}/index.html#/market`); await m14.waitForTimeout(900);
+  checks.push(["Market derivatives & microstructure strip renders DVOL, funding and options", await m14.evaluate(() => {
+    const s = document.getElementById("derivStrip");
+    return s && !s.hidden && /DVOL/i.test(s.textContent) && /funding/i.test(s.textContent);
+  })]);
+  checks.push(["custom node validator accepts https/localhost/.local and rejects unsafe URLs", await m14.evaluate(() => {
+    const B = window.Bitline;
+    return B.validateNodeUrl("https://mempool.example.com/api/") === "https://mempool.example.com" &&
+      B.validateNodeUrl("http://umbrel.local:3006") === "http://umbrel.local:3006" &&
+      B.validateNodeUrl("http://127.0.0.1:3006") === "http://127.0.0.1:3006" &&
+      B.validateNodeUrl("http://evil.example.com") === null &&
+      B.validateNodeUrl("https://user:pass@mempool.space") === null &&
+      B.validateNodeUrl("javascript:alert(1)") === null;
+  })]);
+  await m14.goto(`http://localhost:${port}/index.html#/tx/${"22".repeat(32)}`); await m14.waitForTimeout(900);
+  checks.push(["Transaction explorer shows full inputs/outputs, script badges, RBF, OP_RETURN and CPFP effective fee", await m14.evaluate(() => {
+    const t = document.getElementById("detailBody").textContent;
+    return /P2TR/.test(t) && /P2WPKH/.test(t) && /RBF/.test(t) && /Bitline/.test(t) && /15 sat\/vB/.test(t);
+  })]);
+  await m14.goto(`http://localhost:${port}/index.html#/block/979100`); await m14.waitForTimeout(900);
+  checks.push(["Block details decode coinbase tag and list block transactions", await m14.evaluate(() => {
+    const t = document.getElementById("detailBody").textContent;
+    return /Foundry USA Pool/.test(t) && document.querySelectorAll("#blkTxList .atx").length === 2;
+  })]);
+  await m14.goto(`http://localhost:${port}/index.html#/charts`); await m14.waitForTimeout(1500);
+  checks.push(["Network grid loads Full Nodes, Treasuries, and Spot ETFs cards", await m14.evaluate(() => {
+    return /Bitcoin Core/.test(document.getElementById("netClients").textContent) &&
+      /Strategy|BTC/.test(document.getElementById("netTreasuries").textContent) &&
+      /IBIT/.test(document.getElementById("netEtfs").textContent);
+  })]);
+  await m14.click("#trTab button[data-tr='sovereigns']"); await m14.waitForTimeout(150);
+  checks.push(["Treasuries card switches to Sovereigns view", await m14.evaluate(() => /United States/.test(document.getElementById("netTreasuries").textContent))]);
+  await m14.click("#netNodes tbody tr[data-ln='0']"); await m14.waitForTimeout(500);
+  checks.push(["Clicking a Lightning node opens node inspector sheet", await m14.evaluate(() => document.getElementById("detail").classList.contains("on") && /ACINQ/.test(document.getElementById("detailBody").textContent) && /Paris/.test(document.getElementById("detailBody").textContent))]);
+  await m14.keyboard.press("Escape"); await m14.waitForTimeout(200);
+  await m14.evaluate(() => window.Bitline.routes.chart("btc-dvol", "all")); await m14.waitForTimeout(500);
+  await m14.click("#cbPin"); await m14.waitForTimeout(200);
+  await m14.goto(`http://localhost:${port}/index.html#/overview`); await m14.waitForTimeout(800);
+  checks.push(["Pinning a chart from Charts displays it in Overview Pinned charts", await m14.evaluate(() => !document.getElementById("ovPinChartsSec").hidden && /DVOL/.test(document.getElementById("ovPinCharts").textContent))]);
+  // Portfolio LIFO/HIFO + CSV parser + AES-GCM encrypted backup round-trip
+  await m14.goto(`http://localhost:${port}/index.html#/portfolio`); await m14.waitForTimeout(700);
+  checks.push(["Portfolio CSV parser imports Bitline/exchange CSV rows", await m14.evaluate(() => {
+    const rows = window.Bitline.parsePortfolioCsv("Date,Type,Amount (BTC),Price (USD),Note\n2024-01-10,Buy,0.25,45000,River DCA\n2024-06-15,Sell,0.1,65000,Trim");
+    return rows.length === 2 && rows[0].btc === 0.25 && rows[1].btc === -0.1 && rows[0].note === "River DCA";
+  })]);
+  await m14.evaluate(() => {
+    const s = JSON.parse(localStorage.getItem("bitline") || "{}");
+    s.cur = "USD";
+    s.portfolio = [{ id: "1", date: "2023-01-01", btc: 1, price: 10000 }, { id: "2", date: "2024-06-01", btc: 1, price: 25000 }, { id: "3", date: "2024-07-01", btc: -1, price: 30000 }];
+    localStorage.setItem("bitline", JSON.stringify(s));
+  });
+  await m14.reload(); await m14.waitForTimeout(900);
+  await m14.click("#pfBasis button[data-basis='hifo']"); await m14.waitForTimeout(200);
+  checks.push(["Portfolio HIFO cost-basis uses highest-cost lot ($5,000 gain vs $20,000 FIFO)", await m14.evaluate(() => /\+\$5,000/.test(document.getElementById("pfLots").textContent) && /highest cost first/.test(document.getElementById("pfLots").textContent))]);
+  checks.push(["AES-256-GCM encrypted backup round-trips and rejects wrong passphrase", await m14.evaluate(async () => {
+    const enc = await window.Bitline.encryptBackup("satoshi-21m");
+    const parsed = JSON.parse(enc);
+    if (parsed.bitlineEnc !== 1) return false;
+    const dec = await window.Bitline.decryptBackup(enc, "satoshi-21m");
+    const ok = JSON.parse(dec).bitline === 1;
+    let badCaught = false;
+    try { await window.Bitline.decryptBackup(enc, "wrong-pass"); } catch (e) { badCaught = true; }
+    return ok && badCaught;
+  })]);
+  // Embeddable widget route renders cleanly and allows iframe framing
+  const emb = await browser.newPage({ viewport: { width: 480, height: 240 } });
+  emb.on("pageerror", e => errors.push("embed: " + e.message));
+  await emb.addInitScript(() => { window.WebSocket = function () { this.close = () => {}; this.send = () => {}; }; });
+  await emb.route(/^https?:\/\/(?!localhost|127\.0\.0\.1)/, route => {
+    const m = mocks.find(x => x[0].test(route.request().url()));
+    if (!m) return route.abort();
+    route.fulfill({ contentType: "application/json", headers: { "access-control-allow-origin": "*" }, body: JSON.stringify(m[1](route.request().url())) });
+  });
+  await emb.goto(`http://localhost:${port}/index.html#/embed/mempool`); await emb.waitForTimeout(700);
+  checks.push(["#/embed/mempool renders standalone widget in embed-mode", await emb.evaluate(() => document.documentElement.classList.contains("embed-mode") && /Next block/.test(document.getElementById("embedRoot").textContent))]);
 
   await browser.close(); server.close();
   let bad = errors.length;

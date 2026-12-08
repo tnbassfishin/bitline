@@ -1,8 +1,9 @@
-/* Bitline chain: live network data from mempool.space (WebSocket with REST fallback). */
+/* Bitline chain: live network data from mempool.space or a user-configured Esplora/mempool node (WebSocket with REST fallback). */
 (function () {
   "use strict";
   var B = window.Bitline;
-  var API = "https://mempool.space/api";
+  function API() { return B.chainApi ? B.chainApi() : "https://mempool.space/api"; }
+  function WS() { return B.chainWs ? B.chainWs() : "wss://mempool.space/api/v1/ws"; }
   var C = B.chain = {
     blocks: [],      // newest first
     mblocks: [],     // projected blocks waiting in the mempool
@@ -43,19 +44,23 @@
 
   // ── REST ──
   function pollFast() {
-    B.getJSON(API + "/v1/blocks").then(setTip).catch(function () {
-      return B.getJSON("https://blockstream.info/api/blocks").then(setTip);
+    var api = API();
+    B.getJSON(api + "/v1/blocks").catch(function () {
+      return B.getJSON(api + "/blocks");
+    }).then(setTip).catch(function () {
+      if (!B.isCustomNode || !B.isCustomNode()) return B.getJSON("https://blockstream.info/api/blocks").then(setTip);
     }).catch(function () {});
     if (wsLive) return;
-    B.getJSON(API + "/v1/fees/recommended").then(function (f) { C.fees = f; changed("fees"); }).catch(function () {});
-    B.getJSON(API + "/v1/fees/mempool-blocks").then(function (m) { C.mblocks = m; changed("mblocks"); }).catch(function () {});
-    B.getJSON(API + "/mempool").then(function (m) {
+    B.getJSON(api + "/v1/fees/recommended").then(function (f) { C.fees = f; changed("fees"); }).catch(function () {});
+    B.getJSON(api + "/v1/fees/mempool-blocks").then(function (m) { C.mblocks = m; changed("mblocks"); }).catch(function () {});
+    B.getJSON(api + "/mempool").then(function (m) {
       setMempool({ count: m.count, vsize: m.vsize, totalFee: m.total_fee, usage: C.mempool && C.mempool.usage, max: C.mempool && C.mempool.max });
     }).catch(function () {});
   }
   function pollSlow() {
-    if (!wsLive) B.getJSON(API + "/v1/difficulty-adjustment").then(function (d) { C.da = d; changed("da"); }).catch(function () {});
-    B.getJSON(API + "/v1/mining/hashrate/3d").then(function (h) {
+    var api = API();
+    if (!wsLive) B.getJSON(api + "/v1/difficulty-adjustment").then(function (d) { C.da = d; changed("da"); }).catch(function () {});
+    B.getJSON(api + "/v1/mining/hashrate/3d").then(function (h) {
       C.hr = { hashrate: h.currentHashrate, difficulty: h.currentDifficulty };
       changed("hr");
     }).catch(function () {});
@@ -80,9 +85,19 @@
       setMempool({ count: i.size, vsize: i.bytes, totalFee: Math.round((i.total_fee || 0) * 1e8), usage: i.usage, max: i.maxmempool });
     }
   }
+  function dropWs() {
+    clearTimeout(retryT);
+    clearInterval(pingT);
+    if (ws) {
+      var old = ws; old.onclose = old.onerror = old.onmessage = old.onopen = null;
+      try { old.close(); } catch (x) {}
+      ws = null;
+    }
+    wsLive = false;
+  }
   function connect() {
     clearTimeout(retryT);
-    try { ws = new WebSocket("wss://mempool.space/api/v1/ws"); } catch (x) { retryT = setTimeout(connect, 15000); return; }
+    try { ws = new WebSocket(WS()); } catch (x) { retryT = setTimeout(connect, 15000); return; }
     ws.onopen = function () {
       wsLive = true; lastMsg = Date.now();
       ws.send(JSON.stringify({ action: "init" }));
@@ -90,9 +105,7 @@
       clearInterval(pingT);
       pingT = setInterval(function () {
         if (Date.now() - lastMsg > 75000) { // silent connection: drop it and reconnect
-          var old = ws; old.onclose = old.onerror = old.onmessage = null;
-          try { old.close(); } catch (x) {}
-          wsLive = false; C.vbps = null; changed("vbps"); clearInterval(pingT); pollFast(); connect(); return;
+          dropWs(); C.vbps = null; changed("vbps"); pollFast(); connect(); return;
         }
         try { ws.send(JSON.stringify({ action: "ping" })); } catch (x) {}
       }, 30000);
@@ -109,32 +122,72 @@
   // ── Lookups for the explorer ──
   C.blockByHash = function (hash) {
     if (blockCache[hash] && blockCache[hash].extras && blockCache[hash].extras.reward != null) return Promise.resolve(blockCache[hash]);
-    return B.getJSON(API + "/v1/block/" + encodeURIComponent(hash)).then(function (b) { b = normBlock(b); blockCache[hash] = b; return b; });
+    var api = API();
+    return B.getJSON(api + "/v1/block/" + encodeURIComponent(hash)).catch(function () {
+      return B.getJSON(api + "/block/" + encodeURIComponent(hash));
+    }).then(function (b) { b = normBlock(b); blockCache[hash] = b; return b; });
   };
   C.blockByHeight = function (h) {
     var hit = C.blocks.filter(function (b) { return b.height === h; })[0];
     if (hit) return C.blockByHash(hit.id);
-    return B.getText(API + "/block-height/" + encodeURIComponent(h)).then(function (hash) { return C.blockByHash(hash.trim()); });
+    return B.getText(API() + "/block-height/" + encodeURIComponent(h)).then(function (hash) { return C.blockByHash(hash.trim()); });
   };
   C.blocksFrom = function (h) { // 15 blocks, newest first, starting at height h
-    return B.getJSON(API + "/v1/blocks/" + encodeURIComponent(h)).then(function (list) {
+    var api = API();
+    return B.getJSON(api + "/v1/blocks/" + encodeURIComponent(h)).catch(function () {
+      return B.getJSON(api + "/blocks/" + encodeURIComponent(h));
+    }).then(function (list) {
       list = list.map(normBlock);
       list.forEach(function (b) { blockCache[b.id] = blockCache[b.id] || b; });
       return list;
     });
   };
-  C.address = function (a) { return B.getJSON(API + "/address/" + encodeURIComponent(a)); };
-  C.addressTxs = function (a) { return B.getJSON(API + "/address/" + encodeURIComponent(a) + "/txs"); };
-  C.tx = function (txid) { return B.getJSON(API + "/tx/" + encodeURIComponent(txid)); };
+  C.blockTxs = function (hash, start) {
+    var s = Math.max(0, Math.floor(+start || 0));
+    return B.getJSON(API() + "/block/" + encodeURIComponent(hash) + "/txs" + (s ? "/" + s : ""));
+  };
+  C.address = function (a) { return B.getJSON(API() + "/address/" + encodeURIComponent(a)); };
+  C.addressTxs = function (a) { return B.getJSON(API() + "/address/" + encodeURIComponent(a) + "/txs"); };
+  C.tx = function (txid) { return B.getJSON(API() + "/tx/" + encodeURIComponent(txid)); };
+  C.txCpfp = function (txid) { return B.getJSON(API() + "/v1/cpfp/" + encodeURIComponent(txid)); };
+  C.lnNode = function (pubKey) { return B.getJSON(API() + "/v1/lightning/nodes/" + encodeURIComponent(pubKey)); };
+  C.broadcastTx = function (rawHex) {
+    var h = String(rawHex || "").trim().replace(/\s+/g, "");
+    if (!/^[0-9a-fA-F]{120,200000}$/.test(h) || h.length % 2 !== 0) {
+      return Promise.reject(new Error("Enter a valid hex-encoded raw Bitcoin transaction."));
+    }
+    return fetch(API() + "/tx", { method: "POST", body: h, headers: { "content-type": "text/plain" } }).then(function (r) {
+      return r.text().then(function (txt) {
+        if (!r.ok) throw new Error(txt || ("HTTP " + r.status));
+        return txt.trim();
+      });
+    });
+  };
+  C.testNode = function (baseUrl) {
+    var clean = B.validateNodeUrl(baseUrl);
+    if (clean === null) return Promise.reject(new Error("Use an https:// URL (or http:// for localhost / .local / LAN)."));
+    var api = (clean || "https://mempool.space") + "/api";
+    return B.getText(api + "/blocks/tip/height").then(function (txt) {
+      var h = parseInt(String(txt || "").trim(), 10);
+      if (!(h > 0)) throw new Error("Node did not return a valid tip height.");
+      return { base: clean, height: h };
+    });
+  };
+
+  B.on("node", function () {
+    blockCache = {};
+    dropWs();
+    C.vbps = null; changed("vbps");
+    connect();
+    pollFast();
+    pollSlow();
+  });
 
   document.addEventListener("visibilitychange", function () {
     if (document.hidden) return;
     pollFast();
     var stale = !ws || ws.readyState !== 1 || !wsLive || (lastMsg && Date.now() - lastMsg > 30000);
-    if (stale) {
-      if (ws) { var old = ws; old.onclose = old.onerror = old.onmessage = null; try { old.close(); } catch (x) {} }
-      wsLive = false; clearInterval(pingT); connect();
-    }
+    if (stale) { dropWs(); connect(); }
   });
 
   connect();

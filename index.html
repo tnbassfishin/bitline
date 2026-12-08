@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; manifest-src 'self'; worker-src 'self'; connect-src 'self' https://api.kraken.com wss://ws.kraken.com https://mempool.space wss://mempool.space https://blockstream.info https://api.alternative.me https://api.blockchain.info https://api.coingecko.com https://community-api.coinmetrics.io; font-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; manifest-src 'self'; worker-src 'self'; connect-src 'self' https: wss: http://localhost:* ws://localhost:* http://127.0.0.1:* ws://127.0.0.1:*; font-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="description" content="A live Bitcoin dashboard: price, network, every block since Genesis and the mempool.">
 <link rel="canonical" href="https://tnbassfishin.github.io/bitline/">
@@ -231,7 +231,8 @@
             </section>
           </div>
         </div>
-        <div class="foot">Data from Kraken, mempool.space and alternative.me. Not financial advice. Charts by <a href="https://www.tradingview.com/" target="_blank" rel="noopener">TradingView Lightweight Charts</a>.</div>
+        <section class="card deriv-strip" id="derivStrip" aria-label="Derivatives and market microstructure" hidden></section>
+        <div class="foot">Data from Kraken, mempool.space, Deribit, OKX and alternative.me. Not financial advice. Charts by <a href="https://www.tradingview.com/" target="_blank" rel="noopener">TradingView Lightweight Charts</a>.</div>
       </section>
 
       <!-- Blocks -->
@@ -258,7 +259,7 @@
               <thead><tr><th>Height</th><th>Mined</th><th class="hide-s">Miner</th><th class="r">Transactions</th><th class="r hide-s">Size</th><th class="r">Median fee</th><th class="r hide-s">Fees</th></tr></thead>
               <tbody id="blockRows"></tbody>
             </table>
-            <div class="table-foot"><button class="btn" id="moreBlocks" type="button">Load earlier blocks</button></div>
+            <div class="table-foot"><button class="btn" id="moreBlocks" type="button">Load earlier blocks</button><button class="btn" id="broadcastBtn" type="button">Broadcast raw tx</button></div>
           </section>
         </div>
       </section>
@@ -465,9 +466,21 @@
       <div class="cz-list" id="czList"></div>
       <button class="btn cz-btn" id="czShare" type="button">Copy link to this look</button>
       <button class="btn cz-btn" id="czReset" type="button">Reset to defaults</button>
+      <div class="cz-list"><div class="cz-h">Chain backend (own node)</div></div>
+      <p class="muted cz-note">Connect Bitline to your own self-hosted mempool or Esplora server (Umbrel, Start9, RaspiBlitz) so address &amp; xpub lookups stay private. Leave blank for public mempool.space.</p>
+      <div class="cz-node">
+        <input id="nodeIn" type="url" spellcheck="false" autocomplete="off" placeholder="https://mempool.space or http://umbrel.local:3006" aria-label="Custom mempool or Esplora URL">
+        <div class="cz-node-row">
+          <button class="btn primary" id="nodeSave" type="button">Test &amp; use</button>
+          <button class="btn" id="nodeDef" type="button">mempool.space</button>
+          <button class="btn" id="nodeBs" type="button">blockstream.info</button>
+        </div>
+        <div class="muted cz-note" id="nodeStatus"></div>
+      </div>
       <div class="cz-list"><div class="cz-h">Backup</div></div>
-      <p class="muted cz-note">Everything is stored in this browser only. Save a file to move to another device or keep a copy. The file includes your portfolio and any wallet keys (xpubs) in plain text, so keep it private. Push-alert registration is not included.</p>
+      <p class="muted cz-note">Everything is stored in this browser only. Save a file to move to another device or keep a copy. Plain JSON includes your portfolio and wallet keys (xpubs); use Encrypted backup to lock it with a passphrase. Push-alert registration is not included.</p>
       <button class="btn cz-btn" id="bkOut" type="button">Save a backup file</button>
+      <button class="btn cz-btn" id="bkEncOut" type="button">Save encrypted backup</button>
       <button class="btn cz-btn" id="bkIn" type="button">Restore from a backup file</button>
       <input type="file" id="bkFile" accept="application/json,.json" hidden>
     </div>
@@ -477,7 +490,7 @@
 <!-- Expanded chart -->
 <div class="scrim" id="chartBig" role="dialog" aria-modal="true" aria-labelledby="cbTitle">
   <div class="sheet wide">
-    <div class="sheet-head"><h2 id="cbTitle">Chart</h2><div class="cb-tools"><label class="cb-cmp"><span>Compare with</span><select id="cbCmp" aria-label="Compare with another chart"></select></label><label class="toggle cb-log"><input type="checkbox" id="cbLog"><span>Log scale</span></label><button class="btn" id="cbCsv" type="button">CSV</button><button class="btn" id="cbPng" type="button">Image</button></div><button class="btn icon" data-close type="button" aria-label="Close"><svg><use href="#i-close"/></svg></button></div>
+    <div class="sheet-head"><h2 id="cbTitle">Chart</h2><div class="cb-tools"><label class="cb-cmp"><span>Compare with</span><select id="cbCmp" aria-label="Compare with another chart"></select></label><label class="toggle cb-log"><input type="checkbox" id="cbLog"><span>Log scale</span></label><button class="btn" id="cbPin" type="button" aria-pressed="false">Pin</button><button class="btn" id="cbEmbed" type="button">Embed</button><button class="btn" id="cbCsv" type="button">CSV</button><button class="btn" id="cbPng" type="button">Image</button></div><button class="btn icon" data-close type="button" aria-label="Close"><svg><use href="#i-close"/></svg></button></div>
     <div class="sheet-body"><div class="cb-legend" id="cbLegend"></div><div id="cbPlot" role="img" aria-label="Expanded chart. Use the CSV button to read the data."></div></div>
   </div>
 </div>
@@ -550,6 +563,7 @@
 <script src="js/overview.js?v=oc4"></script>
 <script src="js/customize.js?v=oc4"></script>
 <script src="js/timechain.js?v=oc4"></script>
+<script src="js/embed.js?v=oc1"></script>
 <script src="js/app.js?v=oc3"></script>
 </body>
 </html>

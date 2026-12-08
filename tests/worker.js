@@ -268,6 +268,22 @@ const X = require("../js/xpub.js");
   ok("round-robin MAX_LOOKUPS ensures all 5 light subscribers get checked despite heavy subscriber",
     lookedUp.size === 10 && lightTxs.every(tx => lookedUp.has(tx)));
 
+  // 8. Optional edge-cached public data proxy routes
+  const eProxy = envWith(kvStore(true));
+  globalThis.fetch = async (u) => {
+    if (/alternative\.me\/fng/.test(String(u))) return new Response(JSON.stringify({ data: [{ value: "62" }] }), { status: 200 });
+    return new Response("unexpected", { status: 500 });
+  };
+  const pOk = await worker.default.fetch(new Request("https://w.example/proxy/fng", { method: "GET" }), eProxy);
+  const pJson = await pOk.json();
+  ok("GET /proxy/fng returns allowlisted upstream JSON with cache-control and CORS",
+    pOk.status === 200 && pJson.data[0].value === "62" && /max-age=300/.test(pOk.headers.get("cache-control") || "") && pOk.headers.get("access-control-allow-origin") === "https://example.test");
+  const p404 = await worker.default.fetch(new Request("https://w.example/proxy/arbitrary-url", { method: "GET" }), eProxy);
+  ok("GET /proxy/<unknown> returns 404 (no SSRF)", p404.status === 404);
+  const pWild = await worker.default.fetch(new Request("https://w.example/proxy/fng", { method: "GET" }), envWith(kvStore(true), { ALLOWED_ORIGIN: "*" }));
+  ok("GET /proxy/fng fails closed with 500 on wildcard ALLOWED_ORIGIN", pWild.status === 500);
+  globalThis.fetch = realFetch;
+
   let bad = 0; checks.forEach(([n, c]) => { console.log((c ? "ok   " : "FAIL ") + n); if (!c) bad++; });
   process.exit(bad ? 1 : 0);
 })();

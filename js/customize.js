@@ -50,10 +50,34 @@
     });
     $("ovPins").hidden = !box.children.length;
   }
+  var PRESETS = {
+    "Default": { hidden: [], pins: [] },
+    "Trader": {
+      hidden: ["sec:Supply", "sec:Lightning"],
+      pins: ["tile-range", "tile-vol", "tile-fng", "tile-dom", "tile-ath", "tile-mayer"]
+    },
+    "Node Runner": {
+      hidden: ["sec:Valuation", "sec:Monthly returns"],
+      pins: ["tile-hash", "tile-diff", "tile-fee", "tile-mp", "tile-btime", "tile-lncap"]
+    },
+    "HODLer": {
+      hidden: ["sec:Lightning"],
+      pins: ["tile-spd", "tile-gold", "tile-ma200w", "tile-pl", "tile-issued", "tile-era"]
+    }
+  };
+
+  function paintNodeStatus() {
+    var inp = $("nodeIn"), stEl = $("nodeStatus");
+    if (inp) inp.value = B.isCustomNode() ? B.chainBase() : "";
+    if (stEl) stEl.textContent = B.isCustomNode() ? "Using custom backend: " + B.chainBase() : "Using public mempool.space (default)";
+  }
+
   function build() {
     $("czSw").innerHTML = COLORS.map(function (c) { return '<button type="button" data-s="background:' + c[1] + '" aria-label="' + c[0] + '" title="' + c[0] + '" aria-pressed="' + (c[0] === accent) + '" data-c="' + c[0] + '"></button>'; }).join("");
-    var h = "";
+    var h = '<div class="cz-h">Workspace presets</div><div class="cz-presets" role="group" aria-label="Workspace presets">' +
+      Object.keys(PRESETS).map(function (p) { return '<button type="button" class="btn" data-preset="' + esc(p) + '">' + esc(p) + '</button>'; }).join("") + '</div>';
     [].forEach.call(document.querySelectorAll("#v-overview .sec"), function (sec) {
+      if (sec.id === "ovPinChartsSec") return;
       var t = sec.querySelector(".section-title").textContent;
       h += '<div class="cz-h">' + esc(t) + '</div>';
       var tiles = sec.querySelectorAll(".tile");
@@ -64,6 +88,7 @@
       }
     });
     $("czList").innerHTML = h;
+    paintNodeStatus();
   }
   $("czSw").addEventListener("click", function (e) {
     var b = e.target.closest("[data-c]"); if (!b) return;
@@ -77,13 +102,52 @@
     B.save({ hidden: hidden }); applyHidden();
   });
   $("czList").addEventListener("click", function (e) {
+    var pr = e.target.closest("[data-preset]");
+    if (pr && PRESETS[pr.dataset.preset]) {
+      var cfg = PRESETS[pr.dataset.preset];
+      hidden = cfg.hidden.slice();
+      pins = cfg.pins.filter(function (id) { return !!$(id); });
+      B.save({ hidden: hidden, pins: pins });
+      applyPins(); applyHidden(); build();
+      B.toast("Applied " + pr.dataset.preset + " workspace preset");
+      return;
+    }
     var b = e.target.closest("[data-pin]"); if (!b) return;
     var id = b.dataset.pin, i = pins.indexOf(id);
     if (i >= 0) pins.splice(i, 1); else if (pins.length < 12) pins.push(id); else { B.toast("You can pin up to 12 tiles."); return; }
     B.save({ pins: pins }); applyPins();
     b.setAttribute("aria-pressed", String(i < 0)); b.textContent = i < 0 ? "Pinned" : "Pin";
   });
-  $("czReset").addEventListener("click", function () { accent = "Orange"; hidden = []; pins = []; B.save({ accent: "Orange", hidden: [], pins: [] }); applyAccent(); applyPins(); applyHidden(); build(); });
+  $("czReset").addEventListener("click", function () { accent = "Orange"; hidden = []; pins = []; B.save({ accent: "Orange", hidden: [], pins: [], pinCharts: [] }); applyAccent(); applyPins(); applyHidden(); B.emit("pincharts", []); build(); });
+
+  // Custom Esplora / mempool node configuration
+  function applyNode(raw, skipTest) {
+    var clean = B.validateNodeUrl(raw);
+    if (clean === null) { B.toast("Invalid URL. Use https:// (or http:// for localhost / .local / LAN)."); return; }
+    if (skipTest || !clean) {
+      B.setNodeUrl(clean);
+      paintNodeStatus();
+      B.toast(clean ? "Switched backend to " + B.nodeLabel() : "Restored default mempool.space backend");
+      return;
+    }
+    var btn = $("nodeSave"), stEl = $("nodeStatus");
+    if (btn) btn.disabled = true;
+    if (stEl) stEl.textContent = "Testing connection…";
+    B.chain.testNode(clean).then(function (res) {
+      if (btn) btn.disabled = false;
+      B.setNodeUrl(res.base);
+      paintNodeStatus();
+      B.toast("Connected to " + B.nodeLabel() + " (tip " + B.fmt.int(res.height) + ")");
+    }).catch(function (err) {
+      if (btn) btn.disabled = false;
+      if (stEl) stEl.textContent = "Connection failed: " + (err && err.message || "unreachable");
+      B.toast(err && err.message || "Couldn't connect to that node.");
+    });
+  }
+  if ($("nodeSave")) $("nodeSave").addEventListener("click", function () { applyNode(($("nodeIn") || {}).value || "", false); });
+  if ($("nodeDef")) $("nodeDef").addEventListener("click", function () { applyNode("", true); });
+  if ($("nodeBs")) $("nodeBs").addEventListener("click", function () { if ($("nodeIn")) $("nodeIn").value = "https://blockstream.info"; applyNode("https://blockstream.info", false); });
+
   // Share: #/overview/accent=Blue;hide=tile-mcap+sec:Converter (applied ephemerally; user changes persist)
   B.routes["view:overview"] = function (str) {
     var o = {}; str.split(";").forEach(function (kv) { var i = kv.indexOf("="); if (i > 0) o[kv.slice(0, i)] = kv.slice(i + 1); });
@@ -95,14 +159,67 @@
     var url = location.origin + location.pathname + "#/overview/" + encodeURIComponent("accent=" + accent + ";hide=" + hidden.join("+"));
     (navigator.clipboard && navigator.clipboard.writeText ? navigator.clipboard.writeText(url) : Promise.reject()).then(function () { B.toast("Link copied"); }, function () { window.prompt("Copy this link", url); });
   });
-  // Backup: the settings object (watchlist, portfolio, alerts, layouts, look) as a file
+
+  // Backup: plain JSON or WebCrypto PBKDF2-SHA256 + AES-256-GCM passphrase-encrypted backup
   function backupData() { var o = B.load(); delete o.push; return o; }
+  function b64e(bytes) { var s = ""; for (var i = 0; i < bytes.length; i++) s += String.fromCharCode(bytes[i]); return btoa(s); }
+  function b64d(str) { var bin = atob(str), out = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i); return out; }
+  function deriveBackupKey(pass, salt, iters) {
+    var enc = new TextEncoder();
+    return crypto.subtle.importKey("raw", enc.encode(pass), "PBKDF2", false, ["deriveKey"]).then(function (base) {
+      return crypto.subtle.deriveKey({ name: "PBKDF2", salt: salt, iterations: iters, hash: "SHA-256" }, base, { name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]);
+    });
+  }
+  B.encryptBackup = function (passphrase) {
+    if (!passphrase || passphrase.length < 6) return Promise.reject(new Error("Use a passphrase of at least 6 characters."));
+    var salt = crypto.getRandomValues(new Uint8Array(16));
+    var iv = crypto.getRandomValues(new Uint8Array(12));
+    var iters = 210000;
+    var payload = JSON.stringify({ bitline: 1, saved: new Date().toISOString(), data: backupData() });
+    return deriveBackupKey(passphrase, salt, iters).then(function (key) {
+      return crypto.subtle.encrypt({ name: "AES-GCM", iv: iv }, key, new TextEncoder().encode(payload));
+    }).then(function (ct) {
+      return JSON.stringify({
+        bitlineEnc: 1,
+        kdf: "PBKDF2-SHA256",
+        iter: iters,
+        alg: "AES-256-GCM",
+        salt: b64e(salt),
+        iv: b64e(iv),
+        ct: b64e(new Uint8Array(ct))
+      }, null, 2);
+    });
+  };
+  B.decryptBackup = function (text, passphrase) {
+    if (text.length > 3e6) return Promise.reject(new Error("That file is too large to be a Bitline backup."));
+    var j;
+    try { j = JSON.parse(text); } catch (e) { return Promise.reject(new Error("Couldn't read that backup file.")); }
+    if (!j || j.bitlineEnc !== 1 || !j.salt || !j.iv || !j.ct) return Promise.reject(new Error("Not an encrypted Bitline backup."));
+    var iters = Math.max(100000, Math.min(1000000, Math.floor(+j.iter) || 210000));
+    return deriveBackupKey(passphrase, b64d(j.salt), iters).then(function (key) {
+      return crypto.subtle.decrypt({ name: "AES-GCM", iv: b64d(j.iv) }, key, b64d(j.ct));
+    }).then(function (pt) {
+      return new TextDecoder().decode(pt);
+    }).catch(function () {
+      throw new Error("Wrong passphrase or corrupted backup file.");
+    });
+  };
+
   $("bkOut").addEventListener("click", function () {
     var blob = new Blob([JSON.stringify({ bitline: 1, saved: new Date().toISOString(), data: backupData() }, null, 2)], { type: "application/json" });
     var a = document.createElement("a"); a.href = URL.createObjectURL(blob);
     a.download = "bitline-backup-" + new Date().toISOString().slice(0, 10) + ".json";
     document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 2000);
     B.toast("Backup saved");
+  });
+  if ($("bkEncOut")) $("bkEncOut").addEventListener("click", function () {
+    if (!window.crypto || !crypto.subtle) { B.toast("Encrypted backups require a secure HTTPS context."); return; }
+    var pass = window.prompt("Choose a passphrase (at least 6 characters) to encrypt this backup:");
+    if (pass === null) return;
+    B.encryptBackup(pass).then(function (jsonText) {
+      B.download("bitline-backup-encrypted-" + new Date().toISOString().slice(0, 10) + ".json", jsonText, "application/json");
+      B.toast("Encrypted backup saved (AES-256-GCM)");
+    }).catch(function (e) { B.toast(e.message || "Couldn't encrypt backup."); });
   });
   $("bkIn").addEventListener("click", function () { $("bkFile").click(); });
   B.restoreBackup = function (text) { // returns the number of settings restored, or throws
@@ -119,6 +236,17 @@
   $("bkFile").addEventListener("change", function () {
     var f = $("bkFile").files[0]; if (!f) return;
     f.text().then(function (t) {
+      var parsed = null;
+      try { parsed = JSON.parse(t); } catch (e) {}
+      if (parsed && parsed.bitlineEnc === 1) {
+        var pass = window.prompt("Enter the passphrase for this encrypted Bitline backup:");
+        if (pass === null) return;
+        return B.decryptBackup(t, pass).then(function (plain) {
+          var n = B.restoreBackup(plain);
+          B.toast("Decrypted and restored " + n + " settings. Reloading…");
+          setTimeout(function () { location.reload(); }, 900);
+        });
+      }
       var n = B.restoreBackup(t);
       B.toast("Restored " + n + " settings. Reloading…");
       setTimeout(function () { location.reload(); }, 900);

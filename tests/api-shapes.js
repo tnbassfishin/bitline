@@ -22,6 +22,11 @@ const checks = [
   ["CoinMetrics community", "https://community-api.coinmetrics.io/v4/timeseries/asset-metrics?assets=btc&metrics=PriceUSD,CapMVRVCur,SplyCur,IssTotUSD&frequency=1d&page_size=3&start_time=2024-01-01", j => Array.isArray(j.data) && j.data[0] && +j.data[0].CapMVRVCur > 0 && +j.data[0].PriceUSD > 0 && +j.data[0].SplyCur > 0 && +j.data[0].IssTotUSD > 0],
   ["Fear and greed", "https://api.alternative.me/fng/", j => +j.data[0].value >= 0],
   ["blockchain.info stats", "https://api.blockchain.info/stats?cors=true", j => j.market_price_usd > 0],
+  ["Deribit BTC futures", "https://www.deribit.com/api/v2/public/get_book_summary_by_currency?currency=BTC&kind=future", j => Array.isArray(j.result) && j.result.some(x => x.instrument_name === "BTC-PERPETUAL")],
+  ["OKX funding history", "https://www.okx.com/api/v5/public/funding-rate-history?instId=BTC-USDT-SWAP&limit=3", j => j.code === "0" && Array.isArray(j.data) && j.data.length > 0],
+  ["OKX futures OI", "https://www.okx.com/api/v5/rubik/stat/contracts/open-interest-volume?ccy=BTC&period=1D", j => j.code === "0" && Array.isArray(j.data) && j.data.length > 0],
+  ["CoinGecko public treasuries", "https://api.coingecko.com/api/v3/companies/public_treasury/bitcoin", j => j.total_holdings > 0 && Array.isArray(j.companies) && j.companies.length > 0],
+  ["Bitnodes snapshot", "https://bitnodes.io/api/v1/snapshots/latest/", j => j.total_nodes > 1000 && j.nodes && typeof j.nodes === "object"],
   ...["market-price", "market-cap", "trade-volume", "hash-rate", "difficulty", "miners-revenue", "transaction-fees-usd", "cost-per-transaction", "n-transactions", "estimated-transaction-volume-usd", "avg-block-size", "mempool-size", "n-unique-addresses", "utxo-count", "total-bitcoins"]
     .map(n => ["blockchain.info chart " + n, `https://api.blockchain.info/charts/${n}?timespan=30days&format=json&cors=true`, j => Array.isArray(j.values) && j.values.length > 5 && j.values[0].x > 0 && typeof j.values[0].y === "number"])
 ];

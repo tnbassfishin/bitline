@@ -151,11 +151,12 @@
   }
   var lnTries = 0;
   function loadLn() {
-    B.getJSON("https://mempool.space/api/v1/lightning/statistics/latest").then(function (j) {
+    var api = B.chainApi();
+    B.getJSON(api + "/v1/lightning/statistics/latest").then(function (j) {
       if (!j || !j.latest || !(j.latest.total_capacity > 0)) throw 0;
       lnTries = 0; S.ln = j.latest; changed("ln");
     }).catch(function () {
-      return B.getJSON("https://mempool.space/api/v1/lightning/statistics/1y").then(function (arr) {
+      return B.getJSON(api + "/v1/lightning/statistics/1y").then(function (arr) {
         var r = Array.isArray(arr) && arr.length ? arr.reduce(function (a, b) { return +b.added > +a.added ? b : a; }, arr[0]) : null;
         if (!r || !(r.total_capacity > 0)) throw 0;
         var nodes = r.node_count != null ? +r.node_count : (+r.tor_nodes || 0) + (+r.clearnet_nodes || 0) + (+r.unannounced_nodes || 0) + (+r.clearnet_tor_nodes || 0);
@@ -175,7 +176,7 @@
     });
   }
   function loadHr() {
-    B.getJSON("https://mempool.space/api/v1/mining/hashrate/3m").then(function (j) {
+    B.getJSON(B.chainApi() + "/v1/mining/hashrate/3m").then(function (j) {
       S.hr = (j.hashrates || []).map(function (p) { return [p.timestamp, p.avgHashrate]; });
       changed("hr");
     }).catch(function () {});

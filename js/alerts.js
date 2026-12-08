@@ -61,7 +61,7 @@
   function pollCheap() {
     var want = list.filter(function (a) { return a.kind === "feeCheap"; });
     if (!want.length || document.hidden) return;
-    B.getJSON("https://mempool.space/api/v1/statistics/24h").then(function (rows) {
+    B.getJSON(B.chainApi() + "/v1/statistics/24h").then(function (rows) {
       var c = B.cheapness(rows); if (!c) return;
       want.forEach(function (a) {
         if (c.pct < a.v) return;

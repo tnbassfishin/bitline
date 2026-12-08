@@ -97,6 +97,7 @@
         '<div id="plPort"></div></section>' +
     '</div>' +
     '<div class="sec ov-pins" id="ovPins" data-sec="Pinned" hidden><div class="sec-head"><h2 class="section-title">Pinned</h2><span class="muted">Your favorites. Change them in Customize.</span></div><div class="tiles" id="ovPinTiles"></div></div>' +
+    '<div class="sec ov-pins" id="ovPinChartsSec" data-sec="Pinned charts" hidden><div class="sec-head"><h2 class="section-title">Pinned charts</h2><span class="muted">Pin any chart from the Charts catalog.</span></div><div class="tiles pin-charts" id="ovPinCharts"></div></div>' +
     '<nav class="ov-jumps" id="ovJumps" aria-label="Jump to section">' + JUMPS.map(function (j) { return '<button type="button" data-jump="' + esc(j[0]) + '">' + esc(j[1]) + '</button>'; }).join("") + '</nav>' +
     ORDER.map(function (t) { return SECTIONS.filter(function (s) { return s.title === t; })[0]; }).map(function (s) {
       var g = GROUP[s.title], head = g !== lastGroup ? '<h2 class="group-title">' + esc(g) + '</h2>' : "";
@@ -670,9 +671,68 @@
   B.on("stats", function (part) {
     if (part === "history-failed") { $("ovLoad").innerHTML = "Couldn't load the price history. It will retry later."; return; }
     queue(); if (part === "history") { queueChart(); if (B.view === "overview") renderHeat(); } });
+  // ── Pinned charts from the 144-chart catalog ──
+  function miniSparkSvg(pts) {
+    if (!pts || pts.length < 2) return "";
+    var step = Math.max(1, Math.floor(pts.length / 80)), samp = [];
+    for (var i = 0; i < pts.length; i += step) {
+      var v = Array.isArray(pts[i]) ? pts[i][1] : (pts[i].close != null ? pts[i].close : pts[i].value);
+      if (isFinite(v)) samp.push(v);
+    }
+    if (samp.length < 2) return "";
+    var lo = Math.min.apply(null, samp), hi = Math.max.apply(null, samp), span = (hi - lo) || 1;
+    var d = samp.map(function (v, k) {
+      var x = (k / (samp.length - 1)) * 200;
+      var y = 36 - ((v - lo) / span) * 32;
+      return (k ? "L" : "M") + x.toFixed(1) + " " + y.toFixed(1);
+    }).join("");
+    return '<svg class="spark" viewBox="0 0 200 40" preserveAspectRatio="none" aria-hidden="true"><path d="' + d + '" fill="none" stroke="var(--accent-stroke)" stroke-width="1.6"/></svg>';
+  }
+  function renderPinCharts() {
+    var sec = $("ovPinChartsSec"), box = $("ovPinCharts");
+    if (!sec || !box) return;
+    var ids = B.load().pinCharts || [];
+    var cat = B.chartCatalog || [];
+    var byId = Object.create(null);
+    cat.forEach(function (c) { byId[c.id] = c; });
+    var valid = ids.filter(function (id) { return !!byId[id]; });
+    sec.hidden = !valid.length;
+    if (!valid.length) { box.innerHTML = ""; return; }
+    box.innerHTML = valid.map(function (id) {
+      var c = byId[id];
+      return '<section class="card tile clickable" data-link="chart:' + esc(id) + '" tabindex="0" role="button">' +
+        '<div class="pc-pin-head"><span class="t-label">' + esc(c.t) + '</span><button class="btn icon pc-unpin" type="button" data-unpin-chart="' + esc(id) + '" aria-label="Unpin ' + esc(c.t) + '" title="Unpin">×</button></div>' +
+        '<div class="t-big" id="ovpc-v-' + esc(id) + '">—</div>' +
+        '<div class="t-sub" id="ovpc-s-' + esc(id) + '">' + esc(c.d || "") + '</div>' +
+        '<div id="ovpc-g-' + esc(id) + '"></div></section>';
+    }).join("");
+    valid.forEach(function (id) {
+      var c = byId[id];
+      c.compute("1year").then(function (res) {
+        var pts = res && res.primary || [];
+        if (!pts.length) return;
+        var last = pts[pts.length - 1];
+        var val = Array.isArray(last) ? last[1] : (last.close != null ? last.close : last.value);
+        var vEl = $("ovpc-v-" + id), gEl = $("ovpc-g-" + id);
+        if (vEl && isFinite(val)) vEl.textContent = c.fmt ? c.fmt(val) : F.fixed(val, 2);
+        if (gEl) gEl.innerHTML = miniSparkSvg(pts);
+      }).catch(function () {});
+    });
+  }
+  $("ovPinCharts").addEventListener("click", function (e) {
+    var u = e.target.closest("[data-unpin-chart]");
+    if (!u) return;
+    e.stopPropagation();
+    var id = u.dataset.unpinChart;
+    var next = (B.load().pinCharts || []).filter(function (x) { return x !== id; });
+    B.save({ pinCharts: next });
+    renderPinCharts();
+    B.toast("Unpinned chart");
+  });
+  B.on("pincharts", renderPinCharts);
   B.on("view", function (v) {
     if (v !== "overview") return;
-    setTimeout(function () { B.thumb($("ovRange")); var r = $("ovRange"), on = r.querySelector("[aria-pressed=true]"); if (on) r.scrollLeft = Math.max(0, on.offsetLeft - (r.clientWidth - on.offsetWidth) / 2); renderChart(); renderHeat(); render(); }, 20);
+    setTimeout(function () { B.thumb($("ovRange")); var r = $("ovRange"), on = r.querySelector("[aria-pressed=true]"); if (on) r.scrollLeft = Math.max(0, on.offsetLeft - (r.clientWidth - on.offsetWidth) / 2); renderChart(); renderHeat(); render(); renderPinCharts(); }, 20);
   });
   window.addEventListener("resize", function () { queueChart(); });
   setInterval(function () { if (B.view === "overview" && !document.hidden) { if (INTRA[range]) loadIntra(range); else queueChart(); } }, 60000);

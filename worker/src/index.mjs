@@ -118,10 +118,34 @@ async function clearPending(env, id) {
 }
 
 function cors(env) {
-  const h = { "access-control-allow-headers": "content-type, authorization", "access-control-allow-methods": "POST,OPTIONS" };
+  const h = { "access-control-allow-headers": "content-type, authorization", "access-control-allow-methods": "GET,POST,OPTIONS" };
   if (env.ALLOWED_ORIGIN && env.ALLOWED_ORIGIN !== "*") h["access-control-allow-origin"] = env.ALLOWED_ORIGIN;
   return h;
 }
+
+// Strict allowlist for optional edge-cached public JSON feeds (eliminates browser rate limits with zero SSRF risk).
+const PROXY_FEEDS = {
+  "coingecko-btc": {
+    url: "https://api.coingecko.com/api/v3/coins/bitcoin?localization=false&tickers=false&community_data=false&developer_data=false&sparkline=false",
+    ttl: 120
+  },
+  "coingecko-global": {
+    url: "https://api.coingecko.com/api/v3/global",
+    ttl: 120
+  },
+  "fng": {
+    url: "https://api.alternative.me/fng/?limit=0",
+    ttl: 300
+  },
+  "kraken-ticker": {
+    url: "https://api.kraken.com/0/public/Ticker?pair=XBTUSD,XBTEUR,XBTGBP,XBTJPY,XBTCAD,XBTAUD,XBTCHF",
+    ttl: 30
+  },
+  "deribit-futures": {
+    url: "https://www.deribit.com/api/v2/public/get_book_summary_by_currency?currency=BTC&kind=future",
+    ttl: 60
+  }
+};
 
 function randomBelow(bound) {
   const limit = 0x100000000 - (0x100000000 % bound);
@@ -164,6 +188,29 @@ export default {
     const h = cors(env), url = new URL(req.url);
     if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: h });
     try {
+      // Optional edge-cached public data proxy: strictly allowlisted feeds, read-only GET, fail-closed CORS.
+      if (url.pathname.startsWith("/proxy/") && req.method === "GET") {
+        if (!env.ALLOWED_ORIGIN || env.ALLOWED_ORIGIN === "*") return json({ error: "service misconfigured" }, 500, h);
+        const feedKey = url.pathname.slice("/proxy/".length);
+        const feed = Object.prototype.hasOwnProperty.call(PROXY_FEEDS, feedKey) ? PROXY_FEEDS[feedKey] : null;
+        if (!feed) return json({ error: "unknown feed" }, 404, h);
+        const cache = typeof caches !== "undefined" && caches.default ? caches.default : null;
+        const cacheKey = new Request(url.origin + "/proxy/" + feedKey, { method: "GET" });
+        if (cache) {
+          const hit = await cache.match(cacheKey).catch(() => null);
+          if (hit) {
+            const body = await hit.text();
+            return new Response(body, { status: 200, headers: { "content-type": "application/json", "cache-control": "public, max-age=" + feed.ttl, "x-bitline-cache": "hit", ...h } });
+          }
+        }
+        const upstream = await fetch(feed.url, { signal: AbortSignal.timeout(8000), headers: { "user-agent": "Bitline-Worker/1.0", accept: "application/json" } });
+        if (!upstream.ok) return json({ error: "upstream error", status: upstream.status }, 502, h);
+        const text = await upstream.text();
+        const resp = new Response(text, { status: 200, headers: { "content-type": "application/json", "cache-control": "public, max-age=" + feed.ttl, "x-bitline-cache": "miss", ...h } });
+        if (cache) await cache.put(cacheKey, resp.clone()).catch(() => {});
+        return resp;
+      }
+
       // Fail closed if ALLOWED_ORIGIN is missing or wildcard on POST requests.
       if (req.method === "POST") {
         if (!env.ALLOWED_ORIGIN || env.ALLOWED_ORIGIN === "*") return json({ error: "service misconfigured" }, 500, h);

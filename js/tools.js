@@ -35,8 +35,8 @@
     field("pfPrice", "Price per bitcoin (USD)", '<input id="ID" type="text" inputmode="decimal" placeholder="Filled in from history">') +
     field("pfNote", "Note (optional)", '<input id="ID" type="text" maxlength="60" placeholder="e.g. Monthly DCA">') +
     '<button class="btn primary" id="pfSubmit" type="submit">Add</button><button class="btn" id="pfCancel" type="button" hidden>Cancel</button></form></section>' +
-    '<section class="card"><div class="card-head"><h2>Transactions</h2><div class="pf-tools"><button class="btn" id="pfExport" type="button">Export</button><label class="btn" for="pfImport">Import</label><input id="pfImport" type="file" accept="application/json" hidden></div></div><div id="pfList"></div></section>' +
-    '<section class="card"><div class="card-head"><h2>Watchlist</h2><span class="muted">Addresses and wallets you follow, read only</span></div><form class="form" id="wlForm" autocomplete="off"><label class="fld"><span>Address, wallet key or multisig descriptor</span><input id="wlAddr" type="text" spellcheck="false" placeholder="bc1…, zpub… or wsh(sortedmulti(…))"></label><label class="fld"><span>Label (optional)</span><input id="wlName" type="text" maxlength="30"></label><label class="fld"><span>Address type (plain xpub only)</span><select id="wlType"><option value="">Legacy (1…)</option><option value="p2wpkh">Native SegWit (bc1q…)</option><option value="p2sh-p2wpkh">Wrapped SegWit (3…)</option><option value="p2tr">Taproot (bc1p…)</option></select></label><button class="btn primary" type="submit">Add</button></form><div id="wlList"></div><h3 class="wl-h">Recent activity</h3><div id="wlAct"></div><p class="muted" data-s="margin:10px 0 0;font-size:12px">A wallet key shows every address you have used, so only follow keys you are comfortable with mempool.space seeing. Never paste a private key (xprv, yprv, zprv).</p></section></div>';
+    '<section class="card"><div class="card-head"><h2>Transactions</h2><div class="pf-tools"><button class="btn" id="pfExport" type="button">Export</button><label class="btn" for="pfImport">Import JSON</label><input id="pfImport" type="file" accept="application/json" hidden><label class="btn" for="pfCsvIn">Import CSV</label><input id="pfCsvIn" type="file" accept=".csv,text/csv" hidden></div></div><div id="pfList"></div></section>' +
+    '<section class="card"><div class="card-head"><h2>Watchlist</h2><span class="muted">Addresses and wallets you follow, read only</span></div><form class="form" id="wlForm" autocomplete="off"><label class="fld"><span>Address, wallet key or multisig descriptor</span><input id="wlAddr" type="text" spellcheck="false" placeholder="bc1…, zpub… or wsh(sortedmulti(…))"></label><label class="fld"><span>Label (optional)</span><input id="wlName" type="text" maxlength="30"></label><label class="fld"><span>Address type (plain xpub only)</span><select id="wlType"><option value="">Legacy (1…)</option><option value="p2wpkh">Native SegWit (bc1q…)</option><option value="p2sh-p2wpkh">Wrapped SegWit (3…)</option><option value="p2tr">Taproot (bc1p…)</option></select></label><button class="btn primary" type="submit">Add</button></form><div id="wlList"></div><h3 class="wl-h">Recent activity</h3><div id="wlAct"></div><p class="muted" id="wlPrivacy" data-s="margin:10px 0 0;font-size:12px"></p></section></div>';
 
   function holdings() {
     var btc = 0, spent = 0, bought = 0, boughtBtc = 0;
@@ -84,17 +84,39 @@
     lotsRender();
     $("pfHint").textContent = "Prices are in US dollars, as that is what history is recorded in.";
   }
-  // First in, first out: each sale uses up the oldest lots first
-  function lots() {
+  // Tax-lot accounting: FIFO (default), LIFO, HIFO, or Average Cost
+  var BASIS_NAMES = { fifo: "first in, first out", lifo: "last in, first out", hifo: "highest cost first", avg: "average cost" };
+  var costBasis = B.load().costBasis || "fifo";
+  if (!BASIS_NAMES[costBasis]) costBasis = "fifo";
+  function lots(method) {
+    method = method || costBasis;
     var open = [], sales = [], realized = { short: 0, long: 0 }, sorted = pf.slice().sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : (b.btc > 0) - (a.btc > 0); });
     sorted.forEach(function (e) {
       if (e.btc > 0) { open.push({ date: e.date, btc: e.btc, price: e.price }); return; }
       var left = -e.btc;
+      if (method === "avg") {
+        var totBtc = open.reduce(function (s, l) { return s + l.btc; }, 0);
+        if (totBtc <= 1e-12) return;
+        var avgP = open.reduce(function (s, l) { return s + l.btc * l.price; }, 0) / totBtc;
+        var q = Math.min(totBtc, left), ratio = q / totBtc;
+        var oldest = open[0] ? open[0].date : e.date;
+        var days = (ts(e.date) - ts(oldest)) / 86400, gain = q * (e.price - avgP);
+        realized[days > 365 ? "long" : "short"] += gain;
+        sales.push({ acquired: oldest, sold: e.date, btc: q, proceeds: q * e.price, basis: q * avgP, gain: gain, term: days > 365 ? "Long" : "Short" });
+        open.forEach(function (l) { l.btc *= (1 - ratio); });
+        open = open.filter(function (l) { return l.btc > 1e-12; });
+        return;
+      }
       while (left > 1e-12 && open.length) {
-        var l = open[0], q = Math.min(l.btc, left), days = (ts(e.date) - ts(l.date)) / 86400, gain = q * (e.price - l.price);
-        realized[days > 365 ? "long" : "short"] += gain; l.btc -= q; left -= q;
-        sales.push({ acquired: l.date, sold: e.date, btc: q, proceeds: q * e.price, basis: q * l.price, gain: gain, term: days > 365 ? "Long" : "Short" });
-        if (l.btc <= 1e-12) open.shift();
+        var idx = 0;
+        if (method === "lifo") idx = open.length - 1;
+        else if (method === "hifo") {
+          for (var k = 1; k < open.length; k++) if (open[k].price > open[idx].price) idx = k;
+        }
+        var l = open[idx], q2 = Math.min(l.btc, left), days2 = (ts(e.date) - ts(l.date)) / 86400, gain2 = q2 * (e.price - l.price);
+        realized[days2 > 365 ? "long" : "short"] += gain2; l.btc -= q2; left -= q2;
+        sales.push({ acquired: l.date, sold: e.date, btc: q2, proceeds: q2 * e.price, basis: q2 * l.price, gain: gain2, term: days2 > 365 ? "Long" : "Short" });
+        if (l.btc <= 1e-12) open.splice(idx, 1);
       }
     });
     return { open: open, realized: realized, sales: sales };
@@ -103,12 +125,16 @@
     var el = $("pfLots"), p = B.spot();
     if (!el) { el = document.createElement("div"); el.id = "pfLots"; $("pfList").parentNode.insertBefore(el, $("pfList").nextSibling); }
     if (!pf.length) { el.innerHTML = ""; return; }
-    var L = lots(), now = Date.now() / 1000, unreal = 0;
+    var L = lots(costBasis), now = Date.now() / 1000, unreal = 0;
     var rows = L.open.map(function (l) {
       var u = p ? l.btc * (p - l.price) : null, long = (now - ts(l.date)) / 86400 > 365; if (u != null) unreal += u;
       return '<tr><td>' + esc(l.date) + '</td><td class="r">' + F.fixed(l.btc, 8) + '</td><td class="r hide-s">' + F.usd0(l.price) + '</td><td class="r ' + cls(u) + '">' + (u != null ? sgn(u, money) : "—") + '</td><td class="r hide-s">' + (long ? "Long" : "Short") + '</td></tr>';
     }).join("");
-    el.innerHTML = '<h3 class="sub-title">Tax lots (first in, first out)</h3><div class="stat-row">' +
+    var seg = '<div class="seg" id="pfBasis" role="group" aria-label="Cost basis method">' +
+      [["fifo", "FIFO"], ["lifo", "LIFO"], ["hifo", "HIFO"], ["avg", "Avg"]].map(function (m) {
+        return '<button type="button" data-basis="' + m[0] + '" aria-pressed="' + (m[0] === costBasis) + '">' + m[1] + '</button>';
+      }).join("") + '</div>';
+    el.innerHTML = '<div class="lots-head"><h3 class="sub-title">Tax lots (' + esc(BASIS_NAMES[costBasis]) + ')</h3>' + seg + '</div><div class="stat-row">' +
       stat("Realized, held a year or less", sgn(L.realized.short, money), "", cls(L.realized.short)) + stat("Realized, held over a year", sgn(L.realized.long, money), "", cls(L.realized.long)) +
       stat("Unrealized", p ? sgn(unreal, money) : "—", "on what you still hold", cls(unreal)) + '</div>' +
       (rows ? '<div class="tbl-x"><table class="table"><thead><tr><th>Bought</th><th class="r">Left</th><th class="r hide-s">Price</th><th class="r">Unrealized</th><th class="r hide-s">Term</th></tr></thead><tbody>' + rows + '</tbody></table></div>' : "") +
@@ -117,18 +143,35 @@
   }
   function r2(n) { return Math.round(n * 100) / 100; }
   document.addEventListener("click", function (e) {
+    var bb = e.target && e.target.closest && e.target.closest("#pfBasis button[data-basis]");
+    if (bb) {
+      costBasis = bb.dataset.basis;
+      B.save({ costBasis: costBasis });
+      lotsRender();
+      return;
+    }
     var id = e.target && e.target.id;
     if (id === "pfCsvGains") {
-      var L = lots(), rows = [["Date acquired", "Date sold", "Amount (BTC)", "Proceeds (USD)", "Cost basis (USD)", "Gain or loss (USD)", "Term"]];
+      var L = lots(costBasis), rows = [["Date acquired", "Date sold", "Amount (BTC)", "Proceeds (USD)", "Cost basis (USD)", "Gain or loss (USD)", "Term"]];
       L.sales.forEach(function (x) { rows.push([x.acquired, x.sold, x.btc.toFixed(8), r2(x.proceeds), r2(x.basis), r2(x.gain), x.term]); });
       if (rows.length === 1) { B.toast("No sales to export yet."); return; }
-      B.download("bitline-realized-gains.csv", B.csv(rows), "text/csv"); B.toast("Saved. First in, first out; for your own records.");
+      B.download("bitline-realized-gains-" + costBasis + ".csv", B.csv(rows), "text/csv"); B.toast("Saved (" + BASIS_NAMES[costBasis] + "); for your own records.");
     } else if (id === "pfCsvTx") {
       var t = [["Date", "Type", "Amount (BTC)", "Price (USD)", "Total (USD)", "Note"]];
       pf.slice().sort(function (a, b) { return a.date < b.date ? -1 : 1; }).forEach(function (x) { t.push([x.date, x.btc > 0 ? "Buy" : "Sell", Math.abs(x.btc).toFixed(8), x.price, r2(Math.abs(x.btc) * x.price), x.note || ""]); });
       B.download("bitline-transactions.csv", B.csv(t), "text/csv");
     }
   });
+  function updateWlPrivacy() {
+    var el = $("wlPrivacy");
+    if (!el) return;
+    var label = B.nodeLabel ? B.nodeLabel() : "mempool.space";
+    el.textContent = B.isCustomNode && B.isCustomNode()
+      ? "Wallet lookups go to your custom node (" + label + "). Never paste a private key (xprv, yprv, zprv)."
+      : "A wallet key shows every address you have used, so only follow keys you are comfortable with " + label + " seeing (or configure your own node in Customize). Never paste a private key (xprv, yprv, zprv).";
+  }
+  updateWlPrivacy();
+  B.on("node", updateWlPrivacy);
   // ── Watchlist: live balance of addresses you follow (no keys, public data) ──
   var wl = (B.load().watchlist || []), wlData = {};
   function wlSave() { B.save({ watchlist: wl }); }
@@ -148,7 +191,7 @@
     return X.parse(w.x, w.t).then(function (node) {
       sc.type = node.multi ? "multi" : node.type;
       function chain(change) {
-        var gap = 0, idx = 0, GAP = 20, MAX = 200;
+        var gap = 0, idx = 0, GAP = 20, MAX = 500;
         function batch() {
           if (gap >= GAP) return Promise.resolve();
           if (idx >= MAX) { sc.capped = true; return Promise.resolve(); } // gave up before finding a long enough run of unused addresses
@@ -216,9 +259,31 @@
     all.sort(function (a, b) { return (b.r.t || 9e12) - (a.r.t || 9e12); });
     $("wlAct").innerHTML = all.length ? '<div class="tbl-x"><table class="table"><thead><tr><th>When</th><th>Wallet</th><th class="r">Amount</th></tr></thead><tbody>' + all.slice(0, 20).map(function (x) {
       return '<tr><td><button class="linkbtn" type="button" data-atx="' + esc(x.r.id) + '">' + (x.r.t ? esc(F.date(x.r.t)) : "Unconfirmed") + '</button></td><td>' + esc(x.n) + '</td><td class="r ' + (x.r.net >= 0 ? "pos" : "neg") + '">' + (x.r.net >= 0 ? "+" : "−") + F.fixed(Math.abs(x.r.net) / 1e8, 8) + ' BTC</td></tr>';
-    }).join("") + '</tbody></table></div><p class="muted" data-s="margin:6px 0 0;font-size:12px">Latest transactions for each followed address; for wallets, its first 10 used addresses. Tap a date to open the transaction.</p>' : '<div class="empty">' + (wl.length ? "Loading…" : "Nothing yet.") + '</div>';
+    }).join("") + '</tbody></table></div><div class="al-row" data-s="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><button class="btn" id="wlImportPf" type="button">Import confirmed activity to portfolio</button></div><p class="muted" data-s="margin:6px 0 0;font-size:12px">Latest transactions for each followed address; for wallets, its first 10 used addresses. Tap a date to open the transaction.</p>' : '<div class="empty">' + (wl.length ? "Loading…" : "Nothing yet.") + '</div>';
   }
-  $("wlAct").addEventListener("click", function (e) { var b = e.target.closest("[data-atx]"); if (b && B.routes.tx) B.routes.tx(b.dataset.atx); });
+  $("wlAct").addEventListener("click", function (e) {
+    if (e.target.closest("#wlImportPf")) {
+      var added = 0;
+      wl.forEach(function (w) {
+        var a = act[actKey(w)]; if (!a) return;
+        a.rows.forEach(function (r) {
+          if (!r.t || !r.net) return;
+          var tag = "tx:" + r.id.slice(0, 12);
+          if (pf.some(function (x) { return x.note && x.note.indexOf(tag) >= 0; })) return;
+          var dStr = new Date(r.t * 1000).toISOString().slice(0, 10);
+          var pr = (S.priceAt && S.priceAt(r.t)) || B.spot();
+          if (!(pr > 0)) return;
+          pf.push({ id: "wl-" + r.id.slice(0, 16), date: dStr, btc: r.net / 1e8, price: Math.round(pr * 100) / 100, note: (a.n + " " + tag).slice(0, 60) });
+          added++;
+        });
+      });
+      if (!added) { B.toast("No new confirmed transactions to import."); return; }
+      pf = B.sanitize({ portfolio: pf }).portfolio || pf;
+      pfSave(); pfRender(); B.toast("Imported " + added + " wallet transaction" + (added === 1 ? "" : "s") + " using daily historical prices.");
+      return;
+    }
+    var b = e.target.closest("[data-atx]"); if (b && B.routes.tx) B.routes.tx(b.dataset.atx);
+  });
   function wlLoad() {
     wl.forEach(function (w) { if (w.x) { if (!wScan[wk(w)] || wScan[wk(w)].failed) wlScan(w); return; } C.address(w.a).then(function (d) { wlData[w.a] = d; wlRender(); }).catch(function () {}); });
     actLoad();
@@ -347,6 +412,82 @@
         return o;
       }) }).portfolio || []; pfResetForm(); pfSave(); pfRender(); B.toast("Imported " + pf.length + " transactions.");
     }).catch(function () { B.toast("That file isn't a Bitline portfolio."); });
+    this.value = "";
+  });
+  function splitCsvLine(line) {
+    var out = [], cur = "", q = false;
+    for (var i = 0; i < line.length; i++) {
+      var ch = line[i];
+      if (q) {
+        if (ch === '"' && line[i + 1] === '"') { cur += '"'; i++; }
+        else if (ch === '"') q = false;
+        else cur += ch;
+      } else if (ch === '"') q = true;
+      else if (ch === ",") { out.push(cur.trim()); cur = ""; }
+      else cur += ch;
+    }
+    out.push(cur.trim());
+    return out;
+  }
+  function parseCsvDate(raw) {
+    var s = String(raw || "").trim().replace(/^'+/, "");
+    var m = /^(\d{4})-(\d{1,2})-(\d{1,2})/.exec(s);
+    if (m) return m[1] + "-" + ("0" + m[2]).slice(-2) + "-" + ("0" + m[3]).slice(-2);
+    var m2 = /^(\d{1,2})\/(\d{1,2})\/(\d{4})/.exec(s);
+    if (m2) return m2[3] + "-" + ("0" + m2[1]).slice(-2) + "-" + ("0" + m2[2]).slice(-2);
+    var d = Date.parse(s);
+    return isFinite(d) ? new Date(d).toISOString().slice(0, 10) : null;
+  }
+  function parseCsvNum(raw) {
+    var s = String(raw || "").replace(/[$€£,\s]/g, "").replace(/^'+/, "");
+    var n = parseFloat(s);
+    return isFinite(n) ? n : NaN;
+  }
+  B.parsePortfolioCsv = function (text) {
+    var lines = String(text || "").split(/\r?\n/).filter(function (l) { return l.trim().length > 0; });
+    if (lines.length < 2) return [];
+    var hdr = splitCsvLine(lines[0]).map(function (h) { return h.toLowerCase(); });
+    var col = function (re) { for (var i = 0; i < hdr.length; i++) if (re.test(hdr[i])) return i; return -1; };
+    var iDate = col(/date|time|timestamp/);
+    var iType = col(/type|side|action|transaction/);
+    var iAmt = col(/amount.*btc|btc.*amount|quantity|received amount|amount|btc/);
+    var iPrice = col(/price|spot|rate|btc price/);
+    var iTotal = col(/total|usd|subtotal|cost|fiat|proceeds/);
+    var iNote = col(/note|memo|description|tag/);
+    if (iDate < 0 || iAmt < 0) return [];
+    var out = [];
+    for (var r = 1; r < lines.length && out.length < 1500; r++) {
+      var cells = splitCsvLine(lines[r]);
+      var d = parseCsvDate(cells[iDate]);
+      var amt = parseCsvNum(cells[iAmt]);
+      if (!d || !isFinite(amt) || amt === 0) continue;
+      var ty = iType >= 0 ? String(cells[iType] || "").toLowerCase() : "";
+      if (/deposit|withdraw|transfer|fee/.test(ty) && !/buy|sell|purchase|trade/.test(ty)) continue;
+      var isSell = /sell|sold/.test(ty) || amt < 0;
+      var absBtc = Math.abs(amt);
+      var pr = iPrice >= 0 ? parseCsvNum(cells[iPrice]) : NaN;
+      if (!(pr > 0) && iTotal >= 0) {
+        var tot = Math.abs(parseCsvNum(cells[iTotal]));
+        if (tot > 0 && absBtc > 0) pr = tot / absBtc;
+      }
+      if (!(pr > 0) && S.priceAt) pr = S.priceAt(ts(d));
+      if (!(pr > 0)) continue;
+      var rec = { id: "csv-" + Date.now() + "-" + r, date: d, btc: isSell ? -absBtc : absBtc, price: Math.round(pr * 100) / 100 };
+      var note = iNote >= 0 ? String(cells[iNote] || "").replace(/^'+/, "").trim().slice(0, 60) : "";
+      if (note) rec.note = note;
+      out.push(rec);
+    }
+    return out;
+  };
+  if ($("pfCsvIn")) $("pfCsvIn").addEventListener("change", function () {
+    var f = this.files[0]; if (!f) return;
+    f.text().then(function (t) {
+      var rows = B.parsePortfolioCsv(t);
+      if (!rows.length) { B.toast("Couldn't find Date and BTC amount columns in that CSV."); return; }
+      pf = B.sanitize({ portfolio: pf.concat(rows) }).portfolio || pf;
+      pfResetForm(); pfSave(); pfRender();
+      B.toast("Imported " + rows.length + " transaction" + (rows.length === 1 ? "" : "s") + " from CSV.");
+    }).catch(function () { B.toast("Couldn't read that CSV file."); });
     this.value = "";
   });
 

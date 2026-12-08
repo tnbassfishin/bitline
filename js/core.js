@@ -2,8 +2,9 @@
 (function () {
   "use strict";
   // Clickjacking defense-in-depth for static hosts (e.g. GitHub Pages) that cannot send frame-ancestors/X-Frame-Options headers.
+  // Read-only #/embed/... widget routes are explicitly permitted inside iframes.
   try {
-    if (window.self !== window.top) {
+    if (window.self !== window.top && !/^#\/embed\//.test(location.hash || "")) {
       document.documentElement.style.display = "none";
       try { window.top.location = window.self.location.href; } catch (e) {}
     }
@@ -262,8 +263,34 @@
     });
     return out;
   };
+  // Validate user-configured Esplora / mempool.space backend URL: HTTPS anywhere, or HTTP on localhost/LAN/.local only.
+  function isLocalHost(h) {
+    h = String(h || "").toLowerCase().replace(/^\[|\]$/g, "");
+    if (h === "localhost" || h === "127.0.0.1" || h === "::1" || /\.local$/.test(h)) return true;
+    if (/^10\.\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(h)) return true;
+    if (/^192\.168\.\d{1,3}\.\d{1,3}$/.test(h)) return true;
+    var m172 = /^172\.(\d{1,3})\.\d{1,3}\.\d{1,3}$/.exec(h);
+    if (m172 && +m172[1] >= 16 && +m172[1] <= 31) return true;
+    return false;
+  }
+  B.validateNodeUrl = function (raw) {
+    if (raw == null) return "";
+    var s = String(raw).trim();
+    if (!s) return "";
+    if (s.length > 200) return null;
+    try {
+      var u = new URL(s);
+      if (u.username || u.password || u.search || u.hash) return null;
+      if (u.protocol !== "https:" && !(u.protocol === "http:" && isLocalHost(u.hostname))) return null;
+      var p = u.pathname.replace(/\/+$/, "").replace(/\/api(?:\/v1)?$/i, "");
+      return u.origin + p;
+    } catch (e) { return null; }
+  };
   var SCHEMA = {
     accent: str(20), chCat: str(20), chRange: str(20), cur: str(5), hsMetric: str(10), hsRange: str(5), ovRange: str(10), theme: str(5), view: str(20),
+    poolRange: function (x) { return ["24h", "1w", "1m", "1y", "all"].indexOf(x) >= 0; },
+    costBasis: function (x) { return ["fifo", "lifo", "hifo", "avg"].indexOf(x) >= 0; },
+    nodeUrl: function (x) { if (typeof x !== "string") return undefined; var v = B.validateNodeUrl(x); return v === null ? undefined : v; },
     interval: tf, rail: bool, blockNotify: bool, clockOled: bool,
     hidden: listOf(str(60), 200),
     alerts: listOf(function (a) { return isObj(a) && num(a.price) && a.price > 0 && (a.dir === "above" || a.dir === "below"); }, 100),
@@ -298,6 +325,7 @@
     mode: chartMode,
     collapsed: function (x) { return Array.isArray(x) ? x.filter(function (v) { return typeof v === "string" && v.length <= 40; }).slice(0, 12) : undefined; },
     pins: function (x) { return Array.isArray(x) ? x.filter(function (v) { return typeof v === "string" && /^tile-[a-z0-9]+$/i.test(v); }).slice(0, 12) : undefined; },
+    pinCharts: function (x) { return Array.isArray(x) ? x.filter(function (v) { return typeof v === "string" && /^[a-z0-9-]{1,50}$/i.test(v); }).slice(0, 6) : undefined; },
     hubView: function (x) {
       if (!isObj(x)) return undefined;
       var ok = { overview: 1, market: 1, charts: 1, blocks: 1, mempool: 1, timechain: 1, portfolio: 1, calc: 1 }, out = {};
@@ -347,6 +375,27 @@
   B.load = function () { try { return B.sanitize(JSON.parse(localStorage.getItem(KEY) || "{}")); } catch (e) { return {}; } };
   B.save = function (patch) {
     try { var s = B.load(); Object.assign(s, patch); localStorage.setItem(KEY, JSON.stringify(B.sanitize(s))); } catch (e) {}
+  };
+
+  // Chain backend (mempool.space by default, or a user-configured self-hosted Esplora / mempool instance)
+  var DEFAULT_NODE = "https://mempool.space";
+  var customNode = B.load().nodeUrl || "";
+  B.chainBase = function () { return customNode || DEFAULT_NODE; };
+  B.chainApi = function () { return B.chainBase() + "/api"; };
+  B.chainWs = function () { return B.chainBase().replace(/^http/i, "ws") + "/api/v1/ws"; };
+  B.chainWeb = function () { return B.chainBase(); };
+  B.isCustomNode = function () { return !!customNode; };
+  B.nodeLabel = function () {
+    if (!customNode) return "mempool.space";
+    try { return new URL(customNode).host; } catch (e) { return customNode; }
+  };
+  B.setNodeUrl = function (raw) {
+    var v = B.validateNodeUrl(raw);
+    if (v === null) return false;
+    customNode = v;
+    B.save({ nodeUrl: v });
+    B.emit("node", v);
+    return true;
   };
 
   // Theme: "auto" follows the device, "light" and "dark" override it

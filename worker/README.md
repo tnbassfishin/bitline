@@ -40,8 +40,9 @@ You need a free Cloudflare account and Node 20 or newer.
 - A cron runs every minute, reads the price (Kraken), the fastest fee and the block height (mempool.space), and checks each rule in randomized subscriber order. When one fires it stores the message under its own key and sends an empty, signed (VAPID) push.
 - The service worker wakes up, calls authenticated `POST /pending` with its bearer token to fetch what to show, and shows the notification. `/pending` only reads and deletes those message keys; it never rewrites the device's rules, so it can't undo what the cron just did. Sending the push empty means no payload encryption is needed.
 - Fired one-time alerts are removed. The "every new block" rule keeps going. Records expire after 60 days without an update.
+- Optional edge-cached public JSON proxy: `GET /proxy/<feed>` serves strictly allowlisted public feeds (`coingecko-btc`, `coingecko-global`, `fng`, `kraken-ticker`, `deribit-futures`) cached in Cloudflare's edge cache (`caches.default`, 30–300s TTL) with fail-closed `ALLOWED_ORIGIN` CORS and 404 for unknown paths (no SSRF).
 
-`node tests/worker.js` tests the rule logic, the input cleaning and the signing, and runs the whole flow against a fake store.
+`node tests/worker.js` tests the rule logic, the input cleaning, the signing, the allowlisted proxy routes, and runs the whole flow against a fake store.
 
 ## Abuse limits
 

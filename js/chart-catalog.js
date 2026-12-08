@@ -2585,7 +2585,55 @@
     {
       id: "utxo", cat: "other", src: "bc", fmt: fNum,
       t: "UTXO Set", d: "Total unspent transaction outputs existing on-chain",
-      compute: function (range) { return D.getBc("utxo", "utxo-count", range, 1).then(function (v) { return { primary: v, kind: "area" }; }); }
+      compute: function (range) {
+        return D.getBc("utxo", "utxo-count", range, 1).catch(function () {
+          return D.getLocal("protocol").then(function (p) { return D.sliceRange(p.utxoCount || [], range); });
+        }).then(function (v) { return { primary: v, kind: "area" }; });
+      }
+    },
+    {
+      id: "segwit-witness-share", cat: "other", src: "proto", fmt: fPct,
+      t: "SegWit Witness Share", d: "Share of block byte volume occupied by SegWit/Taproot witness data",
+      compute: function (range) {
+        return D.getLocal("protocol").then(function (p) {
+          return { primary: D.sliceRange(p.segwitPct || [], range), kind: "area" };
+        });
+      }
+    },
+    {
+      id: "btc-dvol", cat: "indicators", src: "deriv", fmt: fDec(1),
+      t: "Bitcoin DVOL (30D IV)", d: "Deribit 30-day implied volatility index — Bitcoin's options fear gauge",
+      compute: function (range) {
+        return D.getLocal("derivatives").then(function (dv) {
+          return { primary: D.sliceRange(dv.dvol || [], range), kind: "area" };
+        });
+      }
+    },
+    {
+      id: "btc-funding-rate", cat: "other", src: "deriv", fmt: fPct,
+      t: "Perpetual Funding Rate (Ann.)", d: "Annualized perpetual futures funding rate (positive = longs pay shorts)",
+      compute: function (range) {
+        return D.getLocal("derivatives").then(function (dv) {
+          var sl = D.sliceRange(dv.funding || [], range);
+          return {
+            primary: sl,
+            kind: "multi",
+            series: [{
+              type: "histogram", name: "Funding (Ann. %)", color: C.up,
+              data: sl.map(function (p) { return { time: p[0], value: p[1], color: p[1] >= 0 ? C.up : C.down }; })
+            }]
+          };
+        });
+      }
+    },
+    {
+      id: "btc-futures-oi", cat: "other", src: "deriv", fmt: fUsd,
+      t: "Futures Open Interest", d: "Total USD value of open BTC perpetual and dated futures contracts (OKX)",
+      compute: function (range) {
+        return D.getLocal("derivatives").then(function (dv) {
+          return { primary: D.sliceRange(dv.oi || [], range), kind: "area" };
+        });
+      }
     },
     {
       id: "supply", cat: "other", src: "bc", fmt: fBtcM,

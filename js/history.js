@@ -70,12 +70,13 @@
   function load(force) {
     var hit = cache[range];
     if (!force && hit && Date.now() - hit.t < 60000) { rows = hit.v; draw(); return; }
-    B.getJSON("https://mempool.space/api/v1/statistics/" + range).then(function (j) {
+    B.getJSON(B.chainApi() + "/v1/statistics/" + range).then(function (j) {
       if (!Array.isArray(j) || !j.length) throw new Error("empty");
       var v = j.filter(function (r) { return r && r.vsizes && r.added; }).sort(function (a, b) { return a.added - b.added; });
       cache[range] = { t: Date.now(), v: v }; rows = v; draw(); $("hsNote").textContent = "";
     }).catch(function () { if (!rows.length) { $("hsMsg").style.display = "flex"; $("hsMsg").textContent = "Couldn't load this right now. It will retry."; } });
   }
+  B.on("node", function () { cache = {}; if (B.view === "mempool") load(true); });
   $("hsRange").addEventListener("click", function (e) {
     var b = e.target.closest("[data-r]"); if (!b) return;
     range = b.dataset.r; rows = []; B.save({ hsRange: range });

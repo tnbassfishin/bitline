@@ -13,8 +13,11 @@
     pages.forEach(function (p) { out.push({ label: p[1], hint: "Page", run: function () { B.go(p[0]); } }); });
     (B.chartList || []).forEach(function (c) { out.push({ label: c.title + " chart", hint: "Chart", run: function () { B.routes.chart(c.id); } }); });
     out.push({ label: "Block Clock", hint: "Tool", run: function () { B.command("clock"); } });
-    out.push({ label: "Customize Overview and accent color", hint: "Setting", run: function () { B.openCustomize(); } });
-    out.push({ label: "Save or restore a backup", hint: "Setting", run: function () { B.openCustomize(); } });
+    out.push({ label: "Broadcast raw transaction", hint: "Tool", run: function () { if (B.openBroadcast) B.openBroadcast(); } });
+    out.push({ label: "Custom chain node / Esplora backend", hint: "Setting", run: function () { B.openCustomize(); setTimeout(function () { var el = $("nodeIn"); if (el) el.focus(); }, 80); } });
+    out.push({ label: "Embeddable widgets", hint: "Tool", run: function () { if (B.openEmbedBuilder) B.openEmbedBuilder(); } });
+    out.push({ label: "Customize Overview, presets and accent color", hint: "Setting", run: function () { B.openCustomize(); } });
+    out.push({ label: "Save or restore a backup (plain or encrypted)", hint: "Setting", run: function () { B.openCustomize(); } });
     out.push({ label: (B.load().rail === false ? "Show" : "Hide") + " the block rail", hint: "Setting", run: function () { B.setRail(B.load().rail === false); } });
     out.push({ label: "Keyboard shortcuts", hint: "Help", run: function () { B.openKeys(); } });
     out.push({ label: "Alerts", hint: "Tool", run: function () { B.command("alerts"); } });

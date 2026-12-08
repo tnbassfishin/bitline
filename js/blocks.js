@@ -181,14 +181,91 @@
   }
 
   var HEX64 = /^[0-9a-f]{64}$/i;
+  function decodeAscii(hexStr) {
+    if (typeof hexStr !== "string" || hexStr.length < 4) return "";
+    var out = "";
+    for (var i = 0; i + 1 < hexStr.length; i += 2) {
+      var code = parseInt(hexStr.slice(i, i + 2), 16);
+      if (code >= 32 && code <= 126) out += String.fromCharCode(code);
+      else if (out.length && out[out.length - 1] !== " ") out += " ";
+    }
+    return out.replace(/\s+/g, " ").trim().slice(0, 120);
+  }
+  function scriptTag(type) {
+    var m = { v1_p2tr: "P2TR", v0_p2wpkh: "P2WPKH", v0_p2wsh: "P2WSH", p2pkh: "P2PKH", p2sh: "P2SH", op_return: "OP_RETURN", multisig: "MULTISIG", p2pk: "P2PK" };
+    return m[type] || (type ? String(type).toUpperCase() : "");
+  }
+  function decodeOpReturn(asm, hex) {
+    if (typeof asm === "string") {
+      var m = /OP_PUSH(?:DATA\d+|BYTES_\d+)\s+([0-9a-f]{4,})/i.exec(asm);
+      if (m) return decodeAscii(m[1]);
+    }
+    if (typeof hex === "string" && /^6a/i.test(hex)) return decodeAscii(hex.slice(4));
+    return "";
+  }
+  function explorerLink(path) {
+    var base = B.chainWeb ? B.chainWeb() : "https://mempool.space";
+    var label = B.nodeLabel ? B.nodeLabel() : "mempool.space";
+    return '<a class="btn" href="' + esc(base + path) + '" target="_blank" rel="noopener">View on ' + esc(label) + '<svg><use href="#i-out"/></svg></a>';
+  }
+
+  var blkTxState = { bid: "", loaded: 0, total: 0, busy: false };
+  function renderBlkTxRows(txs) {
+    return (txs || []).map(function (t) {
+      var out = (t.vout || []).reduce(function (s, o) { return s + (o.value || 0); }, 0);
+      var vb = t.weight ? t.weight / 4 : t.size || 1;
+      var isCb = t.vin && t.vin[0] && t.vin[0].is_coinbase;
+      var meta = isCb ? "Coinbase" : (t.fee != null ? F.rate(t.fee / vb) + " sat/vB" : "—");
+      return '<button class="atx" type="button" data-tx="' + esc(t.txid) + '"><code>' + esc(t.txid.slice(0, 10)) + '…' + esc(t.txid.slice(-6)) + '</code><span class="muted">' + esc(meta) + '</span><b>' + F.btc(out, 4).replace(" BTC", "") + ' BTC</b></button>';
+    }).join("");
+  }
+  function loadBlockTxs(bid, start) {
+    if (!bid || blkTxState.busy) return;
+    blkTxState.busy = true;
+    var moreBtn = $("blkMoreTx");
+    if (moreBtn) moreBtn.disabled = true;
+    C.blockTxs(bid, start).then(function (txs) {
+      blkTxState.busy = false;
+      if (blkTxState.bid !== bid) return;
+      var listEl = $("blkTxList");
+      if (!listEl) return;
+      if (start === 0) {
+        listEl.innerHTML = "";
+        if (txs && txs[0] && txs[0].vin && txs[0].vin[0] && txs[0].vin[0].scriptsig) {
+          var tag = decodeAscii(txs[0].vin[0].scriptsig);
+          var cbEl = $("blkCoinbase");
+          if (cbEl && tag) { cbEl.textContent = tag; cbEl.closest("div").hidden = false; }
+        }
+      }
+      if (Array.isArray(txs) && txs.length) {
+        listEl.insertAdjacentHTML("beforeend", renderBlkTxRows(txs));
+        blkTxState.loaded += txs.length;
+      } else if (start === 0) {
+        listEl.innerHTML = '<div class="muted">Transactions unavailable from this node.</div>';
+      }
+      if (moreBtn) {
+        moreBtn.disabled = false;
+        moreBtn.hidden = !Array.isArray(txs) || txs.length < 25 || (blkTxState.total && blkTxState.loaded >= blkTxState.total);
+      }
+    }).catch(function () {
+      blkTxState.busy = false;
+      if (blkTxState.bid !== bid) return;
+      var listEl = $("blkTxList");
+      if (listEl && start === 0) listEl.innerHTML = '<div class="muted">Transactions unavailable right now.</div>';
+      if (moreBtn) moreBtn.hidden = true;
+    });
+  }
+
   function showBlock(b) {
     shown = b;
     var bid = typeof b.id === "string" && HEX64.test(b.id) ? b.id.toLowerCase() : "";
+    blkTxState = { bid: bid, loaded: 0, total: b.tx_count || 0, busy: false };
     B.setHash("block/" + (+b.height || 0));
     var x = b.extras || {}, tip = B.tip ? B.tip.height : b.height;
     $("detailTitle").textContent = "Block";
     var conf = tip - b.height + 1;
     var fees = x.totalFees, reward = x.reward != null ? x.reward : (fees != null ? fees + B.subsidy(b.height) : null);
+    var segwitPct = b.size && b.weight ? Math.max(0, Math.min(100, Math.round((1 - (b.weight / (b.size * 4))) * 100))) : null;
     var html = '<div class="big-h">' + F.int(b.height) + '</div>' +
       '<div class="muted">' + (x.pool && x.pool.name ? "Mined by " + esc(x.pool.name) + " · " : "") + esc(F.date(b.timestamp)) + " · " + esc(F.ago(b.timestamp)) + '</div>' +
       '<div class="fields">' +
@@ -200,15 +277,19 @@
       field("Miner reward", reward != null ? F.btc(reward, 4) + (usdOf(reward) ? ' <span class="muted">· ' + usdOf(reward) + '</span>' : "") : "—") +
       field("Confirmations", F.int(conf)) +
       field("Difficulty", b.difficulty ? F.big(b.difficulty) : "—") +
+      (segwitPct != null ? field("Witness savings", segwitPct + "% weight discount") : "") +
+      '<div hidden><span>Coinbase tag</span><b id="blkCoinbase">—</b></div>' +
       '</div>' +
       '<div class="hash"><code class="selectable">' + esc(bid || b.id) + '</code><button class="btn icon" type="button" data-copy="' + esc(bid || b.id) + '" aria-label="Copy block hash"><svg><use href="#i-copy"/></svg></button></div>' +
+      (bid ? '<div class="sec-head" data-s="margin-top:14px"><h2 class="section-title">Transactions</h2><span class="muted">' + F.int(b.tx_count) + ' total</span></div><div class="atxs" id="blkTxList"><div class="loading" data-s="padding:12px 0"><span class="spinner"></span>Loading transactions</div></div><div class="sheet-actions" data-s="margin-top:8px"><button class="btn" id="blkMoreTx" type="button" hidden>Load 25 more transactions</button></div>' : '') +
       '<div class="sheet-actions"><span class="muted">' + (b.nonce != null ? "Nonce " + F.int(b.nonce) : "") + '</span><span class="tb-space"></span>' +
-      (bid ? '<a class="btn" href="https://mempool.space/block/' + encodeURIComponent(bid) + '" target="_blank" rel="noopener">View on mempool.space<svg><use href="#i-out"/></svg></a>' : '') + '</div>';
+      (bid ? explorerLink("/block/" + encodeURIComponent(bid)) : '') + '</div>';
     $("detailBody").innerHTML = html;
     $("dPrev").hidden = $("dNext").hidden = false;
     $("dPrev").disabled = b.height <= 0;
     $("dNext").disabled = b.height >= tip;
     B.openSheet("detail");
+    if (bid) loadBlockTxs(bid, 0);
   }
 
   function showTx(t) {
@@ -217,26 +298,87 @@
     if (txid) B.setHash("tx/" + txid);
     $("detailTitle").textContent = "Transaction";
     $("dPrev").hidden = $("dNext").hidden = true;
-    var vsize = t.weight ? t.weight / 4 : t.size;
+    var vsize = t.weight ? t.weight / 4 : t.size || 1;
     var out = (t.vout || []).reduce(function (s, o) { return s + (o.value || 0); }, 0);
     var st = t.status || {};
     var conf = st.confirmed && B.tip ? B.tip.height - st.block_height + 1 : 0;
+    var vin = t.vin || [], vout = t.vout || [];
+    var isCoinbase = !!(vin[0] && vin[0].is_coinbase);
+    var isRbf = !isCoinbase && vin.some(function (i) { return i.sequence != null && i.sequence < 0xfffffffe; });
+    var hasWitness = vin.some(function (i) { return Array.isArray(i.witness) && i.witness.length > 0; });
+    var badges = [];
+    if (isCoinbase) badges.push('<span class="pill">Coinbase</span>');
+    if (hasWitness) badges.push('<span class="pill">SegWit</span>');
+    if (isRbf) badges.push('<span class="pill">RBF</span>');
+    if (t.version) badges.push('<span class="pill">v' + F.int(t.version) + '</span>');
+
+    var inRows = vin.slice(0, 20).map(function (i) {
+      if (i.is_coinbase) {
+        var tag = decodeAscii(i.scriptsig);
+        return '<div class="txio-row"><span class="pill">Coinbase</span><span class="txio-addr muted">' + esc(tag || "Newly generated coins") + '</span><b>—</b></div>';
+      }
+      var prev = i.prevout || {};
+      var addr = prev.scriptpubkey_address;
+      var stg = scriptTag(prev.scriptpubkey_type);
+      var aHtml = addr ? '<button class="linkbtn txio-addr" type="button" data-addr="' + esc(addr) + '"><code>' + esc(addr.slice(0, 12)) + '…' + esc(addr.slice(-8)) + '</code></button>' : '<span class="txio-addr muted">Unknown script</span>';
+      return '<div class="txio-row">' + (stg ? '<span class="pill">' + esc(stg) + '</span>' : '') + aHtml + '<b>' + (prev.value != null ? F.btc(prev.value, 6).replace(" BTC", "") : "—") + '</b></div>';
+    }).join("");
+    if (vin.length > 20) inRows += '<div class="muted" data-s="font-size:12px">+ ' + F.int(vin.length - 20) + ' more inputs</div>';
+
+    var outRows = vout.slice(0, 20).map(function (o) {
+      var addr = o.scriptpubkey_address;
+      var stg = scriptTag(o.scriptpubkey_type);
+      var opText = o.scriptpubkey_type === "op_return" ? decodeOpReturn(o.scriptpubkey_asm, o.scriptpubkey) : "";
+      var aHtml = addr ? '<button class="linkbtn txio-addr" type="button" data-addr="' + esc(addr) + '"><code>' + esc(addr.slice(0, 12)) + '…' + esc(addr.slice(-8)) + '</code></button>'
+        : '<span class="txio-addr muted">' + esc(opText || stg || "Non-standard output") + '</span>';
+      return '<div class="txio-row">' + (stg ? '<span class="pill">' + esc(stg) + '</span>' : '') + aHtml + '<b>' + F.btc(o.value || 0, 6).replace(" BTC", "") + '</b></div>';
+    }).join("");
+    if (vout.length > 20) outRows += '<div class="muted" data-s="font-size:12px">+ ' + F.int(vout.length - 20) + ' more outputs</div>';
+
     var html = '<div class="big-h">' + F.btc(out, 8).replace(" BTC", "") + ' <span data-s="font-size:20px" class="muted">BTC</span></div>' +
       '<div class="muted">' + (st.confirmed ? "Confirmed " + esc(F.ago(st.block_time)) + " in block " + F.int(st.block_height) : "Waiting in the mempool to be mined") +
       (usdOf(out) ? " · about " + usdOf(out) + " today" : "") + '</div>' +
+      (badges.length ? '<div class="tx-badges">' + badges.join("") + '</div>' : '') +
       '<div class="fields">' +
-      field("Fee", F.int(t.fee) + " sats" + (usdOf(t.fee) ? ' <span class="muted">· ' + usdOf(t.fee) + '</span>' : "")) +
-      field("Fee rate", F.rate(t.fee / vsize) + " sat/vB") +
-      field("Size", F.int(vsize) + " vB") +
+      field("Fee", isCoinbase ? "0 sats" : F.int(t.fee) + " sats" + (usdOf(t.fee) ? ' <span class="muted">· ' + usdOf(t.fee) + '</span>' : "")) +
+      field("Fee rate", isCoinbase ? "—" : F.rate(t.fee / vsize) + " sat/vB") +
+      '<div id="txEffRow" hidden><span>Effective fee (CPFP)</span><b id="txEffVal">—</b></div>' +
+      field("Size", F.int(vsize) + " vB" + (t.weight ? ' <span class="muted">· ' + F.int(t.weight) + ' WU</span>' : "")) +
       field("Confirmations", st.confirmed ? F.int(conf) : "None yet") +
-      field("Inputs", F.int((t.vin || []).length)) +
-      field("Outputs", F.int((t.vout || []).length)) +
+      field("Inputs / Outputs", F.int(vin.length) + " → " + F.int(vout.length)) +
+      (t.locktime ? field("Locktime", F.int(t.locktime)) : "") +
       '</div>' +
       '<div class="hash"><code class="selectable">' + esc(txid || t.txid) + '</code><button class="btn icon" type="button" data-copy="' + esc(txid || t.txid) + '" aria-label="Copy transaction ID"><svg><use href="#i-copy"/></svg></button></div>' +
+      '<div class="txio-grid"><div><div class="txio-h">Inputs (' + F.int(vin.length) + ')</div><div class="txio-list">' + inRows + '</div></div>' +
+      '<div><div class="txio-h">Outputs (' + F.int(vout.length) + ')</div><div class="txio-list">' + outRows + '</div></div></div>' +
+      '<div id="txCpfpRel"></div>' +
       '<div class="sheet-actions">' + (st.confirmed ? '<button class="btn" type="button" data-goto="' + (Math.floor(+st.block_height) || 0) + '">Open block ' + F.int(st.block_height) + '</button>' : (txid ? '<button class="btn" type="button" data-watch-tx="' + esc(txid) + '">Notify when confirmed</button>' : '')) +
-      '<span class="tb-space"></span>' + (txid ? '<a class="btn" href="https://mempool.space/tx/' + encodeURIComponent(txid) + '" target="_blank" rel="noopener">View on mempool.space<svg><use href="#i-out"/></svg></a>' : '') + '</div>';
+      '<span class="tb-space"></span>' + (txid ? explorerLink("/tx/" + encodeURIComponent(txid)) : '') + '</div>';
     $("detailBody").innerHTML = html;
     B.openSheet("detail");
+
+    if (txid && !isCoinbase && C.txCpfp) {
+      C.txCpfp(txid).then(function (cp) {
+        if (!cp || !$("txEffRow")) return;
+        if (cp.effectiveFeePerVsize != null && isFinite(cp.effectiveFeePerVsize)) {
+          $("txEffVal").textContent = F.rate(cp.effectiveFeePerVsize) + " sat/vB";
+          $("txEffRow").hidden = false;
+        }
+        var anc = Array.isArray(cp.ancestors) ? cp.ancestors : [];
+        var desc = Array.isArray(cp.descendants) ? cp.descendants : [];
+        var rel = $("txCpfpRel");
+        if (rel && (anc.length || desc.length)) {
+          var parts = [];
+          if (anc.length) parts.push('<div class="txio-h">CPFP Ancestors (' + anc.length + ')</div>' + anc.slice(0, 5).map(function (a) {
+            return '<button class="atx" type="button" data-tx="' + esc(a.txid) + '"><code>' + esc(a.txid.slice(0, 12)) + '…' + esc(a.txid.slice(-6)) + '</code><span class="muted">' + F.int(a.weight / 4) + ' vB</span><b>' + F.int(a.fee) + ' sats</b></button>';
+          }).join(""));
+          if (desc.length) parts.push('<div class="txio-h">CPFP Descendants (' + desc.length + ')</div>' + desc.slice(0, 5).map(function (d) {
+            return '<button class="atx" type="button" data-tx="' + esc(d.txid) + '"><code>' + esc(d.txid.slice(0, 12)) + '…' + esc(d.txid.slice(-6)) + '</code><span class="muted">' + F.int(d.weight / 4) + ' vB</span><b>' + F.int(d.fee) + ' sats</b></button>';
+          }).join(""));
+          rel.innerHTML = '<div class="tx-cpfp">' + parts.join("") + '</div>';
+        }
+      }).catch(function () {});
+    }
   }
 
   function showAddress(a, st, txs) {
@@ -260,7 +402,7 @@
       field("Transactions", F.int(c.tx_count + m.tx_count)) + field("Unspent outputs", F.int(c.funded_txo_count - c.spent_txo_count)) + '</div>' +
       '<div class="hash"><code class="selectable">' + esc(a) + '</code><button class="btn icon" type="button" data-copy="' + esc(a) + '" aria-label="Copy address"><svg><use href="#i-copy"/></svg></button></div>' +
       (rows ? '<div class="sec-head" data-s="margin-top:14px"><h2 class="section-title">Latest transactions</h2></div><div class="atxs">' + rows + '</div>' : "") +
-      '<div class="sheet-actions"><button class="btn" type="button" data-watch-addr="' + esc(a) + '">Notify on new activity</button><span class="tb-space"></span><a class="btn" href="https://mempool.space/address/' + esc(a) + '" target="_blank" rel="noopener">View on mempool.space<svg><use href="#i-out"/></svg></a></div>';
+      '<div class="sheet-actions"><button class="btn" type="button" data-watch-addr="' + esc(a) + '">Notify on new activity</button><span class="tb-space"></span>' + explorerLink("/address/" + encodeURIComponent(a)) + '</div>';
     B.openSheet("detail");
   }
   function openAddress(a) {
@@ -269,6 +411,51 @@
       .then(function (r) { showAddress(a, r[0], r[1]); })
       .catch(function () { fail("Couldn't find that address."); });
   }
+
+  function showLnNode(n) {
+    shown = null;
+    $("detailTitle").textContent = "Lightning node";
+    $("dPrev").hidden = $("dNext").hidden = true;
+    var pk = n.public_key || n.publicKey || "";
+    var cap = Number(n.capacity) || 0, ch = Number(n.active_channel_count != null ? n.active_channel_count : n.channels) || 0;
+    var avg = ch ? cap / ch : 0;
+    var loc = [n.city && (n.city.en || n.city), n.country && (n.country.en || n.country)].filter(Boolean).join(", ");
+    var socks = String(n.sockets || "").split(",").filter(Boolean);
+    var hasTor = socks.some(function (s) { return /\.onion/i.test(s); });
+    var hasClear = socks.some(function (s) { return !/\.onion/i.test(s); });
+    $("detailBody").innerHTML = '<div class="big-h">' + esc(n.alias || pk.slice(0, 14) || "Unnamed node") + '</div>' +
+      '<div class="muted">' + (loc ? esc(loc) + ' · ' : '') + (hasTor && hasClear ? "Clearnet + Tor" : hasTor ? "Tor only" : hasClear ? "Clearnet" : "Public Lightning node") + '</div>' +
+      '<div class="fields">' +
+      field("Active channels", F.int(ch)) +
+      field("Total capacity", F.fixed(cap / 1e8, 2) + " BTC" + (usdOf(cap) ? ' <span class="muted">· ' + usdOf(cap) + '</span>' : "")) +
+      field("Average channel", F.fixed(avg / 1e8, 4) + " BTC") +
+      (n.first_seen ? field("First seen", esc(F.date(n.first_seen, { month: "short", day: "numeric", year: "numeric" }))) : "") +
+      (n.updated_at ? field("Last update", esc(F.ago(n.updated_at))) : "") +
+      (n.as_organization ? field("Network / ISP", esc(n.as_organization)) : "") +
+      '</div>' +
+      (pk ? '<div class="hash"><code class="selectable">' + esc(pk) + '</code><button class="btn icon" type="button" data-copy="' + esc(pk) + '" aria-label="Copy node public key"><svg><use href="#i-copy"/></svg></button></div>' : '') +
+      '<div class="sheet-actions"><span class="tb-space"></span>' + (pk ? explorerLink("/lightning/node/" + encodeURIComponent(pk)) : '') + '</div>';
+    B.openSheet("detail");
+  }
+  B.openLnNode = function (pk, fallback) {
+    if (!pk || !/^[0-9a-fA-F]{66}$/.test(pk)) { if (fallback) showLnNode(fallback); return; }
+    showLoading("Lightning node");
+    C.lnNode(pk).then(showLnNode).catch(function () {
+      if (fallback) showLnNode(fallback); else fail("Couldn't load that Lightning node.");
+    });
+  };
+
+  B.openBroadcast = function () {
+    shown = null;
+    $("detailTitle").textContent = "Broadcast raw transaction";
+    $("dPrev").hidden = $("dNext").hidden = true;
+    var label = B.nodeLabel ? B.nodeLabel() : "mempool.space";
+    $("detailBody").innerHTML = '<p class="muted" data-s="margin:0 0 10px">Paste a signed, hex-encoded Bitcoin transaction to broadcast it via <b>' + esc(label) + '</b>. Bitline never touches private keys.</p>' +
+      '<textarea id="bcHex" class="bc-hex" rows="6" spellcheck="false" placeholder="020000000001…"></textarea>' +
+      '<div class="sheet-actions" data-s="margin-top:10px"><span class="muted" id="bcMeta">0 bytes</span><span class="tb-space"></span><button class="btn primary" id="bcSend" type="button">Broadcast transaction</button></div>' +
+      '<div id="bcOut" class="bc-out"></div>';
+    B.openSheet("detail");
+  };
 
   function fail(text) { B.closeSheet(); B.toast(text); }
 
@@ -284,6 +471,13 @@
     if (b && b.id) { showLoading("Block"); C.blockByHash(b.id).then(showBlock).catch(function () { showBlock(b); }); }
   };
 
+  $("detailBody").addEventListener("input", function (e) {
+    if (e.target && e.target.id === "bcHex") {
+      var clean = e.target.value.trim().replace(/\s+/g, "");
+      var m = $("bcMeta");
+      if (m) m.textContent = (clean.length % 2 === 0 ? Math.floor(clean.length / 2) + " bytes" : "Odd hex length");
+    }
+  });
   $("detailBody").addEventListener("click", function (e) {
     var c = e.target.closest("[data-copy]");
     if (c) { B.copy(c.dataset.copy); return; }
@@ -293,13 +487,30 @@
     if (wa) { B.watch.addr(wa.dataset.watchAddr); return; }
     var tx = e.target.closest("[data-tx]");
     if (tx) { showLoading("Transaction"); C.tx(tx.dataset.tx).then(showTx).catch(function () { fail("Couldn't load that transaction."); }); return; }
+    var ad = e.target.closest("[data-addr]");
+    if (ad) { openAddress(ad.dataset.addr); return; }
     var g = e.target.closest("[data-goto]");
-    if (g) openHeight(+g.dataset.goto);
+    if (g) { openHeight(+g.dataset.goto); return; }
+    if (e.target.closest("#blkMoreTx")) { loadBlockTxs(blkTxState.bid, blkTxState.loaded); return; }
+    if (e.target.closest("#bcSend")) {
+      var btn = $("bcSend"), out = $("bcOut"), hex = ($("bcHex") || {}).value || "";
+      btn.disabled = true; out.innerHTML = '<span class="muted">Broadcasting…</span>';
+      C.broadcastTx(hex).then(function (txid) {
+        btn.disabled = false;
+        out.innerHTML = '<div class="pos">Broadcast accepted.</div>' +
+          (HEX64.test(txid) ? '<button class="btn" type="button" data-tx="' + esc(txid.toLowerCase()) + '">Open transaction ' + esc(txid.slice(0, 12)) + '…</button>' : '<code>' + esc(txid) + '</code>');
+      }).catch(function (err) {
+        btn.disabled = false;
+        out.innerHTML = '<div class="neg">' + esc(err && err.message || "Broadcast failed.") + '</div>';
+      });
+    }
   });
+  var bcBtn = $("broadcastBtn");
+  if (bcBtn) bcBtn.addEventListener("click", B.openBroadcast);
   $("dPrev").addEventListener("click", function () { if (shown) openHeight(shown.height - 1); });
   $("dNext").addEventListener("click", function () { if (shown) openHeight(shown.height + 1); });
   document.addEventListener("keydown", function (e) {
-    if (!$("detail").classList.contains("on") || !shown || e.target.tagName === "INPUT") return;
+    if (!$("detail").classList.contains("on") || !shown || e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA") return;
     if (e.key === "ArrowLeft" && !$("dPrev").disabled) openHeight(shown.height - 1);
     if (e.key === "ArrowRight" && !$("dNext").disabled) openHeight(shown.height + 1);
   });

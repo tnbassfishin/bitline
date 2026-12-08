@@ -438,6 +438,7 @@
   });
   $("pfImport").addEventListener("change", function () {
     var f = this.files[0]; if (!f) return;
+    if (f.size > 2e6) { B.toast("That portfolio file is too large (2 MB max)."); this.value = ""; return; }
     f.text().then(function (t) {
       var j = JSON.parse(t);
       if (!Array.isArray(j) || !j.every(function (x) { return x && x.btc && x.price > 0 && /^\d{4}-\d\d-\d\d$/.test(x.date); })) throw 0;
@@ -516,6 +517,7 @@
   };
   if ($("pfCsvIn")) $("pfCsvIn").addEventListener("change", function () {
     var f = this.files[0]; if (!f) return;
+    if (f.size > 5e6) { B.toast("That CSV file is too large (5 MB max)."); this.value = ""; return; }
     f.text().then(function (t) {
       var rows = B.parsePortfolioCsv(t);
       if (!rows.length) { B.toast("Couldn't find Date and BTC amount columns in that CSV."); return; }
@@ -991,7 +993,7 @@
     }).join("");
     var outHtml = tx.vout.slice(0, 20).map(function (o) {
       var lbl = o.type === "OP_RETURN" ? (o.opReturn ? '"' + o.opReturn + '"' : o.scriptHex.slice(0, 28)) : (o.address || o.scriptHex.slice(0, 28));
-      return '<div class="txio-row"><span class="pill">' + esc(o.type) + (o.isChange ? ' · Change' : '') + '</span><span class="txio-addr"><code>' + esc(lbl) + '</code></span><b>' + F.btc(o.value, 6) + '</b></div>';
+      return '<div class="txio-row"><span class="pill">' + esc(o.type) + (o.hasDerivation ? ' · Derivation info (unverified)' : '') + '</span><span class="txio-addr"><code>' + esc(lbl) + '</code></span><b>' + F.btc(o.value, 6) + '</b></div>';
     }).join("");
     $("decOut").innerHTML = '<div class="tx-badges">' + badges.join("") + '</div>' +
       '<div class="stat-row">' + kpis + '</div>' +
@@ -1002,6 +1004,12 @@
   function runDecode() {
     var raw = ($("decIn") && $("decIn").value || "").trim();
     if (!raw) { $("decOut").innerHTML = ""; return; }
+    var sec = B.looksLikeSecret && B.looksLikeSecret(raw);
+    if (sec) {
+      $("decIn").value = "";
+      $("decOut").innerHTML = '<div class="empty neg">Refused: never paste a private key or seed phrase here.</div>';
+      return;
+    }
     if (!window.BitlineTx) { $("decOut").innerHTML = '<div class="empty">Offline decoder module not loaded.</div>'; return; }
     window.BitlineTx.decode(raw).then(renderDecoded).catch(function (err) {
       $("decOut").innerHTML = '<div class="empty neg">' + esc(err && err.message || "Couldn't decode input.") + '</div>';

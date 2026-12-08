@@ -14,21 +14,22 @@ You need a free Cloudflare account and Node 20 or newer.
    node worker/gen-keys.mjs
    ```
 
-2. Create the storage and note the id it prints:
+2. Install the pinned Wrangler CLI, create the storage, and note the id it prints:
 
    ```bash
    cd worker
-   npx wrangler kv namespace create SUBS
+   npm install
+   npx --no-install wrangler kv namespace create SUBS
    ```
 
 3. Edit `worker/wrangler.toml`: paste that id, the public key, your email in `VAPID_SUBJECT`, and set `ALLOWED_ORIGIN` to where Bitline is hosted.
 4. Store the private secrets directly from the generated files, delete the local files, then deploy:
 
    ```bash
-   npx wrangler secret put VAPID_PRIVATE_JWK < .vapid-private.jwk
-   npx wrangler secret put ID_HMAC_SECRET < .id-hmac.secret
+   npx --no-install wrangler secret put VAPID_PRIVATE_JWK < .vapid-private.jwk
+   npx --no-install wrangler secret put ID_HMAC_SECRET < .id-hmac.secret
    rm .vapid-private.jwk .id-hmac.secret
-   npx wrangler deploy
+   npx --no-install wrangler deploy
    ```
 
 5. In the app, edit `js/push-config.js` with the Worker's address and the public key, and add the Worker's address to `connect-src` in the Content-Security-Policy meta tag in `index.html`.

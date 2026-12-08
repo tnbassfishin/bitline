@@ -43,7 +43,7 @@ const enc = s => new TextEncoder().encode(s);
 
   // descriptor parsing end to end: 1-of-2 wsh built from two real account keys, with and without path suffixes
   const dz = "zpub6rFR7y4Q2AijBEqTUquhVz398htDFrtymD9xYYfG1m4wAcvPhXNfE3EfH1r1ADqtfSdVCToUG868RvUUkgDKf31mGDtKsAYz2oz2AGutZYs", dx = "xpub6BosfCnifzxcFwrSzQiqu2DBVTshkCXacvNsWGYJVVhhawA7d4R5WSWGFNbi8Aw6ZRc1brxMyWMzG3DSSSSoekkudhUd9yLb6qx39T9nMdj";
-  const d1 = await X.parse(`wsh(sortedmulti(1,${dz},${dx}))`), d2 = await X.parse(`wsh(sortedmulti(1,${dx}/0/*,${dz}/<0;1>/*))`);
+  const d1 = await X.parse(`wsh(sortedmulti(1,${dz},${dx}))`), d2 = await X.parse(`wsh(sortedmulti(1,${dx}/<0;1>/*,${dz}/<0;1>/*))`);
   const a1 = (await X.addresses(d1, 0, 0, 1))[0].address;
   eq("descriptor: key order and path suffix do not matter", (await X.addresses(d2, 0, 0, 1))[0].address, a1);
   checks.push(["descriptor gives a bech32 script address", /^bc1q[0-9a-z]{58}$/.test(a1)]);
@@ -80,7 +80,7 @@ const enc = s => new TextEncoder().encode(s);
     let m = ""; try { await X.parse(d); } catch (e) { m = e.message; }
     checks.push(["unbalanced brackets are refused (" + d.slice(0, 6) + "… " + (d.match(/\)/g) || []).length + " closing)", /Unsupported descriptor/.test(m)]);
   }
-  const orig = `wsh(sortedmulti(1,[d34db33f/48h/0h/0h/2h]${dz}/<0;1>/*,[a0b1c2d3/48'/0'/0'/2']${dx}/0/*))`;
+  const orig = `wsh(sortedmulti(1,[d34db33f/48h/0h/0h/2h]${dz}/<0;1>/*,[a0b1c2d3/48'/0'/0'/2']${dx}/<0;1>/*))`;
   const withOrigin = await X.parse(orig + "#" + X.descriptorChecksum(orig));
   checks.push(["key origins are read past and give the same addresses", (await X.addresses(withOrigin, 0, 0, 1))[0].address === (await X.addresses(d1, 0, 0, 1))[0].address]);
 
@@ -110,11 +110,22 @@ const enc = s => new TextEncoder().encode(s);
     !X.normalizeAddress("1OlI00000000000000000000000000000")
   ]);
 
-  // Security audit round-2 regressions
+  // Security audit round-2 & round-3 regressions
   let dupErr = ""; try { await X.parse(`wsh(sortedmulti(1,${dz},${dz}))`); } catch (e) { dupErr = e.message; }
   checks.push(["duplicate keys in multisig descriptor are refused", /Duplicate key/i.test(dupErr)]);
+  const dzAsXpub = (() => {
+    const body = Buffer.from(X.b58decode(dz).subarray(0, 78));
+    Buffer.from("0488b21e", "hex").copy(body, 0); // same key/chain re-encoded as xpub
+    const c = crypto.createHash("sha256").update(crypto.createHash("sha256").update(body).digest()).digest();
+    return X.b58encode(Uint8Array.from([...body, ...c.subarray(0, 4)]));
+  })();
+  let crossDupErr = ""; try { await X.parse(`wsh(sortedmulti(2,${dz},${dzAsXpub}))`); } catch (e) { crossDupErr = e.message; }
+  checks.push(["cross-prefix duplicate keys (zpub + xpub of same key) in multisig descriptor are refused", /Duplicate key/i.test(crossDupErr)]);
+  let mixedErr = ""; try { await X.parse(`wsh(sortedmulti(1,${dx}/0/*,${dz}/<0;1>/*))`); } catch (e) { mixedErr = e.message; }
+  checks.push(["mixed /0/* and /<0;1>/* derivation suffixes in multisig descriptor are refused", /Inconsistent derivation/i.test(mixedErr)]);
   const recvOnlyDesc = await X.parse(`wsh(sortedmulti(1,${dz}/0/*,${dx}/0/*))`);
-  checks.push(["all /0/* descriptor is marked recvOnly while /<0;1>/* is not", recvOnlyDesc.recvOnly === true && d1.recvOnly === false && d2.recvOnly === false]);
+  let chgRefused = false; try { await X.addresses(recvOnlyDesc, 1, 0, 1); } catch (e) { chgRefused = /receive-only/i.test(e.message); }
+  checks.push(["all /0/* descriptor is marked recvOnly and refuses change derivation while /<0;1>/* is not", recvOnlyDesc.recvOnly === true && chgRefused && d1.recvOnly === false && d2.recvOnly === false]);
   let badCkPriv = null;
   try { await X.parse(`wsh(sortedmulti(1,xprv9s21ZrQH143K3QTDL4LXw2F7HEK3wJUD2nW2nRk4stbPy6cq3jPPqjiChkVvvNKmPGJxWUtg6LnF5kejMRNNU3TGtRBeJgk33yuGBxrMPHi,${dx}))#00000000`); } catch (e) { badCkPriv = e; }
   checks.push(["private key inside descriptor with bad checksum still triggers privateKey error", !!(badCkPriv && badCkPriv.privateKey)]);

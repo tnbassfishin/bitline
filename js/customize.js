@@ -175,7 +175,22 @@
   // Backup: plain JSON or WebCrypto PBKDF2-SHA256 + AES-256-GCM passphrase-encrypted backup
   function backupData() { var o = B.load(); delete o.push; return o; }
   function b64e(bytes) { var s = ""; for (var i = 0; i < bytes.length; i++) s += String.fromCharCode(bytes[i]); return btoa(s); }
-  function b64d(str) { var bin = atob(str), out = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i); return out; }
+  function b64d(str) {
+    if (typeof str !== "string" || !str) throw new Error("Invalid base64 field.");
+    var bin = atob(str), out = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+    return out;
+  }
+  function backupAad(hdr) {
+    return new TextEncoder().encode(JSON.stringify({
+      bitlineEnc: hdr.bitlineEnc,
+      kdf: hdr.kdf,
+      iter: hdr.iter,
+      alg: hdr.alg,
+      salt: hdr.salt,
+      iv: hdr.iv
+    }));
+  }
   function deriveBackupKey(pass, salt, iters) {
     var enc = new TextEncoder();
     return crypto.subtle.importKey("raw", enc.encode(pass), "PBKDF2", false, ["deriveKey"]).then(function (base) {
@@ -183,39 +198,108 @@
     });
   }
   B.encryptBackup = function (passphrase) {
-    if (!passphrase || passphrase.length < 6) return Promise.reject(new Error("Use a passphrase of at least 6 characters."));
+    if (typeof passphrase !== "string" || passphrase.length < 12) {
+      return Promise.reject(new Error("Use a passphrase of at least 12 characters."));
+    }
     var salt = crypto.getRandomValues(new Uint8Array(16));
     var iv = crypto.getRandomValues(new Uint8Array(12));
-    var iters = 210000;
+    var iters = 600000;
+    var hdr = {
+      bitlineEnc: 2,
+      kdf: "PBKDF2-SHA256",
+      iter: iters,
+      alg: "AES-256-GCM",
+      salt: b64e(salt),
+      iv: b64e(iv)
+    };
     var payload = JSON.stringify({ bitline: 1, saved: new Date().toISOString(), data: backupData() });
     return deriveBackupKey(passphrase, salt, iters).then(function (key) {
-      return crypto.subtle.encrypt({ name: "AES-GCM", iv: iv }, key, new TextEncoder().encode(payload));
+      return crypto.subtle.encrypt({ name: "AES-GCM", iv: iv, additionalData: backupAad(hdr) }, key, new TextEncoder().encode(payload));
     }).then(function (ct) {
       return JSON.stringify({
-        bitlineEnc: 1,
-        kdf: "PBKDF2-SHA256",
-        iter: iters,
-        alg: "AES-256-GCM",
-        salt: b64e(salt),
-        iv: b64e(iv),
+        bitlineEnc: hdr.bitlineEnc,
+        kdf: hdr.kdf,
+        iter: hdr.iter,
+        alg: hdr.alg,
+        salt: hdr.salt,
+        iv: hdr.iv,
         ct: b64e(new Uint8Array(ct))
       }, null, 2);
     });
   };
   B.decryptBackup = function (text, passphrase) {
-    if (text.length > 3e6) return Promise.reject(new Error("That file is too large to be a Bitline backup."));
+    if (typeof text !== "string" || text.length > 3e6) return Promise.reject(new Error("That file is too large to be a Bitline backup."));
+    if (typeof passphrase !== "string" || !passphrase) return Promise.reject(new Error("Enter a passphrase to decrypt this backup."));
     var j;
     try { j = JSON.parse(text); } catch (e) { return Promise.reject(new Error("Couldn't read that backup file.")); }
-    if (!j || j.bitlineEnc !== 1 || !j.salt || !j.iv || !j.ct) return Promise.reject(new Error("Not an encrypted Bitline backup."));
-    var iters = Math.max(100000, Math.min(1000000, Math.floor(+j.iter) || 210000));
-    return deriveBackupKey(passphrase, b64d(j.salt), iters).then(function (key) {
-      return crypto.subtle.decrypt({ name: "AES-GCM", iv: b64d(j.iv) }, key, b64d(j.ct));
+    if (!j || (j.bitlineEnc !== 1 && j.bitlineEnc !== 2) || j.kdf !== "PBKDF2-SHA256" || j.alg !== "AES-256-GCM" || !j.salt || !j.iv || !j.ct) {
+      return Promise.reject(new Error("Not a valid encrypted Bitline backup."));
+    }
+    var salt, iv, ct;
+    try { salt = b64d(j.salt); iv = b64d(j.iv); ct = b64d(j.ct); }
+    catch (e) { return Promise.reject(new Error("Corrupted encrypted backup file.")); }
+    if (salt.length !== 16 || iv.length !== 12 || ct.length < 17) {
+      return Promise.reject(new Error("Invalid encryption parameters in backup file."));
+    }
+    var rawIter = Number(j.iter);
+    var minIter = j.bitlineEnc === 2 ? 600000 : 100000;
+    var maxIter = 2000000;
+    if (!Number.isInteger(rawIter) || rawIter < minIter || rawIter > maxIter) {
+      return Promise.reject(new Error("Unsupported KDF iteration count in backup file."));
+    }
+    var aesParams = j.bitlineEnc === 2 ? { name: "AES-GCM", iv: iv, additionalData: backupAad(j) } : { name: "AES-GCM", iv: iv };
+    return deriveBackupKey(passphrase, salt, rawIter).then(function (key) {
+      return crypto.subtle.decrypt(aesParams, key, ct);
     }).then(function (pt) {
       return new TextDecoder().decode(pt);
     }).catch(function () {
       throw new Error("Wrong passphrase or corrupted backup file.");
     });
   };
+
+  // Masked password sheet (avoids cleartext window.prompt and confirms passphrase on encryption)
+  function askPassphrase(opts) {
+    return new Promise(function (resolve) {
+      var done = false;
+      function finish(val) {
+        if (done) return;
+        done = true;
+        B.closeSheet();
+        resolve(val);
+      }
+      $("detailTitle").textContent = opts.title || "Backup passphrase";
+      $("dPrev").hidden = $("dNext").hidden = true;
+      $("detailBody").innerHTML =
+        '<p class="muted" data-s="margin:0 0 12px">' + esc(opts.desc || "") + '</p>' +
+        '<form class="form" id="bkPassForm" autocomplete="off">' +
+        '<label class="fld"><span>Passphrase</span><input id="bkPass1" type="password" autocomplete="' + (opts.confirm ? "new-password" : "current-password") + '" minlength="' + (opts.confirm ? "12" : "1") + '" required></label>' +
+        (opts.confirm ? '<label class="fld"><span>Confirm passphrase</span><input id="bkPass2" type="password" autocomplete="new-password" minlength="12" required></label>' : '') +
+        '<div id="bkPassErr" class="neg" role="alert"></div>' +
+        '<div class="sheet-actions" data-s="margin-top:8px"><button class="btn" id="bkPassCancel" type="button">Cancel</button><span class="tb-space"></span><button class="btn primary" type="submit">' + esc(opts.submit || "Continue") + '</button></div>' +
+        '</form>';
+      var form = $("bkPassForm"), p1 = $("bkPass1"), p2 = $("bkPass2"), errEl = $("bkPassErr"), cancel = $("bkPassCancel");
+      if (cancel) cancel.addEventListener("click", function () { finish(null); });
+      form.addEventListener("submit", function (e) {
+        e.preventDefault();
+        var v1 = p1.value;
+        if (opts.confirm) {
+          if (v1.length < 12) { errEl.textContent = "Use a passphrase of at least 12 characters."; p1.focus(); return; }
+          if (v1 !== p2.value) { errEl.textContent = "Passphrases do not match."; p2.focus(); return; }
+        } else if (!v1) {
+          errEl.textContent = "Enter the backup passphrase."; p1.focus(); return;
+        }
+        p1.value = ""; if (p2) p2.value = "";
+        finish(v1);
+      });
+      var sheet = $("detail");
+      var onClose = function () {
+        if (!sheet.classList.contains("on")) { obs.disconnect(); finish(null); }
+      };
+      var obs = new MutationObserver(onClose);
+      obs.observe(sheet, { attributes: true, attributeFilter: ["class"] });
+      B.openSheet("detail");
+    });
+  }
 
   $("bkOut").addEventListener("click", function () {
     var blob = new Blob([JSON.stringify({ bitline: 1, saved: new Date().toISOString(), data: backupData() }, null, 2)], { type: "application/json" });
@@ -226,37 +310,56 @@
   });
   if ($("bkEncOut")) $("bkEncOut").addEventListener("click", function () {
     if (!window.crypto || !crypto.subtle) { B.toast("Encrypted backups require a secure HTTPS context."); return; }
-    var pass = window.prompt("Choose a passphrase (at least 6 characters) to encrypt this backup:");
-    if (pass === null) return;
-    B.encryptBackup(pass).then(function (jsonText) {
-      B.download("bitline-backup-encrypted-" + new Date().toISOString().slice(0, 10) + ".json", jsonText, "application/json");
-      B.toast("Encrypted backup saved (AES-256-GCM)");
+    askPassphrase({
+      title: "Encrypt backup",
+      desc: "Choose a passphrase of at least 12 characters. Encrypted locally with PBKDF2-SHA256 (600,000 iterations) and AES-256-GCM.",
+      confirm: true,
+      submit: "Encrypt & download"
+    }).then(function (pass) {
+      if (pass === null) return;
+      return B.encryptBackup(pass).then(function (jsonText) {
+        B.download("bitline-backup-encrypted-" + new Date().toISOString().slice(0, 10) + ".json", jsonText, "application/json");
+        B.toast("Encrypted backup saved (AES-256-GCM)");
+      });
     }).catch(function (e) { B.toast(e.message || "Couldn't encrypt backup."); });
   });
   $("bkIn").addEventListener("click", function () { $("bkFile").click(); });
-  B.restoreBackup = function (text) { // returns the number of settings restored, or throws
+  B.restoreBackup = function (text, opts) { // returns the number of settings restored, or throws
     if (text.length > 2e6) throw new Error("That file is too large to be a Bitline backup.");
     var j = JSON.parse(text);
     if (!j || j.bitline !== 1 || !j.data || typeof j.data !== "object" || Array.isArray(j.data)) throw new Error("That isn't a Bitline backup file.");
-    var keep = B.load().push, d = B.sanitize(j.data); // only known settings of the right shape get in
+    var prev = B.load(), keepPush = prev.push, keepNode = prev.nodeUrl;
+    var d = B.sanitize(j.data); // only known settings of the right shape get in
     delete d.push;
-    if (keep) d.push = keep;
-    var n = Object.keys(d).length - (keep ? 1 : 0);
+    // Never silently hijack the chain backend URL from an imported backup file unless explicitly approved.
+    if (!(opts && opts.allowNodeUrl)) {
+      delete d.nodeUrl;
+      if (keepNode) d.nodeUrl = keepNode;
+    }
+    if (keepPush) d.push = keepPush;
+    var n = Object.keys(d).length - (keepPush ? 1 : 0) - (!(opts && opts.allowNodeUrl) && keepNode ? 1 : 0);
     localStorage.setItem("bitline", JSON.stringify(d));
     return n;
   };
   $("bkFile").addEventListener("change", function () {
     var f = $("bkFile").files[0]; if (!f) return;
+    if (f.size > 3e6) { B.toast("That file is too large to be a Bitline backup."); $("bkFile").value = ""; return; }
     f.text().then(function (t) {
       var parsed = null;
       try { parsed = JSON.parse(t); } catch (e) {}
-      if (parsed && parsed.bitlineEnc === 1) {
-        var pass = window.prompt("Enter the passphrase for this encrypted Bitline backup:");
-        if (pass === null) return;
-        return B.decryptBackup(t, pass).then(function (plain) {
-          var n = B.restoreBackup(plain);
-          B.toast("Decrypted and restored " + n + " settings. Reloading…");
-          setTimeout(function () { location.reload(); }, 900);
+      if (parsed && (parsed.bitlineEnc === 1 || parsed.bitlineEnc === 2)) {
+        return askPassphrase({
+          title: "Decrypt backup",
+          desc: "Enter the passphrase for this encrypted Bitline backup.",
+          confirm: false,
+          submit: "Decrypt & restore"
+        }).then(function (pass) {
+          if (pass === null) return;
+          return B.decryptBackup(t, pass).then(function (plain) {
+            var n = B.restoreBackup(plain);
+            B.toast("Decrypted and restored " + n + " settings. Reloading…");
+            setTimeout(function () { location.reload(); }, 900);
+          });
         });
       }
       var n = B.restoreBackup(t);
@@ -288,8 +391,8 @@
   B.openHealth = function () {
     $("detailTitle").textContent = "System & data health";
     $("dPrev").hidden = $("dNext").hidden = true;
-    var pushCfg = window.BitlinePush || {};
-    var hasPush = !!(pushCfg.workerUrl && pushCfg.vapidPublicKey);
+    var pushCfg = window.BITLINE_PUSH || {};
+    var hasPush = !!(pushCfg.url && pushCfg.publicKey);
     var tipH = B.tip ? B.fmt.int(B.tip.height) : "Loading…";
     var spot = B.spot() ? B.fmt.usd0(B.spot()) : "Loading…";
     var wsLive = B.chain && B.chain.isWsLive ? B.chain.isWsLive() : false;

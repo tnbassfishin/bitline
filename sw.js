@@ -70,10 +70,8 @@ function pushUrlAllowed(raw) {
   } catch (e) { return false; }
 }
 self.addEventListener("message", function (e) {
-  if (!e.data) return;
-  if (e.source && e.source.url) {
-    try { if (new URL(e.source.url).origin !== location.origin) return; } catch (x) { return; }
-  }
+  if (!e.data || !e.source || !e.source.url) return;
+  try { if (new URL(e.source.url).origin !== location.origin) return; } catch (x) { return; }
   if (e.data.type === "push-clear") {
     e.waitUntil(caches.delete("bitline-push"));
     return;
@@ -82,8 +80,15 @@ self.addEventListener("message", function (e) {
     e.waitUntil(caches.open("bitline-push").then(function (c) { return c.put("config", new Response(JSON.stringify({ url: e.data.url, id: e.data.id, token: e.data.token }))); }));
   }
 });
+function readPushConfig() {
+  return caches.open("bitline-push").then(function (c) { return c.match("config"); }).then(function (r) { return r ? r.json() : null; }).catch(function () { return null; });
+}
 self.addEventListener("push", function (e) {
-  e.waitUntil(caches.open("bitline-push").then(function (c) { return c.match("config"); }).then(function (r) { return r ? r.json() : null; }).then(function (cfg) {
+  e.waitUntil(readPushConfig().then(function (cfg) {
+    // On initial subscribe, the confirmation push can arrive slightly before push-config is posted; retry once after a brief delay.
+    if (cfg && cfg.id && cfg.token) return cfg;
+    return new Promise(function (res) { setTimeout(res, 800); }).then(readPushConfig);
+  }).then(function (cfg) {
     if (!cfg || !cfg.id || !cfg.token || !pushUrlAllowed(cfg.url)) return [{ title: "Bitline", body: "You have an alert." }];
     return fetch(cfg.url.replace(/\/$/, "") + "/pending", {
       method: "POST",

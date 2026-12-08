@@ -24,10 +24,11 @@ function bearerToken(req) {
   return m ? m[1].toLowerCase() : null;
 }
 
-// Dedicated HMAC key: prefers env.ID_HMAC_SECRET; otherwise derives a domain-separated HMAC key from the ECDSA private scalar `d` via HKDF.
+// Dedicated HMAC key: prefers env.ID_HMAC_SECRET (at least 32 chars); otherwise derives a domain-separated HMAC key from the ECDSA private scalar `d` via HKDF.
 // Fails closed if no secret is configured.
 async function deriveHmacKey(env) {
-  if (typeof env.ID_HMAC_SECRET === "string" && env.ID_HMAC_SECRET.trim().length >= 16) {
+  if (typeof env.ID_HMAC_SECRET === "string" && env.ID_HMAC_SECRET.trim().length > 0) {
+    if (env.ID_HMAC_SECRET.trim().length < 32) throw new Error("Worker secrets are not configured");
     return crypto.subtle.importKey("raw", enc.encode("bitline-sub-id-v2:" + env.ID_HMAC_SECRET.trim()), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
   }
   let jwk;
@@ -47,6 +48,9 @@ async function importVapidKey(env) {
   let jwk;
   try { jwk = JSON.parse(env.VAPID_PRIVATE_JWK || ""); } catch { throw new Error("Worker VAPID key is not configured"); }
   if (!jwk || typeof jwk.d !== "string") throw new Error("Worker VAPID key is not configured");
+  if (typeof env.VAPID_PUBLIC_KEY !== "string" || env.VAPID_PUBLIC_KEY.trim().length < 64) {
+    throw new Error("Worker VAPID public key is not configured");
+  }
   return importPrivate(jwk);
 }
 
@@ -61,6 +65,13 @@ const extraHosts = (env) => String(env.PUSH_HOSTS || "").split(",").map(x => x.t
 const KV_LIST_MAX = 1000;
 const PEND_TTL = 86400; // a message nobody fetched within a day is stale
 const SUB_TTL = 60 * 86400;
+const MAX_CONCURRENT_FETCHES = 6; // stay within Cloudflare Workers' 6-socket outbound concurrency cap
+
+async function checkRateLimit(req, env, prefix) {
+  if (!env.RL) return true;
+  const ip = req.headers.get("cf-connecting-ip") || ("anon:" + (req.headers.get("user-agent") || "").slice(0, 32));
+  return (await env.RL.limit({ key: prefix + ":" + ip })).success;
+}
 
 async function readJson(req, maxBytes) {
   const cl = Number(req.headers.get("content-length"));
@@ -94,7 +105,7 @@ async function sendPush(endpoint, env, key) {
     method: "POST",
     redirect: "manual",
     signal: AbortSignal.timeout(8000),
-    headers: { TTL: "3600", Urgency: "high", Authorization: await vapidHeader(endpoint, env.VAPID_SUBJECT || "mailto:admin@example.com", key, env.VAPID_PUBLIC_KEY) }
+    headers: { TTL: "3600", Urgency: "high", Authorization: await vapidHeader(endpoint, env.VAPID_SUBJECT || "mailto:admin@example.com", key, env.VAPID_PUBLIC_KEY.trim()) }
   }).catch(() => null);
   return res ? res.status : 0;
 }
@@ -188,9 +199,10 @@ export default {
     const h = cors(env), url = new URL(req.url);
     if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: h });
     try {
-      // Optional edge-cached public data proxy: strictly allowlisted feeds, read-only GET, fail-closed CORS.
+      // Optional edge-cached public data proxy: strictly allowlisted feeds, read-only GET, fail-closed CORS, rate-limited.
       if (url.pathname.startsWith("/proxy/") && req.method === "GET") {
         if (!env.ALLOWED_ORIGIN || env.ALLOWED_ORIGIN === "*") return json({ error: "service misconfigured" }, 500, h);
+        if (!(await checkRateLimit(req, env, "proxy"))) return json({ error: "slow down" }, 429, h);
         const feedKey = url.pathname.slice("/proxy/".length);
         const feed = Object.prototype.hasOwnProperty.call(PROXY_FEEDS, feedKey) ? PROXY_FEEDS[feedKey] : null;
         if (!feed) return json({ error: "unknown feed" }, 404, h);
@@ -215,10 +227,7 @@ export default {
       if (req.method === "POST") {
         if (!env.ALLOWED_ORIGIN || env.ALLOWED_ORIGIN === "*") return json({ error: "service misconfigured" }, 500, h);
         if (req.headers.get("origin") !== env.ALLOWED_ORIGIN) return json({ error: "origin not allowed" }, 403, h);
-        if (env.RL) {
-          const rlKey = req.headers.get("cf-connecting-ip") || ("anon:" + (req.headers.get("user-agent") || "").slice(0, 32));
-          if (!(await env.RL.limit({ key: rlKey })).success) return json({ error: "slow down" }, 429, h);
-        }
+        if (!(await checkRateLimit(req, env, "post"))) return json({ error: "slow down" }, 429, h);
       }
 
       if (url.pathname === "/subscribe" && req.method === "POST") {
@@ -320,9 +329,8 @@ export async function run(env) {
   ]);
   let cheapP = null; // fetched once per run, and only if some subscriber wants it
   const cheap = () => cheapP || (cheapP = get("https://mempool.space/api/v1/statistics/24h").then(cheapness).catch(() => null));
-  // One lookup per transaction or address per run, allocated fairly round-robin across subscribers.
-  const memo = new Map(), budget = Math.max(10, Number(env.MAX_LOOKUPS) || 300);
-  const once = (url, f) => { if (!memo.has(url)) memo.set(url, memo.size >= budget ? Promise.resolve(undefined) : get(url).then(f).catch(() => undefined)); return memo.get(url); };
+  // One lookup per transaction or address per run, allocated fairly round-robin across subscribers and fetched with bounded concurrency.
+  const budget = Math.max(10, Number(env.MAX_LOOKUPS) || 300);
   const key = await importVapidKey(env);
 
   // Collect all subscriber keys and shuffle their order each run so no cohort gets priority.
@@ -349,28 +357,41 @@ export async function run(env) {
     entries.push({ name, rec, need, queue });
   }
 
-  // Round-robin pass: each subscriber gets its 1st lookup before any subscriber gets its 2nd, up to MAX_LOOKUPS.
+  // Round-robin pass: collect unique lookup tasks fairly across subscribers up to MAX_LOOKUPS.
+  const tasksByUrl = new Map();
   let round = 0, progressed = true;
-  while (progressed && memo.size < budget) {
+  while (progressed && tasksByUrl.size < budget) {
     progressed = false;
     for (const e of entries) {
-      if (memo.size >= budget) break;
+      if (tasksByUrl.size >= budget) break;
       if (round < e.queue.length) {
         progressed = true;
         const item = e.queue[round];
-        once(item.url, item.parse);
+        if (!tasksByUrl.has(item.url)) tasksByUrl.set(item.url, item);
       }
     }
     round++;
   }
 
+  // Execute planned lookups with bounded concurrency to respect Worker outbound connection limits.
+  const results = new Map();
+  const pendingTasks = Array.from(tasksByUrl.values());
+  let taskIdx = 0;
+  const workerCount = Math.min(MAX_CONCURRENT_FETCHES, pendingTasks.length);
+  await Promise.all(Array.from({ length: workerCount }, async () => {
+    while (taskIdx < pendingTasks.length) {
+      const item = pendingTasks[taskIdx++];
+      const v = await get(item.url).then(item.parse).catch(() => undefined);
+      results.set(item.url, v);
+    }
+  }));
+
   for (const { name, rec, queue } of entries) {
     const state = { price, fee, height, tx: {}, addr: {}, cheap: need0(rec.rules) ? await cheap() : null };
-    await Promise.all(queue.map(item => {
-      const p = memo.get(item.url);
-      if (!p) return Promise.resolve();
-      return p.then(v => { if (v !== undefined) state[item.kind][item.key] = v; });
-    }));
+    for (const item of queue) {
+      const v = results.get(item.url);
+      if (v !== undefined) state[item.kind][item.key] = v;
+    }
     const { fired, keep } = evaluate(rec.rules, state);
     let active = true;
     if (JSON.stringify(keep) !== JSON.stringify(rec.rules)) {

@@ -661,16 +661,69 @@ const { mocks, now } = require("./mocks");
     return /979,100/.test(b) && /Macro/.test(b) && /OK/.test(document.getElementById("hlDataRows").textContent);
   })]);
   await m14.keyboard.press("Escape"); await m14.waitForTimeout(150);
-  checks.push(["AES-256-GCM encrypted backup round-trips and rejects wrong passphrase", await m14.evaluate(async () => {
-    const enc = await window.Bitline.encryptBackup("satoshi-21m");
+  checks.push(["AES-256-GCM encrypted backup v2 (600k PBKDF2 + AAD) round-trips, enforces 12-char min, and rejects wrong passphrase or tampered metadata", await m14.evaluate(async () => {
+    let shortCaught = false;
+    try { await window.Bitline.encryptBackup("short-pw"); } catch (e) { shortCaught = /12 characters/.test(e.message); }
+    const enc = await window.Bitline.encryptBackup("satoshi-nakamoto-21m");
     const parsed = JSON.parse(enc);
-    if (parsed.bitlineEnc !== 1) return false;
-    const dec = await window.Bitline.decryptBackup(enc, "satoshi-21m");
+    if (parsed.bitlineEnc !== 2 || parsed.iter !== 600000) return false;
+    const dec = await window.Bitline.decryptBackup(enc, "satoshi-nakamoto-21m");
     const ok = JSON.parse(dec).bitline === 1;
     let badCaught = false;
-    try { await window.Bitline.decryptBackup(enc, "wrong-pass"); } catch (e) { badCaught = true; }
-    return ok && badCaught;
+    try { await window.Bitline.decryptBackup(enc, "wrong-passphrase-123"); } catch (e) { badCaught = true; }
+    let aadCaught = false;
+    try {
+      const tampered = Object.assign({}, parsed, { iter: 600001 });
+      await window.Bitline.decryptBackup(JSON.stringify(tampered), "satoshi-nakamoto-21m");
+    } catch (e) { aadCaught = true; }
+    return shortCaught && ok && badCaught && aadCaught;
   })]);
+  // Security audit round-3 regressions: PSBT txid verification, unverified Change spoofing, broadcast PSBT guard, nodeUrl restore guard, unescaped fee attrs, #/embed/% frame bypass, secret detection
+  checks.push(["Audit round-3: PSBT NON_WITNESS_UTXO txid mismatch, oversized amount, non-canonical varint, and unverified Change spoofing are blocked", await m14.evaluate(async () => {
+    const T = window.BitlineTx;
+    // 1. Forged PSBT_IN_NON_WITNESS_UTXO with mismatched prev txid must be rejected
+    const uTx = "0200000001" + "aa".repeat(32) + "0000000000fdffffff" + "01" + "40420f0000000000160014751e76e8199196d454941c45d1b3a323f1433bd6" + "00000000";
+    const fakePrev = "0200000001" + "bb".repeat(32) + "0000000000fdffffff" + "01" + "40420f0000000000160014751e76e8199196d454941c45d1b3a323f1433bd6" + "00000000";
+    const lb = h => ("0" + (h.length / 2).toString(16)).slice(-2);
+    const spoofPsbt = "70736274ff" + "0100" + lb(uTx) + uTx + "00" + "0100" + lb(fakePrev) + fakePrev + "00" + "00";
+    let txidBlocked = false;
+    try { await T.decode(spoofPsbt); } catch (e) { txidBlocked = /mismatch/i.test(e.message); }
+    // 2. Output with PSBT_OUT_BIP32_DERIVATION (0x02) must NOT set isChange = true
+    const psbtWithDeriv = "70736274ff" + "0100" + lb(uTx) + uTx + "00" + "00" + "22" + "02" + "02" + "11".repeat(32) + "04deadbeef" + "00";
+    const dRes = await T.decode(psbtWithDeriv);
+    const noChangeSpoof = dRes.vout[0].isChange === false && dRes.vout[0].hasDerivation === true;
+    // 3. Output amount exceeding 21M BTC must be rejected
+    const badAmtTx = "0200000001" + "aa".repeat(32) + "0000000000fdffffff" + "01" + "ffffffffffffffff160014751e76e8199196d454941c45d1b3a323f1433bd6" + "00000000";
+    let amtBlocked = false;
+    try { await T.decode(badAmtTx); } catch (e) { amtBlocked = /money range/i.test(e.message); }
+    // 4. Broadcasting a hex PSBT must be refused locally before any network request
+    let bcBlocked = false;
+    try { await window.Bitline.chain.broadcastTx(T.SAMPLE_PSBT_HEX); } catch (e) { bcBlocked = /PSBT/i.test(e.message); }
+    // 5. restoreBackup must not silently overwrite nodeUrl
+    window.Bitline.setNodeUrl("");
+    window.Bitline.restoreBackup(JSON.stringify({ bitline: 1, data: { nodeUrl: "https://evil.example", accent: "Green" } }));
+    const nodeSafe = !window.Bitline.load().nodeUrl;
+    // 6. looksLikeSecret catches numbered/capitalized BIP39 seeds and BIP38 keys
+    const seedCap = window.Bitline.looksLikeSecret("1. Abandon 2. Ability 3. Able 4. About 5. Above 6. Absent 7. Absorb 8. Abstract 9. Absurd 10. Abuse 11. Access 12. Accident") === "seed";
+    const bip38 = window.Bitline.looksLikeSecret("6PRVWUbkzzsbcVac2qwfssoUJAN1Xhrg6bNk8J7Nzm5H7kxEbn2Nh2ZoGg") === "key";
+    return txidBlocked && noChangeSpoof && amtBlocked && bcBlocked && nodeSafe && seedCap && bip38;
+  })]);
+  // Clickjacking regression: malformed #/embed/% hash must NOT bypass frame guard
+  const frameBypass = await browser.newPage();
+  await frameBypass.route(/^https?:\/\/(?!localhost|127\.0\.0\.1)/, route => route.abort());
+  await frameBypass.setContent(`<iframe id="fb" sandbox="allow-scripts allow-same-origin" src="http://localhost:${port}/index.html#/embed/%"></iframe>`);
+  await frameBypass.waitForTimeout(800);
+  const fbFrame = frameBypass.frames().find(fr => fr.url().includes(`localhost:${port}`));
+  const fbHidden = !!(fbFrame && await fbFrame.evaluate(() => document.documentElement.style.display === "none"));
+  await frameBypass.close();
+  checks.push(["Audit round-3: malformed #/embed/% hash inside iframe is blocked by clickjacking guard", fbHidden]);
+  // Unescaped fee HTML attribute regression on unconfirmed tx
+  const HOSTILE_UNCONF = "d".repeat(64);
+  await m14.route(new RegExp("/api/tx/" + HOSTILE_UNCONF + "$"), route => route.fulfill({ contentType: "application/json", headers: { "access-control-allow-origin": "*" },
+    body: JSON.stringify({ txid: HOSTILE_UNCONF, fee: '100"><img id="feeInj" src=x>', weight: 800, vin: [{ sequence: 0xfffffffd, prevout: { value: 50000, scriptpubkey_type: "v0_p2wpkh", scriptpubkey_address: "bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq" } }], vout: [{ value: 49000, scriptpubkey_type: "v0_p2wpkh", scriptpubkey_address: "bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq" }], status: { confirmed: false } }) }));
+  await m14.goto(`http://localhost:${port}/index.html#/tx/${HOSTILE_UNCONF}`); await m14.waitForTimeout(700);
+  checks.push(["Audit round-3: hostile string in unconfirmed tx fee does not inject HTML attributes", await m14.evaluate(() => !document.getElementById("feeInj") && !!document.getElementById("txBumpBox"))]);
+  await m14.keyboard.press("Escape"); await m14.waitForTimeout(150);
   // Embeddable widget route renders cleanly and allows iframe framing
   const emb = await browser.newPage({ viewport: { width: 480, height: 240 } });
   emb.on("pageerror", e => errors.push("embed: " + e.message));

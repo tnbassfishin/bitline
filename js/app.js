@@ -67,11 +67,13 @@
   B.setHash = function (path) { try { history.replaceState(null, "", "#/" + path); } catch (e) {} };
   function safeDecode(s) { try { return decodeURIComponent(s); } catch (e) { return null; } }
   function route() {
+    if (B.enforceFrameGuard && !B.enforceFrameGuard()) return false;
     var raw = location.hash.replace(/^#\/?/, "").split("/");
     var parts = raw.map(safeDecode);
     if (parts.some(function (x) { return x === null; })) return false;
     var head = parts[0];
     if (!head) return false;
+    if (B.isFramed && B.isFramed() && head !== "embed") { B.enforceFrameGuard(); return false; }
     if (head === "clock") { B.closeSheet(true); openClock(); return true; }
     if (Object.prototype.hasOwnProperty.call(VIEWS, head)) {
       closeClock(); B.closeSheet(true); go(head, true);
@@ -82,6 +84,7 @@
     return false;
   }
   window.addEventListener("popstate", route);
+  window.addEventListener("hashchange", route);
   [].forEach.call(document.querySelectorAll("[data-view]"), function (b) {
     b.addEventListener("click", function () {
       if (b.closest(".scrim.on")) B.closeSheet(true);
@@ -307,12 +310,16 @@
 
   // ── Start ──
   var saved = B.load();
-  go(saved.view || "overview", true);
-  var first = location.hash.replace(/^#\/?/, "").split("/")[0];
-  if (first === "clock") { go(saved.view || "overview", true); openClock(); }
-  else if (VIEWS[first]) go(first, true);
-  else if (first && B.routes[first]) { go(saved.view || "overview", true); route(); }
-  else B.setHash(B.view);
+  if (B.isFramed && B.isFramed()) {
+    if (B.enforceFrameGuard && B.enforceFrameGuard()) route();
+  } else {
+    go(saved.view || "overview", true);
+    var first = location.hash.replace(/^#\/?/, "").split("/")[0];
+    if (first === "clock") { go(saved.view || "overview", true); openClock(); }
+    else if (VIEWS[first]) go(first, true);
+    else if (first && B.routes[first]) { go(saved.view || "overview", true); route(); }
+    else B.setHash(B.view);
+  }
   function thumbs() { B.thumb && (B.thumb($("tf")), B.thumb($("tabs"))); }
   window.addEventListener("resize", thumbs);
   setTimeout(thumbs, 300);

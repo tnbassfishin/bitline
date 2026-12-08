@@ -158,13 +158,26 @@
   C.isWsLive = function () { return wsLive; };
   C.broadcastTx = function (rawHex) {
     var h = String(rawHex || "").trim().replace(/\s+/g, "");
+    if (B.looksLikeSecret && B.looksLikeSecret(rawHex)) {
+      return Promise.reject(new Error("Refused: never paste a private key or seed phrase here."));
+    }
+    if (/^(?:70736274ff|cHNidP)/i.test(h)) {
+      return Promise.reject(new Error("That is an unfinalized PSBT, not a signed raw transaction. Never broadcast a PSBT (it may contain xpubs and derivation paths)."));
+    }
     if (!/^[0-9a-fA-F]{120,200000}$/.test(h) || h.length % 2 !== 0) {
       return Promise.reject(new Error("Enter a valid hex-encoded raw Bitcoin transaction."));
     }
-    return fetch(API() + "/tx", { method: "POST", body: h, headers: { "content-type": "text/plain" } }).then(function (r) {
-      return r.text().then(function (txt) {
-        if (!r.ok) throw new Error(txt || ("HTTP " + r.status));
-        return txt.trim();
+    var check = (window.BitlineTx && window.BitlineTx.decodeRawTx)
+      ? window.BitlineTx.decodeRawTx(h).then(function (tx) {
+          if (!tx || tx.kind !== "tx") throw new Error("Not a valid raw Bitcoin transaction.");
+        })
+      : Promise.resolve();
+    return check.then(function () {
+      return fetch(API() + "/tx", { method: "POST", body: h, headers: { "content-type": "text/plain" } }).then(function (r) {
+        return r.text().then(function (txt) {
+          if (!r.ok) throw new Error(txt || ("HTTP " + r.status));
+          return txt.trim();
+        });
       });
     });
   };

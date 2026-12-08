@@ -2,19 +2,28 @@
 (function () {
   "use strict";
   // Clickjacking defense-in-depth for static hosts (e.g. GitHub Pages) that cannot send frame-ancestors/X-Frame-Options headers.
-  // Read-only #/embed/... widget routes are explicitly permitted inside iframes.
-  try {
-    if (window.self !== window.top && !/^#\/embed\//.test(location.hash || "")) {
-      document.documentElement.style.display = "none";
-      try { window.top.location = window.self.location.href; } catch (e) {}
-    }
-  } catch (e) {
-    document.documentElement.style.display = "none";
+  // Only exact read-only #/embed/... widget routes are permitted inside iframes; malformed or navigated hashes fail closed.
+  var EMBED_HASH_RE = /^#\/embed\/(?:price|mempool|halving|chart\/[a-z0-9-]+)$/i;
+  function isFramed() {
+    try { return window.self !== window.top; } catch (e) { return true; }
   }
+  function enforceFrameGuard() {
+    if (!isFramed()) return true;
+    var h = location.hash || "";
+    if (EMBED_HASH_RE.test(h)) return true;
+    document.documentElement.style.display = "none";
+    try { window.top.location = window.self.location.href; } catch (e) {}
+    return false;
+  }
+  enforceFrameGuard();
+  window.addEventListener("hashchange", enforceFrameGuard);
+  window.addEventListener("popstate", enforceFrameGuard);
   var B = window.Bitline = {
     price: null,
     change: null,
-    tip: null
+    tip: null,
+    isFramed: isFramed,
+    enforceFrameGuard: enforceFrameGuard
   };
   B.routes = {}; // link handlers, e.g. B.routes.block(height), registered by each module
   B.$ = function (id) { return document.getElementById(id); };
@@ -339,20 +348,30 @@
       return undefined;
     }
   };
-  // Detect private keys (extended, WIF, standalone or embedded inside descriptors) and BIP39-shaped seed phrases.
+  // Detect private keys (extended, WIF, BIP38, standalone or embedded inside descriptors) and BIP39-shaped seed phrases.
+  var B58_ALPHA = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz";
+  function b58DecodeLite(s) {
+    if (window.BitlineXpub && window.BitlineXpub.b58decode) return window.BitlineXpub.b58decode(s);
+    var n = 0n, i;
+    for (i = 0; i < s.length; i++) { var d = B58_ALPHA.indexOf(s[i]); if (d < 0) return null; n = n * 58n + BigInt(d); }
+    var bytes = []; while (n > 0n) { bytes.unshift(Number(n & 255n)); n >>= 8n; }
+    for (i = 0; i < s.length && s[i] === "1"; i++) bytes.unshift(0);
+    return new Uint8Array(bytes);
+  }
   B.looksLikeSecret = function (raw) {
     var s = String(raw || "").trim();
     if (!s) return false;
     if (/(?:^|[^1-9A-HJ-NP-Za-km-z])[xyztuvXYZTUV]prv[1-9A-HJ-NP-Za-km-z]{20,}/.test(s)) return "key";
     if (/(?:^|[^1-9A-HJ-NP-Za-km-z])[5KL9c][1-9A-HJ-NP-Za-km-z]{50,51}(?:$|[^1-9A-HJ-NP-Za-km-z])/.test(s)) return "key";
-    var words = s.split(/\s+/);
-    if ((words.length === 12 || words.length === 15 || words.length === 18 || words.length === 21 || words.length === 24) &&
-        words.every(function (w) { return /^[a-z]{3,8}$/.test(w); })) return "seed";
-    if (window.BitlineXpub && window.BitlineXpub.b58decode) {
-      var tokens = s.match(/[1-9A-HJ-NP-Za-km-z]{100,120}/g) || [];
-      for (var i = 0; i < tokens.length; i++) {
-        try { var b = window.BitlineXpub.b58decode(tokens[i]); if (b.length === 82 && b[45] === 0) return "key"; } catch (e) {}
-      }
+    if (/(?:^|[^1-9A-HJ-NP-Za-km-z])6P[1-9A-HJ-NP-Za-km-z]{56}(?:$|[^1-9A-HJ-NP-Za-km-z])/.test(s)) return "key";
+    var cleanedSeed = s.replace(/(?:^|[\s,;]+)\d{1,2}[.):\-]\s*/g, " ").replace(/[,;]+/g, " ").trim();
+    var words = cleanedSeed ? cleanedSeed.split(/\s+/) : [];
+    var isSeedWords = function (arr) { return arr.every(function (w) { return /^[a-z]{3,8}$/i.test(w); }); };
+    if ((words.length === 12 || words.length === 15 || words.length === 18 || words.length === 21 || words.length === 24) && isSeedWords(words)) return "seed";
+    if (words.length === 25 && isSeedWords(words.slice(0, 24))) return "seed";
+    var tokens = s.match(/[1-9A-HJ-NP-Za-km-z]{100,120}/g) || [];
+    for (var i = 0; i < tokens.length; i++) {
+      try { var b = b58DecodeLite(tokens[i]); if (b && b.length === 82 && b[45] === 0) return "key"; } catch (e) {}
     }
     return false;
   };

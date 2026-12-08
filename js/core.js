@@ -263,7 +263,7 @@
     return out;
   };
   var SCHEMA = {
-    accent: str(20), chRange: str(20), cur: str(5), hsMetric: str(10), hsRange: str(5), ovRange: str(10), theme: str(5), view: str(20),
+    accent: str(20), chCat: str(20), chRange: str(20), cur: str(5), hsMetric: str(10), hsRange: str(5), ovRange: str(10), theme: str(5), view: str(20),
     interval: tf, rail: bool, blockNotify: bool, clockOled: bool,
     hidden: listOf(str(60), 200),
     alerts: listOf(function (a) { return isObj(a) && num(a.price) && a.price > 0 && (a.dir === "above" || a.dir === "below"); }, 100),

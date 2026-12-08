@@ -3,10 +3,11 @@
   "private": true,
   "description": "A live Bitcoin dashboard. Static site, no build step.",
   "scripts": {
-    "check": "for f in js/*.js sw.js worker/src/*.mjs worker/*.mjs; do node --check $f || exit 1; done",
-    "test": "node tests/worker.js && node tests/xpub.js && node tests/layout.js && node tests/smoke.js",
+    "check": "for f in js/*.js sw.js scripts/*.mjs worker/src/*.mjs worker/*.mjs; do node --check $f || exit 1; done",
+    "test": "node tests/worker.js && node tests/xpub.js && node tests/charts.js && node tests/layout.js && node tests/smoke.js",
     "shots": "SHOTS=shots node tests/layout.js",
-    "check:api": "node tests/api-shapes.js"
+    "check:api": "node tests/api-shapes.js",
+    "update:data": "node scripts/fetch-datasets.mjs"
   },
   "devDependencies": {
     "playwright": "^1.48.0"

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; manifest-src 'self'; worker-src 'self'; connect-src https://api.kraken.com wss://ws.kraken.com https://mempool.space wss://mempool.space https://blockstream.info https://api.alternative.me https://api.blockchain.info https://api.coingecko.com https://community-api.coinmetrics.io; font-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; manifest-src 'self'; worker-src 'self'; connect-src 'self' https://api.kraken.com wss://ws.kraken.com https://mempool.space wss://mempool.space https://blockstream.info https://api.alternative.me https://api.blockchain.info https://api.coingecko.com https://community-api.coinmetrics.io; font-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="description" content="A live Bitcoin dashboard: price, network, every block since Genesis and the mempool.">
 <link rel="canonical" href="https://tnbassfishin.github.io/bitline/">
@@ -265,7 +265,18 @@
 
       <!-- Mempool -->
       <!-- Charts (filled by js/charts.js) -->
-      <section class="view" id="v-charts" aria-label="Charts" hidden><div class="chart-grid" id="chartGrid"></div><div class="sec-head sec-head-gap"><h2 class="section-title">Mining and network</h2><span class="muted" id="netStamp"></span></div><div class="chart-grid" id="netGrid"></div></section>
+      <section class="view" id="v-charts" aria-label="Charts" hidden>
+        <div class="ch-bar">
+          <div class="ch-cats" id="chCats" role="group" aria-label="Chart categories"></div>
+          <div class="ch-filter">
+            <label class="search ch-search"><svg aria-hidden="true"><use href="#i-search"/></svg><input id="chSearch" type="search" placeholder="Filter 140 charts…" aria-label="Filter charts" spellcheck="false" autocomplete="off"></label>
+            <span class="muted ch-count" id="chCount"></span>
+          </div>
+        </div>
+        <div class="chart-grid" id="chartGrid"></div>
+        <div class="sec-head sec-head-gap"><h2 class="section-title">Mining and network</h2><span class="muted" id="netStamp"></span></div>
+        <div class="chart-grid" id="netGrid"></div>
+      </section>
 
       <section class="view" id="v-portfolio" aria-label="Portfolio" hidden></section>
       <section class="view" id="v-calc" aria-label="Calculators" hidden></section>
@@ -525,7 +536,9 @@
 <script src="js/mempool.js?v=oc1"></script>
 <script src="js/stats.js?v=oc2"></script>
 <script src="js/alerts.js?v=oc1"></script>
-<script src="js/charts.js?v=oc4"></script>
+<script src="js/chart-data.js?v=oc5"></script>
+<script src="js/chart-catalog.js?v=oc5"></script>
+<script src="js/charts.js?v=oc5"></script>
 <script src="js/network.js?v=oc2"></script>
 <script src="js/xpub.js?v=oc1"></script>
 <script src="js/tools.js?v=oc1"></script>

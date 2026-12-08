@@ -1076,18 +1076,40 @@ button.cube:hover { border-color: var(--accent-stroke); }
 .hist-more { display: none; }
 
 /* ── 11. Charts & Network ──────────────────────────────────── */
+.ch-bar { display: flex; flex-direction: column; gap: 10px; margin-bottom: 16px; }
+.ch-cats { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; scrollbar-width: none; }
+.ch-cats::-webkit-scrollbar { display: none; }
+.ch-cats button {
+  flex: none; display: inline-flex; align-items: center; gap: 6px;
+  border: 1px solid var(--sep); background: var(--card); color: var(--label-2);
+  border-radius: var(--r-control); padding: 6px 10px; font: 500 12px var(--font); cursor: pointer;
+  white-space: nowrap; transition: background .12s, color .12s, border-color .12s;
+}
+.ch-cats button em { font: 500 10.5px var(--num); font-style: normal; color: var(--label-3); }
+.ch-cats button:hover { color: var(--label-strong); border-color: var(--rule); }
+.ch-cats button[aria-pressed="true"] {
+  background: var(--fill-2); color: var(--label-strong); border-color: var(--accent-stroke);
+  box-shadow: inset 0 -2px 0 var(--accent-stroke);
+}
+.ch-cats button[aria-pressed="true"] em { color: var(--accent-text); }
+.ch-filter { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.ch-search { max-width: 320px; flex: 1 1 200px; }
+.ch-count { font: 500 12px var(--num); }
+.ch-empty { border: 1px solid var(--sep); border-radius: var(--r-card); }
 .chart-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
 .cc { overflow: hidden; }
 .cc-head { display: flex; justify-content: space-between; gap: 12px; padding: 14px 18px 4px; }
-.cc-head h3 { font: 600 13px var(--font); margin: 0; color: var(--label-strong); }
+.cc-head h3 { font: 600 13px var(--font); margin: 0; color: var(--label-strong); cursor: pointer; }
+.cc-head h3:hover { color: var(--accent-text); }
 .cc-sub { font-size: 11px; color: var(--label-3); }
 .cc-val { text-align: right; flex: none; }
 .cc-val b { display: block; font-size: 18px; color: var(--label-strong); }
 .cc-val span { font: 500 11.5px var(--num); color: var(--label-2); }
 .cc-val .pos { color: var(--up); }
 .cc-val .neg { color: var(--down); }
-.cc-plot { height: 210px; margin: 6px 6px 8px; }
-.cc-msg { display: flex; align-items: center; justify-content: center; gap: 8px; height: 210px; margin-top: -218px; position: relative; color: var(--label-2); font-size: 12px; pointer-events: none; }
+.cc-plot { height: 210px; margin: 6px 6px 8px; position: relative; }
+.cc-cv { width: 100%; height: 100%; display: block; }
+.cc-msg { display: flex; align-items: center; justify-content: center; gap: 8px; height: 210px; margin-top: -218px; position: relative; color: var(--label-2); font-size: 12px; pointer-events: none; text-align: center; padding: 0 16px; }
 .cc-exp { flex: none; align-self: flex-start; border: 0; background: transparent; color: var(--label-3); cursor: pointer; padding: 4px; border-radius: var(--r-control); }
 .cc-exp:hover { color: var(--label-strong); background: var(--fill); }
 #chStamp { font: 500 11.5px var(--num); margin-right: 6px; }
@@ -1211,7 +1233,7 @@ button.cube:hover { border-color: var(--accent-stroke); }
 .cb-cmp { display: flex; align-items: center; gap: 8px; }
 .cb-cmp select { background: var(--card); color: var(--label); border: 1px solid var(--sep); border-radius: var(--r-control); padding: 4px 7px; font: 12px var(--font); }
 #cbPlot { height: min(520px, 62vh); }
-.cb-legend { display: flex; gap: 18px; font-size: 12px; color: var(--label-2); margin-bottom: 8px; }
+.cb-legend { display: flex; flex-wrap: wrap; gap: 8px 16px; font-size: 12px; color: var(--label-2); margin-bottom: 8px; }
 .cb-legend i { display: inline-block; width: 10px; height: 3px; margin-right: 6px; vertical-align: middle; }
 
 /* Command palette & shortcuts */

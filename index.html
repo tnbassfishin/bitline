@@ -21,8 +21,8 @@
 <meta name="twitter:description" content="Multi-exchange markets, 144 Bitcoin charts, mempool, Lightning, institutional flows, portfolio & offline PSBT tools. Static, zero-tracking, open source.">
 <meta name="twitter:image" content="https://tnbassfishin.github.io/bitline/docs/screenshots/dashboard.png">
 <meta name="color-scheme" content="light dark">
-<meta name="theme-color" content="#f4f2ec" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#0c0c0b" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#efece4" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0a0a09" media="(prefers-color-scheme: dark)">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>Bitline — Bitcoin</title>
@@ -31,37 +31,37 @@
 <link rel="preload" href="fonts/ibm-plex-sans-400.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/ibm-plex-sans-600.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/ibm-plex-mono-700.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="css/bitline.css?v=oc6">
+<link rel="stylesheet" href="css/bitline.css?v=oc7">
 <script src="js/core.js?v=oc4"></script>
 </head>
 <body>
 <svg width="0" height="0" data-s="position:absolute" aria-hidden="true">
-  <symbol id="i-market" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3v14M10 2v13M15 5v12"/><rect x="3.5" y="6" width="3" height="6" rx="1" fill="currentColor"/><rect x="8.5" y="4.5" width="3" height="7" rx="1" fill="currentColor"/><rect x="13.5" y="8" width="3" height="5" rx="1" fill="currentColor"/></symbol>
-  <symbol id="i-wallet" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6.5A2.5 2.5 0 0 1 5.5 4H15a1 1 0 0 1 1 1v2"/><path d="M3 6.5V14a2.5 2.5 0 0 0 2.5 2.5H16a1 1 0 0 0 1-1V8a1 1 0 0 0-1-1H5.5A2.5 2.5 0 0 1 3 6.5z"/><circle cx="13.5" cy="11.5" r="1" fill="currentColor"/></symbol>
-  <symbol id="i-blocks" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M10 2.2 16.8 6v8L10 17.8 3.2 14V6z"/><path d="M3.4 6.1 10 9.8l6.6-3.7M10 9.8v7.8"/></symbol>
-  <symbol id="i-clock" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="10" cy="10" r="7.5"/><path d="M10 5.5V10l3 2"/></symbol>
-  <symbol id="i-bell" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 13.5V9a5 5 0 0 1 10 0v4.5l1.5 1.5h-13z"/><path d="M8.2 17.2a2 2 0 0 0 3.6 0"/></symbol>
-  <symbol id="i-search" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="7" cy="7" r="4.8"/><path d="m10.6 10.6 3.4 3.4"/></symbol>
-  <symbol id="i-close" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="m4.5 4.5 7 7m0-7-7 7"/></symbol>
-  <symbol id="i-left" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10 3 5 8l5 5"/></symbol>
-  <symbol id="i-right" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m6 3 5 5-5 5"/></symbol>
-  <symbol id="i-copy" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><rect x="5.5" y="5.5" width="8" height="8" rx="2"/><path d="M10.5 3.5V3a1.5 1.5 0 0 0-1.5-1.5H4A1.5 1.5 0 0 0 2.5 3v5A1.5 1.5 0 0 0 4 9.5h.5"/></symbol>
-  <symbol id="i-qr" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><rect x="2" y="2" width="4.5" height="4.5"/><rect x="9.5" y="2" width="4.5" height="4.5"/><rect x="2" y="9.5" width="4.5" height="4.5"/><path d="M9.5 9.5h2v2h-2zm3 0h1.5v1.5H12.5zm0 3h1.5V14H12.5zm-3 0H11V14H9.5z" fill="currentColor" stroke="none"/></symbol>
-  <symbol id="i-out" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 2.5h4.5V7M13.5 2.5 7.5 8.5"/><path d="M11.5 9.5v3a1 1 0 0 1-1 1h-7a1 1 0 0 1-1-1v-7a1 1 0 0 1 1-1h3"/></symbol>
-  <symbol id="i-grid" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="2.8" y="2.8" width="6" height="6" rx="1.6"/><rect x="11.2" y="2.8" width="6" height="6" rx="1.6"/><rect x="2.8" y="11.2" width="6" height="6" rx="1.6"/><rect x="11.2" y="11.2" width="6" height="6" rx="1.6"/></symbol>
-  <symbol id="i-t-h" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M3 10h14M3 7v6M17 7v6"/></symbol>
-  <symbol id="i-t-tl" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="3.8" cy="16" r="1.5"/><circle cx="16.2" cy="4" r="1.5"/><path d="M5.2 14.8 14.8 5.2"/></symbol>
-  <symbol id="i-t-fib" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M3 4h14M3 8.7h14M3 12h14M3 16h14"/></symbol>
-  <symbol id="i-t-alert" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"><path d="M5 14V9a5 5 0 0 1 10 0v5l1.5 1.5h-13zM8.5 17.5h3"/></symbol>
-  <symbol id="i-t-replay" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 10a6.5 6.5 0 1 0 2-4.7M3.5 3.5v3h3"/></symbol>
-  <symbol id="i-chev" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 8l5 5 5-5"/></symbol>
-  <symbol id="i-more" viewBox="0 0 20 20" fill="currentColor"><circle cx="4.5" cy="10" r="1.6"/><circle cx="10" cy="10" r="1.6"/><circle cx="15.5" cy="10" r="1.6"/></symbol>
-  <symbol id="i-sliders" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M3 6h3.2M10.8 6H17M3 14h8.2M15.8 14H17"/><circle cx="8.5" cy="6" r="2.2"/><circle cx="13.5" cy="14" r="2.2"/></symbol>
-  <symbol id="i-edit" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M11.3 2.7a1.5 1.5 0 0 1 2.1 2.1L5.6 12.6 2.5 13.5l.9-3.1z"/></symbol>
-  <symbol id="i-keys" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="4.5" width="15" height="11" rx="2"/><path d="M6 8.5h1M9.5 8.5h1M13 8.5h1M6.5 12h7"/></symbol>
-  <symbol id="i-share" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6.8 9.2 9.2 6.8"/><path d="M8.8 10.6 7.4 12a2.6 2.6 0 0 1-3.7-3.7l1.4-1.4"/><path d="M7.2 5.4 8.6 4a2.6 2.6 0 0 1 3.7 3.7l-1.4 1.4"/></symbol>
-  <symbol id="i-cam" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2.2 5.4h2.1l1-1.6h5.4l1 1.6h2.1a1 1 0 0 1 1 1v5.8a1 1 0 0 1-1 1H2.2a1 1 0 0 1-1-1V6.4a1 1 0 0 1 1-1z"/><circle cx="8" cy="9.1" r="2.2"/></symbol>
-  <symbol id="i-expand" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 6V2.5H6M10 2.5h3.5V6M13.5 10v3.5H10M6 13.5H2.5V10"/></symbol>
+  <symbol id="i-market" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="square" stroke-linejoin="miter"><path d="M5 3v14M10 2v13M15 5v12"/><rect x="3.5" y="6" width="3" height="6" fill="currentColor" stroke="none"/><rect x="8.5" y="4.5" width="3" height="7" fill="currentColor" stroke="none"/><rect x="13.5" y="8" width="3" height="5" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-wallet" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="square" stroke-linejoin="miter"><path d="M3 6.5V4h13v2.5M3 6.5h14v10H3z"/><rect x="12.5" y="10.5" width="2" height="2" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-blocks" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="miter"><path d="M10 2.2 16.8 6v8L10 17.8 3.2 14V6z"/><path d="M3.4 6.1 10 9.8l6.6-3.7M10 9.8v7.8"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="square"><circle cx="10" cy="10" r="7.5"/><path d="M10 5.5V10l3 2"/></symbol>
+  <symbol id="i-bell" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="square" stroke-linejoin="miter"><path d="M5 13.5V9a5 5 0 0 1 10 0v4.5l1.5 1.5h-13z"/><path d="M8.2 17.2a2 2 0 0 0 3.6 0"/></symbol>
+  <symbol id="i-search" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="square"><circle cx="7" cy="7" r="4.8"/><path d="m10.8 10.8 3.2 3.2"/></symbol>
+  <symbol id="i-close" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="square"><path d="m4.5 4.5 7 7m0-7-7 7"/></symbol>
+  <symbol id="i-left" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="square" stroke-linejoin="miter"><path d="M10 3 5 8l5 5"/></symbol>
+  <symbol id="i-right" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="square" stroke-linejoin="miter"><path d="m6 3 5 5-5 5"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="miter"><rect x="5.5" y="5.5" width="8" height="8"/><path d="M10.5 3.5V2.5H2.5v8h1"/></symbol>
+  <symbol id="i-qr" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="miter"><rect x="2" y="2" width="4.5" height="4.5"/><rect x="9.5" y="2" width="4.5" height="4.5"/><rect x="2" y="9.5" width="4.5" height="4.5"/><path d="M9.5 9.5h2v2h-2zm3 0h1.5v1.5H12.5zm0 3h1.5V14H12.5zm-3 0H11V14H9.5z" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-out" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="square" stroke-linejoin="miter"><path d="M9 2.5h4.5V7M13.5 2.5 7.5 8.5"/><path d="M11.5 9.5v4h-9v-9h4"/></symbol>
+  <symbol id="i-grid" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="3" width="5.8" height="5.8"/><rect x="11.2" y="3" width="5.8" height="5.8"/><rect x="3" y="11.2" width="5.8" height="5.8"/><rect x="11.2" y="11.2" width="5.8" height="5.8"/></symbol>
+  <symbol id="i-t-h" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="square"><path d="M3 10h14M3 7v6M17 7v6"/></symbol>
+  <symbol id="i-t-tl" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="square"><rect x="2.6" y="14.6" width="2.8" height="2.8"/><rect x="14.6" y="2.6" width="2.8" height="2.8"/><path d="M5.4 14.6 14.6 5.4"/></symbol>
+  <symbol id="i-t-fib" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="square"><path d="M3 4h14M3 8.7h14M3 12h14M3 16h14"/></symbol>
+  <symbol id="i-t-alert" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="miter" stroke-linecap="square"><path d="M5 14V9a5 5 0 0 1 10 0v5l1.5 1.5h-13zM8.5 17.5h3"/></symbol>
+  <symbol id="i-t-replay" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="square" stroke-linejoin="miter"><path d="M3.5 10a6.5 6.5 0 1 0 2-4.7M3.5 3.5v3h3"/></symbol>
+  <symbol id="i-chev" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="square" stroke-linejoin="miter"><path d="M5 8l5 5 5-5"/></symbol>
+  <symbol id="i-more" viewBox="0 0 20 20" fill="currentColor"><rect x="3" y="8.5" width="3" height="3"/><rect x="8.5" y="8.5" width="3" height="3"/><rect x="14" y="8.5" width="3" height="3"/></symbol>
+  <symbol id="i-sliders" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="square"><path d="M3 6h3.2M10.8 6H17M3 14h8.2M15.8 14H17"/><rect x="6.5" y="4" width="4" height="4"/><rect x="11.5" y="12" width="4" height="4"/></symbol>
+  <symbol id="i-edit" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="square" stroke-linejoin="miter"><path d="M11.3 2.7 13.4 4.8 5.6 12.6 2.5 13.5l.9-3.1z"/></symbol>
+  <symbol id="i-keys" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="square" stroke-linejoin="miter"><rect x="2.5" y="4.5" width="15" height="11"/><path d="M6 8.5h1M9.5 8.5h1M13 8.5h1M6.5 12h7"/></symbol>
+  <symbol id="i-share" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="square" stroke-linejoin="miter"><path d="M6.8 9.2 9.2 6.8"/><path d="M8.8 10.6 7.4 12a2.6 2.6 0 0 1-3.7-3.7l1.4-1.4"/><path d="M7.2 5.4 8.6 4a2.6 2.6 0 0 1 3.7 3.7l-1.4 1.4"/></symbol>
+  <symbol id="i-cam" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="square" stroke-linejoin="miter"><path d="M1.2 5.4h3.1l1-1.6h5.4l1 1.6h3.1v7.8H1.2z"/><circle cx="8" cy="9.1" r="2.2"/></symbol>
+  <symbol id="i-expand" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="square" stroke-linejoin="miter"><path d="M2.5 6V2.5H6M10 2.5h3.5V6M13.5 10v3.5H10M6 13.5H2.5V10"/></symbol>
 </svg>
 
 <div class="app">
@@ -71,16 +71,16 @@
       <span class="brand-name">Bitline</span>
     </div>
     <nav class="sb-nav" aria-label="Sections">
-      <button class="sb-item sb-pal" id="palBtn" type="button"><svg><use href="#i-search"/></svg><span>Search or jump…</span><kbd>⌘K</kbd></button>
-      <button class="sb-item" data-hub="overview" type="button"><svg><use href="#i-grid"/></svg>Dashboard</button>
-      <button class="sb-item" data-hub="markets" type="button"><svg><use href="#i-market"/></svg>Markets</button>
-      <button class="sb-item" data-hub="network" type="button"><svg><use href="#i-blocks"/></svg>Network</button>
-      <button class="sb-item" data-hub="wallet" type="button"><svg><use href="#i-wallet"/></svg>Portfolio</button>
+      <button class="sb-item sb-pal" id="palBtn" type="button" title="Search or jump (⌘K)"><svg aria-hidden="true"><use href="#i-search"/></svg><span class="sb-lbl">Search or jump…</span><kbd>⌘K</kbd></button>
+      <button class="sb-item" data-hub="overview" type="button" title="Dashboard"><svg aria-hidden="true"><use href="#i-grid"/></svg><span class="sb-lbl">Dashboard</span></button>
+      <button class="sb-item" data-hub="markets" type="button" title="Markets"><svg aria-hidden="true"><use href="#i-market"/></svg><span class="sb-lbl">Markets</span></button>
+      <button class="sb-item" data-hub="network" type="button" title="Network"><svg aria-hidden="true"><use href="#i-blocks"/></svg><span class="sb-lbl">Network</span></button>
+      <button class="sb-item" data-hub="wallet" type="button" title="Portfolio"><svg aria-hidden="true"><use href="#i-wallet"/></svg><span class="sb-lbl">Portfolio</span></button>
       <div class="sb-head">Tools</div>
-      <button class="sb-item" id="clockBtn" type="button"><svg><use href="#i-clock"/></svg>Block Clock</button>
-      <button class="sb-item" id="czNavBtn" type="button"><svg><use href="#i-sliders"/></svg>Customize</button>
-      <button class="sb-item" id="keysBtn" type="button"><svg><use href="#i-keys"/></svg>Shortcuts<kbd>?</kbd></button>
-      <button class="sb-item" id="alertBtn" type="button"><svg><use href="#i-bell"/></svg>Alerts<kbd id="alertCount"></kbd></button>
+      <button class="sb-item" id="clockBtn" type="button" title="Block Clock"><svg aria-hidden="true"><use href="#i-clock"/></svg><span class="sb-lbl">Block Clock</span></button>
+      <button class="sb-item" id="czNavBtn" type="button" title="Customize"><svg aria-hidden="true"><use href="#i-sliders"/></svg><span class="sb-lbl">Customize</span></button>
+      <button class="sb-item" id="keysBtn" type="button" title="Shortcuts (?)"><svg aria-hidden="true"><use href="#i-keys"/></svg><span class="sb-lbl">Shortcuts</span><kbd>?</kbd></button>
+      <button class="sb-item" id="alertBtn" type="button" title="Alerts"><svg aria-hidden="true"><use href="#i-bell"/></svg><span class="sb-lbl">Alerts</span><kbd id="alertCount"></kbd></button>
     </nav>
     <div class="sb-foot">
       <div class="mini mini-live"><span>Bitcoin</span><b id="sbPrice">—</b></div>
@@ -226,7 +226,6 @@
                 <div id="oscbox"><div id="osclabel"></div><div id="osc"></div></div>
               </div>
             </div>
-            <div class="kb-hint" aria-hidden="true"><kbd>I</kbd> indicators <kbd>Esc</kbd> cancel a tool</div>
           </section>
           <div class="side">
             <section class="card panel pbook">
@@ -579,10 +578,10 @@
 <script src="js/push-config.js?v=oc1"></script>
 <script src="js/push.js?v=oc1"></script>
 <script src="js/palette.js?v=oc1"></script>
-<script src="js/history.js?v=oc4"></script>
+<script src="js/history.js?v=oc5"></script>
 <script src="js/rail.js?v=oc1"></script>
-<script src="js/overview.js?v=oc4"></script>
-<script src="js/customize.js?v=oc4"></script>
+<script src="js/overview.js?v=oc5"></script>
+<script src="js/customize.js?v=oc5"></script>
 <script src="js/timechain.js?v=oc4"></script>
 <script src="js/embed.js?v=oc1"></script>
 <script src="js/app.js?v=oc3"></script>

@@ -373,14 +373,12 @@
     }).join("");
     var pf = Array.isArray(B.load().portfolio) ? B.load().portfolio : [], p = B.spot();
     if (!pf.length) {
-      var spu = p ? F.int(1e8 / (p * B.cur.rate)) + " sats" : "—";
-      var hr = C.hr ? F.hash(C.hr.hashrate) : "—";
-      var da = C.da ? F.pct(C.da.difficultyChange, 1) + " in " + F.int(C.da.remainingBlocks) + " blk" : "—";
-      $("plPort").innerHTML = '<div class="pl-empty"><p class="pl-copy">Log buys or follow an xpub locally. Zero accounts or servers.</p>' +
-        '<div class="t-rows pl-bench"><div class="kv"><span>1 ' + esc(B.curUnit()) + '</span><b>' + esc(spu) + '</b></div>' +
-        '<div class="kv"><span>Hashrate</span><b>' + esc(hr) + '</b></div>' +
-        '<div class="kv"><span>Next difficulty</span><b>' + esc(da) + '</b></div></div>' +
-        '<span class="pl-go">Add a purchase</span></div>';
+      $("plPort").innerHTML = '<div class="pl-empty">' +
+        '<div class="t-big pl-zero">0.00000000 <small>BTC</small></div>' +
+        '<p class="pl-copy">Log buys or follow an xpub locally. Zero accounts or servers.</p>' +
+        '<div class="t-rows pl-bench"><div class="kv"><span>Cost basis</span><b>FIFO · LIFO · HIFO · Avg</b></div>' +
+        '<div class="kv"><span>Watchlist</span><b>Address · xpub · descriptor</b></div></div>' +
+        '<span class="pl-go">Add a purchase or xpub</span></div>';
       return;
     }
     var btc = 0, net = 0; pf.forEach(function (e) { btc += e.btc; net += e.btc * e.price; });

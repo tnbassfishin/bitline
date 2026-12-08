@@ -110,6 +110,23 @@ const enc = s => new TextEncoder().encode(s);
     !X.normalizeAddress("1OlI00000000000000000000000000000")
   ]);
 
+  // Security audit round-2 regressions
+  let dupErr = ""; try { await X.parse(`wsh(sortedmulti(1,${dz},${dz}))`); } catch (e) { dupErr = e.message; }
+  checks.push(["duplicate keys in multisig descriptor are refused", /Duplicate key/i.test(dupErr)]);
+  const recvOnlyDesc = await X.parse(`wsh(sortedmulti(1,${dz}/0/*,${dx}/0/*))`);
+  checks.push(["all /0/* descriptor is marked recvOnly while /<0;1>/* is not", recvOnlyDesc.recvOnly === true && d1.recvOnly === false && d2.recvOnly === false]);
+  let badCkPriv = null;
+  try { await X.parse(`wsh(sortedmulti(1,xprv9s21ZrQH143K3QTDL4LXw2F7HEK3wJUD2nW2nRk4stbPy6cq3jPPqjiChkVvvNKmPGJxWUtg6LnF5kejMRNNU3TGtRBeJgk33yuGBxrMPHi,${dx}))#00000000`); } catch (e) { badCkPriv = e; }
+  checks.push(["private key inside descriptor with bad checksum still triggers privateKey error", !!(badCkPriv && badCkPriv.privateKey)]);
+  const badDepth0 = (() => {
+    const body = Buffer.from(X.b58decode(dx).subarray(0, 78));
+    body[4] = 0; body[5] = 1; // depth=0 with non-zero parent fingerprint violates BIP32
+    const c = crypto.createHash("sha256").update(crypto.createHash("sha256").update(body).digest()).digest();
+    return X.b58encode(Uint8Array.from([...body, ...c.subarray(0, 4)]));
+  })();
+  let d0Rejected = false; try { await X.parse(badDepth0); } catch (e) { d0Rejected = true; }
+  checks.push(["BIP32 depth-0 key with non-zero parent fingerprint is rejected", d0Rejected]);
+
   let bad = 0;
   checks.forEach(([n, ok]) => { console.log((ok ? "ok   " : "FAIL ") + n); if (!ok) bad++; });
   process.exit(bad ? 1 : 0);

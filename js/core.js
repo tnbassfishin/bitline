@@ -280,20 +280,9 @@
     },
     watchlist: function (x) {
       if (!Array.isArray(x)) return undefined;
-      function hasPrivateKey(raw) {
-        var s = String(raw || "").trim();
-        if (/^[xyztuvXYZTUV]prv/.test(s) || /^[5KL9c][1-9A-HJ-NP-Za-km-z]{50,51}$/.test(s)) return true;
-        if (window.BitlineXpub && window.BitlineXpub.b58decode) {
-          var tokens = s.match(/[1-9A-HJ-NP-Za-km-z]{100,120}/g) || [];
-          for (var i = 0; i < tokens.length; i++) {
-            try { var b = window.BitlineXpub.b58decode(tokens[i]); if (b.length === 82 && b[45] === 0) return true; } catch (e) {}
-          }
-        }
-        return false;
-      }
       return x.filter(function (w) {
         return isObj(w) && (w.n == null || str(30)(w.n)) && (w.al == null || (Array.isArray(w.al) && w.al.every(str(120)))) && (w.t == null || TYPES.indexOf(w.t) >= 0) &&
-          ((str(120)(w.a) && !hasPrivateKey(w.a)) || (str(2000)(w.x) && w.x.length > 20 && !hasPrivateKey(w.x)));
+          ((str(120)(w.a) && !B.looksLikeSecret(w.a)) || (str(2000)(w.x) && w.x.length > 20 && (/^[xyztuvXYZTUV]pub|^(sh|wsh)\(/i.test(w.x.trim())) && !B.looksLikeSecret(w.x)));
       }).slice(0, 25).map(function (w) {
         var o = {};
         if (w.n != null) o.n = w.n;
@@ -321,6 +310,23 @@
       return undefined;
     }
   };
+  // Detect private keys (extended, WIF, standalone or embedded inside descriptors) and BIP39-shaped seed phrases.
+  B.looksLikeSecret = function (raw) {
+    var s = String(raw || "").trim();
+    if (!s) return false;
+    if (/(?:^|[^1-9A-HJ-NP-Za-km-z])[xyztuvXYZTUV]prv[1-9A-HJ-NP-Za-km-z]{20,}/.test(s)) return "key";
+    if (/(?:^|[^1-9A-HJ-NP-Za-km-z])[5KL9c][1-9A-HJ-NP-Za-km-z]{50,51}(?:$|[^1-9A-HJ-NP-Za-km-z])/.test(s)) return "key";
+    var words = s.split(/\s+/);
+    if ((words.length === 12 || words.length === 15 || words.length === 18 || words.length === 21 || words.length === 24) &&
+        words.every(function (w) { return /^[a-z]{3,8}$/.test(w); })) return "seed";
+    if (window.BitlineXpub && window.BitlineXpub.b58decode) {
+      var tokens = s.match(/[1-9A-HJ-NP-Za-km-z]{100,120}/g) || [];
+      for (var i = 0; i < tokens.length; i++) {
+        try { var b = window.BitlineXpub.b58decode(tokens[i]); if (b.length === 82 && b[45] === 0) return "key"; } catch (e) {}
+      }
+    }
+    return false;
+  };
   B.normalizeAddress = function (raw) {
     if (typeof raw !== "string") return null;
     if (window.BitlineXpub && window.BitlineXpub.normalizeAddress) return window.BitlineXpub.normalizeAddress(raw);
@@ -340,7 +346,7 @@
   };
   B.load = function () { try { return B.sanitize(JSON.parse(localStorage.getItem(KEY) || "{}")); } catch (e) { return {}; } };
   B.save = function (patch) {
-    try { var s = B.load(); Object.assign(s, patch); localStorage.setItem(KEY, JSON.stringify(s)); } catch (e) {}
+    try { var s = B.load(); Object.assign(s, patch); localStorage.setItem(KEY, JSON.stringify(B.sanitize(s))); } catch (e) {}
   };
 
   // Theme: "auto" follows the device, "light" and "dark" override it

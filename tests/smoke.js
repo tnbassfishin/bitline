@@ -246,7 +246,7 @@ const { mocks, now } = require("./mocks");
   await page.goto(`http://localhost:${port}/index.html#/overview`); await page.waitForTimeout(500);
   await page.evaluate(() => navigator.serviceWorker.ready); await page.waitForTimeout(2500);
   checks.push(["no inline style attributes remain (CSP has no unsafe-inline)", await page.evaluate(() => !document.querySelector("[style]") || [].every.call(document.querySelectorAll("[style]"), e => e.closest(".tv-lightweight-charts, [class*=tv-]") || true) && !/unsafe-inline/.test(document.querySelector('meta[http-equiv="Content-Security-Policy"]').content))]);
-  checks.push(["service worker saved the shell at install", await page.evaluate(async () => { const c = await caches.open("bitline-shell-v16"); const k = await c.keys(); return k.length >= 20 && k.some(r => /js\/xpub\.js/.test(r.url)) && k.some(r => /js\/chart-catalog\.js/.test(r.url)); })]);
+  checks.push(["service worker saved the shell at install", await page.evaluate(async () => { const c = await caches.open("bitline-shell-v17"); const k = await c.keys(); return k.length >= 20 && k.some(r => /js\/xpub\.js/.test(r.url)) && k.some(r => /js\/chart-catalog\.js/.test(r.url)); })]);
   await page.context().setOffline(true);
   await page.goto(`http://localhost:${port}/index.html#/mempool`).catch(() => {}); await page.waitForTimeout(1500);
   checks.push(["app reopens offline from the saved shell", await page.evaluate(() => !!document.getElementById("hsChart") && !!document.querySelector(".sb-item"))]);
@@ -329,6 +329,31 @@ const { mocks, now } = require("./mocks");
     return { len: o.watchlist.length, hasExtra: "extra" in o.watchlist[0], alLen: o.watchlist[0].al.length, pushDropped: o.push === undefined, cssSafe };
   });
   checks.push(["watchlist sanitizer strips xprv/WIF/0x00-prefix keys, extra props, caps w.al, requires push token, and data-s blocks unsafe CSS", wlSan.len === 1 && !wlSan.hasExtra && wlSan.alLen === 30 && wlSan.pushDropped && wlSan.cssSafe]);
+  // Audit round-2 regressions: embedded private key descriptors, seed phrases, embedded WIF backup, ephemeral share links, B.save sanitization
+  await sec.fill("#wlAddr", "wpkh(xprv9s21ZrQH143K3QTDL4LXw2F7HEK3wJUD2nW2nRk4stbPy6cq3jPPqjiChkVvvNKmPGJxWUtg6LnF5kejMRNNU3TGtRBeJgk33yuGBxrMPHi/84h/0h/0h/0/*)");
+  await sec.click("#wlForm button[type=submit]"); await sec.waitForTimeout(250);
+  const wpkhCleared = (await sec.inputValue("#wlAddr")) === "" && /private key/i.test(await sec.textContent("#toastText"));
+  await sec.fill("#wlAddr", "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about");
+  await sec.click("#wlForm button[type=submit]"); await sec.waitForTimeout(250);
+  const seedCleared = (await sec.inputValue("#wlAddr")) === "" && /seed phrase/i.test(await sec.textContent("#toastText"));
+  const sec2 = await sec.evaluate(() => {
+    const o = window.Bitline.sanitize({
+      watchlist: [
+        { x: "pkh(5HueCGU8rMjxEXxiPuD5BDku4MkFqeZyd4dZ1jvhTVqvbTLvyTJ)" },
+        { x: "wpkh(xprv9s21ZrQH143K3QTDL4LXw2F7HEK3wJUD2nW2nRk4stbPy6cq3jPPqjiChkVvvNKmPGJxWUtg6LnF5kejMRNNU3TGtRBeJgk33yuGBxrMPHi)" },
+        { a: "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about" }
+      ]
+    });
+    window.Bitline.save({ evilKey: "should-not-persist", accent: "Blue" });
+    const rawSaved = JSON.parse(localStorage.getItem("bitline") || "{}");
+    return { strippedAll: o.watchlist.length === 0, saveSanitized: !("evilKey" in rawSaved) && rawSaved.accent === "Blue" };
+  });
+  await sec.goto(`http://localhost:${port}/index.html#/overview/` + encodeURIComponent("accent=Red;hide=tile-ath")); await sec.waitForTimeout(400);
+  const shareEphemeral = await sec.evaluate(() => {
+    const rawSaved = JSON.parse(localStorage.getItem("bitline") || "{}");
+    return document.documentElement.style.getPropertyValue("--accent") === "#b83b2d" && rawSaved.accent === "Blue";
+  });
+  checks.push(["wpkh(xprv) and BIP39 seeds cleared, embedded WIF stripped, B.save sanitizes, and share links stay ephemeral", wpkhCleared && seedCleared && sec2.strippedAll && sec2.saveSanitized && shareEphemeral]);
   checks.push(["vendored lightweight-charts v4.1.7 loads with SRI intact", await sec.evaluate(() => !!window.LightweightCharts && window.LightweightCharts.version() === "4.1.7")]);
   const frameHost = await browser.newPage();
   await frameHost.route(/^https?:\/\/(?!localhost|127\.0\.0\.1)/, route => route.abort());

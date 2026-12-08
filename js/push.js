@@ -43,7 +43,12 @@
     var box = this;
     if (!box.checked) {
       var st = B.load().push;
-      navigator.serviceWorker.ready.then(function (reg) { return reg.pushManager.getSubscription(); }).then(function (sub) { if (sub) sub.unsubscribe(); if (st) post("/unsubscribe", { id: st.id }, st.token); }).catch(function () {});
+      if (window.caches) caches.delete("bitline-push").catch(function () {});
+      navigator.serviceWorker.ready.then(function (reg) {
+        var w = reg.active || navigator.serviceWorker.controller;
+        if (w) w.postMessage({ type: "push-clear" });
+        return reg.pushManager.getSubscription();
+      }).then(function (sub) { if (sub) sub.unsubscribe(); if (st) post("/unsubscribe", { id: st.id }, st.token); }).catch(function () {});
       B.save({ push: null }); show(); return;
     }
     Notification.requestPermission().then(function (perm) {

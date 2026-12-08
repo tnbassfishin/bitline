@@ -538,9 +538,10 @@
     if (/^(candle|hollow|ha|renko|bars|line|area|baseline)$/.test(o.type || "")) mode.type = o.type;
     if (/^(normal|log|percent)$/.test(o.scale || "")) mode.scale = o.scale;
     mode.cmp = /^[A-Z]{3,5}USD$/.test(o.cmp || "") ? o.cmp : "";
-    pendingRange = /^(ytd|all|\d+)$/.test(o.range || "") ? o.range : null; markRange();
-    var tf = +o.tf; applyMode(); save();
-    if (tf && $("tf").querySelector('[data-i="' + tf + '"]')) setTf(tf);
+    pendingRange = /^(ytd|all|\d{1,6})$/.test(o.range || "") ? o.range : null; markRange();
+    var tf = +o.tf; applyMode();
+    if (tf && $("tf").querySelector('[data-i="' + tf + '"]')) setTf(tf, true);
+    else loadCmp();
     B.setHash("market");
   };
   if ($("dShare")) $("dShare").addEventListener("click", function () {
@@ -762,8 +763,8 @@
   }
 
   function markRange() { [].forEach.call($("mr").querySelectorAll("button"), function (x) { x.setAttribute("aria-pressed", String(x.dataset.r === pendingRange)); }); B.thumb($("mr")); }
-  function setTf(i) {
-    interval = i; save();
+  function setTf(i, noSave) {
+    interval = i; if (!noSave) save();
     [].forEach.call($("tf").querySelectorAll("button"), function (x) { x.setAttribute("aria-pressed", String(+x.dataset.i === i)); });
     B.thumb($("tf")); lastPrice = null; start();
   }

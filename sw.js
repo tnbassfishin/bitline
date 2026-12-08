@@ -1,5 +1,5 @@
 /* Bitline service worker: lets the app install and open offline. */
-const CACHE = "bitline-shell-v16";
+const CACHE = "bitline-shell-v17";
 // On install, save the page and everything it loads, so the app opens offline even for views never visited.
 self.addEventListener("install", function (e) {
   self.skipWaiting();
@@ -52,14 +52,39 @@ self.addEventListener("fetch", function (e) {
 });
 
 // Background alerts: the push carries no text, so ask the alert service what to show via authenticated POST /pending.
+try { importScripts("js/push-config.js"); } catch (e) {}
+function allowedPushOrigin() {
+  try {
+    const raw = self.BITLINE_PUSH && self.BITLINE_PUSH.url;
+    if (!raw) return null;
+    const u = new URL(raw);
+    return u.protocol === "https:" ? u.origin : null;
+  } catch (e) { return null; }
+}
+function pushUrlAllowed(raw) {
+  try {
+    const want = allowedPushOrigin();
+    if (!want) return false;
+    const u = new URL(String(raw));
+    return u.protocol === "https:" && !u.username && !u.password && u.origin === want;
+  } catch (e) { return false; }
+}
 self.addEventListener("message", function (e) {
-  if (e.data && e.data.type === "push-config" && /^https:\/\/[^\s]+$/.test(String(e.data.url)) && /^[0-9a-f]{32}$/.test(String(e.data.id)) && /^[0-9a-f]{64}$/.test(String(e.data.token))) {
+  if (!e.data) return;
+  if (e.source && e.source.url) {
+    try { if (new URL(e.source.url).origin !== location.origin) return; } catch (x) { return; }
+  }
+  if (e.data.type === "push-clear") {
+    e.waitUntil(caches.delete("bitline-push"));
+    return;
+  }
+  if (e.data.type === "push-config" && pushUrlAllowed(e.data.url) && /^[0-9a-f]{32}$/.test(String(e.data.id)) && /^[0-9a-f]{64}$/.test(String(e.data.token))) {
     e.waitUntil(caches.open("bitline-push").then(function (c) { return c.put("config", new Response(JSON.stringify({ url: e.data.url, id: e.data.id, token: e.data.token }))); }));
   }
 });
 self.addEventListener("push", function (e) {
   e.waitUntil(caches.open("bitline-push").then(function (c) { return c.match("config"); }).then(function (r) { return r ? r.json() : null; }).then(function (cfg) {
-    if (!cfg || !cfg.id || !cfg.token) return [{ title: "Bitline", body: "You have an alert." }];
+    if (!cfg || !cfg.id || !cfg.token || !pushUrlAllowed(cfg.url)) return [{ title: "Bitline", body: "You have an alert." }];
     return fetch(cfg.url.replace(/\/$/, "") + "/pending", {
       method: "POST",
       headers: { "content-type": "application/json", authorization: "Bearer " + cfg.token },

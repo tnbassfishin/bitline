@@ -167,8 +167,8 @@
         }
         return batch();
       }
-      return chain(0).then(function () { return chain(1); });
-    }).then(function () { sc.done = true; actLoad(); }).catch(function (e) { sc.err = /Checksum|private|extended|supported|curve|compressed/.test(e.message) ? e.message : "Couldn't scan right now, will retry"; sc.failed = true; }).then(wlRender);
+      return chain(0).then(function () { return node.recvOnly ? undefined : chain(1); });
+    }).then(function () { sc.done = true; actLoad(); }).catch(function (e) { sc.err = /Checksum|private|extended|supported|curve|compressed|Duplicate/.test(e.message) ? e.message : "Couldn't scan right now, will retry"; sc.failed = true; }).then(wlRender);
   }
   var wlTotal = 0;
   function wlRender() {
@@ -226,13 +226,14 @@
   $("wlForm").addEventListener("submit", function (e) {
     e.preventDefault();
     var a = $("wlAddr").value.trim();
-    if (/^[5KL][1-9A-HJ-NP-Za-km-z]{50,51}$/.test(a) || /^[9c][1-9A-HJ-NP-Za-km-z]{50,51}$/.test(a)) {
-      B.toast("That's a private key. Never paste it here. Use a public address or xpub instead."); $("wlAddr").value = ""; return;
+    var secretKind = B.looksLikeSecret && B.looksLikeSecret(a);
+    if (secretKind) {
+      B.toast(secretKind === "seed" ? "That looks like a recovery seed phrase. Never paste it here. Use a public address or xpub instead." : "That's a private key. Never paste it here. Use a public address or xpub instead.");
+      $("wlAddr").value = "";
+      return;
     }
     if (/^[xyztuvXYZTUV](pub|prv)/.test(a) || /^(sh|wsh)\(/i.test(a.replace(/\s+/g, ""))) {
       a = a.replace(/\s+/g, "");
-      // Private keys are recognised by their decoded version bytes in BitlineXpub.parse (every BIP32 and SLIP-132 kind), not by a text search
-      if (/^[xyztuvXYZTUV]prv/.test(a)) { B.toast("That's a private key. Never paste it here. Use the xpub instead."); $("wlAddr").value = ""; return; }
       if (!window.BitlineXpub) { B.toast("Wallet support didn't load."); return; }
       var ty = /^xpub/.test(a) ? $("wlType").value : "";
       if (wl.some(function (w) { return w.x === a && (w.t || "") === ty; })) { B.toast("Already following that wallet."); return; }

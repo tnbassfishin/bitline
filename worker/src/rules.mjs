@@ -152,18 +152,29 @@ export function normalizeAddress(raw) {
   return null;
 }
 
+export function ruleKey(r) {
+  if (r.t === "price") return "price:" + r.dir + ":" + r.v;
+  if (r.t === "block") return "block";
+  return r.t + ":" + r.v;
+}
+
 // Accepts only what the app sends, with sane limits, so strangers can't store junk.
 export const MAX_LOOKUPS = { tx: 10, addr: 30 }; // addresses: enough for a followed wallet
 export function cleanRules(input) {
   if (!Array.isArray(input)) return [];
-  const out = [], seen = { tx: new Set(), addr: new Set() };
-  for (const r of input.slice(0, 50)) {
+  const out = [], seen = { tx: new Set(), addr: new Set(), other: new Set() };
+  const addOther = (r) => {
+    const k = ruleKey(r);
+    if (!seen.other.has(k)) { seen.other.add(k); out.push(r); }
+  };
+  for (const r of input) {
+    if (out.length >= 50) break;
     if (!r || typeof r !== "object") continue;
     const v = Number(r.v);
-    if (r.t === "price" && (r.dir === "above" || r.dir === "below") && v > 0 && v < 1e9) out.push({ t: "price", dir: r.dir, v });
-    else if ((r.t === "feeBelow" || r.t === "feeAbove") && v >= 0 && v < 1e6) out.push({ t: r.t, v });
-    else if (r.t === "feeCheap" && v >= 50 && v <= 95) out.push({ t: "feeCheap", v: Math.round(v) });
-    else if (r.t === "height" && Number.isInteger(v) && v > 0 && v < 1e8) out.push({ t: "height", v });
+    if (r.t === "price" && (r.dir === "above" || r.dir === "below") && Number.isFinite(v) && v > 0 && v < 1e9) addOther({ t: "price", dir: r.dir, v });
+    else if ((r.t === "feeBelow" || r.t === "feeAbove") && Number.isFinite(v) && v >= 0 && v < 1e6) addOther({ t: r.t, v });
+    else if (r.t === "feeCheap" && Number.isFinite(v) && v >= 50 && v <= 95) addOther({ t: "feeCheap", v: Math.round(v) });
+    else if (r.t === "height" && Number.isInteger(v) && v > 0 && v < 1e8) addOther({ t: "height", v });
     else if (r.t === "tx" && /^[0-9a-f]{64}$/i.test(String(r.v))) {
       const txid = String(r.v).toLowerCase();
       if (seen.tx.size < MAX_LOOKUPS.tx && !seen.tx.has(txid)) { seen.tx.add(txid); out.push({ t: "tx", v: txid }); }
@@ -173,7 +184,7 @@ export function cleanRules(input) {
         seen.addr.add(addr);
         out.push({ t: "addr", v: addr, n: Math.max(0, Math.floor(Number(r.n) || 0)) });
       }
-    } else if (r.t === "block") out.push({ t: "block" });
+    } else if (r.t === "block") addOther({ t: "block" });
   }
   return out;
 }

@@ -84,12 +84,12 @@
     b.setAttribute("aria-pressed", String(i < 0)); b.textContent = i < 0 ? "Pinned" : "Pin";
   });
   $("czReset").addEventListener("click", function () { accent = "Orange"; hidden = []; pins = []; B.save({ accent: "Orange", hidden: [], pins: [] }); applyAccent(); applyPins(); applyHidden(); build(); });
-  // Share: #/overview/accent=Blue;hide=tile-mcap+sec:Converter
+  // Share: #/overview/accent=Blue;hide=tile-mcap+sec:Converter (applied ephemerally; user changes persist)
   B.routes["view:overview"] = function (str) {
     var o = {}; str.split(";").forEach(function (kv) { var i = kv.indexOf("="); if (i > 0) o[kv.slice(0, i)] = kv.slice(i + 1); });
     if (COLORS.some(function (c) { return c[0] === o.accent; })) accent = o.accent;
-    hidden = (o.hide || "").split("+").filter(function (x) { return /^(tile-[a-z0-9]+|sec:.+)$/i.test(x); });
-    B.save({ accent: accent, hidden: hidden }); applyAccent(); applyHidden(); B.setHash("overview");
+    hidden = (o.hide || "").split("+").filter(function (x) { return x.length <= 60 && /^(tile-[a-z0-9]+|sec:[^+]{1,56})$/i.test(x); }).slice(0, 200);
+    applyAccent(); applyHidden(); B.setHash("overview");
   };
   $("czShare").addEventListener("click", function () {
     var url = location.origin + location.pathname + "#/overview/" + encodeURIComponent("accent=" + accent + ";hide=" + hidden.join("+"));

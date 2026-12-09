@@ -308,6 +308,96 @@ const X = require("../js/xpub.js");
   ok("cron run() bounds concurrent outbound fetches to <= 6 (peak " + peakInFlight + ")", peakInFlight > 0 && peakInFlight <= 6);
   globalThis.fetch = realFetch;
 
+  // 9. Audit round-4 regressions: proxy hardening, RL_SUB/REQUIRE_RL, fixed expiresAt, zombie eviction, subrequest/subscriber caps
+  // 9a. /proxy/* disables redirects, rejects non-JSON 200, and rejects oversized responses (>2 MiB)
+  let proxyRedirectOpt = null;
+  globalThis.fetch = async (u, o) => {
+    proxyRedirectOpt = o && o.redirect;
+    if (/alternative\.me/.test(String(u))) return new Response(null, { status: 302, headers: { location: "https://evil.test/" } });
+    if (/coingecko\.com\/api\/v3\/global/.test(String(u))) return new Response("<html>not json</html>", { status: 200 });
+    if (/deribit\.com/.test(String(u))) return new Response('{"big":"' + "a".repeat(2 * 1024 * 1024 + 64) + '"}', { status: 200 });
+    return new Response("{}", { status: 404 });
+  };
+  const pRedir = await worker.default.fetch(new Request("https://w.example/proxy/fng", { method: "GET" }), eProxy);
+  const pHtml = await worker.default.fetch(new Request("https://w.example/proxy/coingecko-global", { method: "GET" }), eProxy);
+  const pBig = await worker.default.fetch(new Request("https://w.example/proxy/deribit-futures", { method: "GET" }), eProxy);
+  ok("GET /proxy/* disables redirects and rejects 3xx, non-JSON 200, and >2MiB bodies with 502",
+    proxyRedirectOpt === "manual" && pRedir.status === 502 && pHtml.status === 502 && pBig.status === 502);
+
+  // 9b. RL_SUB rate-limits new /subscribe independently; REQUIRE_RL=1 fails closed with 500 when RL missing
+  globalThis.fetch = prevFetch;
+  const rlAllow = { limit: async () => ({ success: true }) };
+  const subLimited = await subscribeTo(envWith(kvStore(true), { RL: rlAllow, RL_SUB: rlDenied }), "https://push.example.test/rlsub", [{ t: "block" }]);
+  const reqRlMissing = await subscribeTo(envWith(kvStore(true), { REQUIRE_RL: "1" }), "https://push.example.test/reqrl", [{ t: "block" }]);
+  ok("RL_SUB enforces stricter rate limit (429) on new /subscribe and REQUIRE_RL=1 fails closed (500) when missing",
+    subLimited.status === 429 && reqRlMissing.status === 500);
+
+  // 9c. Fixed expiresAt: cron block update preserves remaining TTL (never resets to 60d) and expired records are purged
+  const putTtls = new Map();
+  const kvTtl = kvStore(true);
+  const origTtlPut = kvTtl.put;
+  kvTtl.put = async (k, v, opts) => { if (opts && opts.expirationTtl != null) putTtls.set(k, opts.expirationTtl); return origTtlPut(k, v, opts); };
+  const eTtl = envWith(kvTtl, { MAX_SUBS: "10" });
+  const sTtl = await (await subscribeTo(eTtl, "https://push.example.test/ttl", [{ t: "block" }])).json();
+  // Shorten expiresAt to +3600s (1 hour) and trigger cron block rule update
+  const recTtl = JSON.parse(kvTtl.st.get("sub:" + sTtl.id));
+  recTtl.expiresAt = Math.floor(Date.now() / 1000) + 3600;
+  kvTtl.st.set("sub:" + sTtl.id, JSON.stringify(recTtl));
+  await worker.run(eTtl);
+  const updatedTtl = putTtls.get("sub:" + sTtl.id);
+  const recAfterCron = JSON.parse(kvTtl.st.get("sub:" + sTtl.id));
+  const expiresAtPreserved = recAfterCron.expiresAt === recTtl.expiresAt;
+  // Now expire the record and verify cron purges it
+  recAfterCron.expiresAt = Math.floor(Date.now() / 1000) - 10;
+  kvTtl.st.set("sub:" + sTtl.id, JSON.stringify(recAfterCron));
+  await worker.run(eTtl);
+  ok("cron rule updates preserve fixed expiresAt TTL and expired records are deleted",
+    updatedTtl > 0 && updatedTtl <= 3600 && expiresAtPreserved && !kvTtl.st.has("sub:" + sTtl.id));
+
+  // 9d. Zombie push eviction after 5 consecutive non-2xx push failures
+  const kvZom = kvStore(true), eZom = envWith(kvZom, { MAX_SUBS: "10" });
+  const sZom = await (await subscribeTo(eZom, "https://push.example.test/zombie", [{ t: "block" }])).json();
+  let curHeight = 900010;
+  globalThis.fetch = async (u, o) => {
+    const s = String(u);
+    if (s.includes("blocks/tip/height")) return new Response(String(curHeight));
+    if (s.includes("push.example.test/zombie")) return new Response(null, { status: 500 });
+    return prevFetch(u, o);
+  };
+  await worker.run(eZom); // records baseline block height (no push yet)
+  for (let i = 0; i < 4; i++) { curHeight++; await worker.run(eZom); }
+  const stillAliveAt4 = kvZom.st.has("sub:" + sZom.id) && JSON.parse(kvZom.st.get("sub:" + sZom.id)).failCount === 4;
+  curHeight++; await worker.run(eZom);
+  const evictedAt5 = !kvZom.st.has("sub:" + sZom.id) && ![...kvZom.st.keys()].some(k => k.includes(sZom.id));
+  ok("zombie subscription is evicted after 5 consecutive failed pushes (4 fails kept, 5th deleted)", stillAliveAt4 && evictedAt5);
+
+  // 9e. Per-run MAX_SUBREQUESTS and MAX_SUBS_PER_RUN caps prevent exceeding Cloudflare subrequest limits without losing deferred one-shots
+  globalThis.fetch = prevFetch;
+  const kvCap = kvStore(true), eCap = envWith(kvCap, { MAX_SUBS: "10", MAX_SUBREQUESTS: "5" });
+  const capSubs = [];
+  for (let i = 0; i < 4; i++) {
+    const s = await (await subscribeTo(eCap, "https://push.example.test/cap-" + i, [{ t: "price", dir: "above", v: 70000 }])).json();
+    capSubs.push(s);
+  }
+  let runFetches = 0;
+  globalThis.fetch = async (u, o) => { runFetches++; return prevFetch(u, o); };
+  await worker.run(eCap);
+  const firstRunFetches = runFetches;
+  const remainingRulesAfter1 = capSubs.filter(s => JSON.parse(kvCap.st.get("sub:" + s.id)).rules.length > 0).length;
+  await worker.run(eCap);
+  const remainingRulesAfter2 = capSubs.filter(s => JSON.parse(kvCap.st.get("sub:" + s.id)).rules.length > 0).length;
+  ok("MAX_SUBREQUESTS caps per-cron fetches (<=5) and preserves deferred one-shot rules for next tick",
+    firstRunFetches <= 5 && remainingRulesAfter1 === 2 && remainingRulesAfter2 === 0);
+
+  globalThis.fetch = prevFetch;
+  const kvSubCap = kvStore(true), eSubCap = envWith(kvSubCap, { MAX_SUBS: "10", MAX_SUBS_PER_RUN: "2" });
+  for (let i = 0; i < 5; i++) await subscribeTo(eSubCap, "https://push.example.test/subcap-" + i, [{ t: "price", dir: "above", v: 70000 }]);
+  let pushCallsSubCap = 0;
+  globalThis.fetch = async (u, o) => { if (String(u).includes("push.example.test/subcap-")) pushCallsSubCap++; return prevFetch(u, o); };
+  await worker.run(eSubCap);
+  ok("MAX_SUBS_PER_RUN caps subscribers evaluated per cron tick (<=2)", pushCallsSubCap === 2);
+  globalThis.fetch = realFetch;
+
   let bad = 0; checks.forEach(([n, c]) => { console.log((c ? "ok   " : "FAIL ") + n); if (!c) bad++; });
   process.exit(bad ? 1 : 0);
 })();

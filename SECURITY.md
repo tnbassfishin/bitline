@@ -23,7 +23,11 @@ What does leave the browser:
   of its derived addresses are included in those alert rules. Nothing else is
   sent to it.
 
-Deployment note: if you self-host Bitline and store xpubs or portfolio data,
-serve it from its own dedicated domain or subdomain rather than a shared
-`<user>.github.io` origin, because browsers share `localStorage` across every
-path on the same origin.
+Deployment note: if you self-host Bitline and store xpubs, portfolio data, or
+enable background push alerts, serve it from its own dedicated domain or
+subdomain rather than a shared `<user>.github.io` origin. Browsers share
+`localStorage`, `caches` (including the push bearer token cache), and
+same-origin framing/navigation across every path on the same origin. When
+serving via Cloudflare Pages/Workers or another host that supports `_headers`,
+`index.html` stays non-frameable (`X-Frame-Options: DENY`,
+`frame-ancestors 'none'`) while read-only widgets are served from `embed.html`.

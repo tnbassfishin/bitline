@@ -15,6 +15,7 @@ jobs:
           node-version: 22
       - run: npm ci --no-fund
       - run: npm audit --audit-level=moderate
+      - run: npm --prefix worker audit --audit-level=moderate
       - run: npm run check
       - run: npx playwright install --with-deps chromium
       - run: npm test

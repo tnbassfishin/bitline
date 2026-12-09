@@ -65,19 +65,37 @@ const extraHosts = (env) => String(env.PUSH_HOSTS || "").split(",").map(x => x.t
 const KV_LIST_MAX = 1000;
 const PEND_TTL = 86400; // a message nobody fetched within a day is stale
 const SUB_TTL = 60 * 86400;
+const MIN_KV_TTL = 60; // Cloudflare KV minimum expirationTtl
 const MAX_CONCURRENT_FETCHES = 6; // stay within Cloudflare Workers' 6-socket outbound concurrency cap
+const MAX_PUSH_FAILS = 5; // evict zombie subscriptions after 5 consecutive non-2xx push failures
+const MAX_PROXY_BYTES = 2 * 1024 * 1024; // cap proxied upstream feed responses at 2 MiB
+const DEFAULT_MAX_SUBREQUESTS = 900; // below Cloudflare Paid's 1000-subrequest cap (set 45 on Free tier)
+const nowSec = () => Math.floor(Date.now() / 1000);
 
-async function checkRateLimit(req, env, prefix) {
-  if (!env.RL) return true;
-  const ip = req.headers.get("cf-connecting-ip") || ("anon:" + (req.headers.get("user-agent") || "").slice(0, 32));
-  return (await env.RL.limit({ key: prefix + ":" + ip })).success;
+function remainingTtl(rec) {
+  if (!rec || typeof rec.expiresAt !== "number" || !Number.isFinite(rec.expiresAt)) return SUB_TTL;
+  return Math.floor(rec.expiresAt - nowSec());
 }
 
-async function readJson(req, maxBytes) {
-  const cl = Number(req.headers.get("content-length"));
+async function enforceRateLimit(req, env, prefix, binding, h) {
+  if (!binding) {
+    if (env.REQUIRE_RL === "1") return json({ error: "service misconfigured" }, 500, h);
+    return null;
+  }
+  const ip = req.headers.get("cf-connecting-ip") || ("anon:" + (req.headers.get("user-agent") || "").slice(0, 32));
+  const ok = (await binding.limit({ key: prefix + ":" + ip })).success;
+  return ok ? null : json({ error: "slow down" }, 429, h);
+}
+
+async function readTextBounded(msg, maxBytes) {
+  const cl = Number(msg.headers.get("content-length"));
   if (Number.isFinite(cl) && cl > maxBytes) { const e = new Error("too large"); e.status = 413; throw e; }
-  if (!req.body) return JSON.parse(await req.text());
-  const reader = req.body.getReader(), chunks = [];
+  if (!msg.body) {
+    const t = await msg.text();
+    if (enc.encode(t).byteLength > maxBytes) { const e = new Error("too large"); e.status = 413; throw e; }
+    return t;
+  }
+  const reader = msg.body.getReader(), chunks = [];
   let total = 0;
   try {
     while (true) {
@@ -96,7 +114,11 @@ async function readJson(req, maxBytes) {
   const buf = new Uint8Array(total);
   let off = 0;
   for (const c of chunks) { buf.set(c, off); off += c.byteLength; }
-  return JSON.parse(new TextDecoder().decode(buf));
+  return new TextDecoder().decode(buf);
+}
+
+async function readJson(req, maxBytes) {
+  return JSON.parse(await readTextBounded(req, maxBytes));
 }
 
 // Sends one empty, VAPID-signed push. Never follows redirects and enforces a timeout so one slow endpoint can't stall cron.
@@ -202,7 +224,8 @@ export default {
       // Optional edge-cached public data proxy: strictly allowlisted feeds, read-only GET, fail-closed CORS, rate-limited.
       if (url.pathname.startsWith("/proxy/") && req.method === "GET") {
         if (!env.ALLOWED_ORIGIN || env.ALLOWED_ORIGIN === "*") return json({ error: "service misconfigured" }, 500, h);
-        if (!(await checkRateLimit(req, env, "proxy"))) return json({ error: "slow down" }, 429, h);
+        const rlErr = await enforceRateLimit(req, env, "proxy", env.RL, h);
+        if (rlErr) return rlErr;
         const feedKey = url.pathname.slice("/proxy/".length);
         const feed = Object.prototype.hasOwnProperty.call(PROXY_FEEDS, feedKey) ? PROXY_FEEDS[feedKey] : null;
         if (!feed) return json({ error: "unknown feed" }, 404, h);
@@ -215,9 +238,11 @@ export default {
             return new Response(body, { status: 200, headers: { "content-type": "application/json", "cache-control": "public, max-age=" + feed.ttl, "x-bitline-cache": "hit", ...h } });
           }
         }
-        const upstream = await fetch(feed.url, { signal: AbortSignal.timeout(8000), headers: { "user-agent": "Bitline-Worker/1.0", accept: "application/json" } });
+        const upstream = await fetch(feed.url, { redirect: "manual", signal: AbortSignal.timeout(8000), headers: { "user-agent": "Bitline-Worker/1.0", accept: "application/json" } });
         if (!upstream.ok) return json({ error: "upstream error", status: upstream.status }, 502, h);
-        const text = await upstream.text();
+        let text;
+        try { text = await readTextBounded(upstream, MAX_PROXY_BYTES); } catch { return json({ error: "upstream response too large" }, 502, h); }
+        try { JSON.parse(text); } catch { return json({ error: "invalid upstream json" }, 502, h); }
         const resp = new Response(text, { status: 200, headers: { "content-type": "application/json", "cache-control": "public, max-age=" + feed.ttl, "x-bitline-cache": "miss", ...h } });
         if (cache) await cache.put(cacheKey, resp.clone()).catch(() => {});
         return resp;
@@ -227,7 +252,8 @@ export default {
       if (req.method === "POST") {
         if (!env.ALLOWED_ORIGIN || env.ALLOWED_ORIGIN === "*") return json({ error: "service misconfigured" }, 500, h);
         if (req.headers.get("origin") !== env.ALLOWED_ORIGIN) return json({ error: "origin not allowed" }, 403, h);
-        if (!(await checkRateLimit(req, env, "post"))) return json({ error: "slow down" }, 429, h);
+        const rlErr = await enforceRateLimit(req, env, "post", env.RL, h);
+        if (rlErr) return rlErr;
       }
 
       if (url.pathname === "/subscribe" && req.method === "POST") {
@@ -251,11 +277,13 @@ export default {
             if (r.t === "addr") { const o = prevRules.find(x => x.t === "addr" && x.v === r.v); return o ? { ...r, n: Math.max(r.n, o.n) } : r; }
             return r;
           });
-          await env.SUBS.put("sub:" + id, JSON.stringify({ subscription: { endpoint: sub.endpoint }, tokenHash: old.tokenHash, ver: randomHex(8), rules: merged }), { expirationTtl: SUB_TTL });
+          await env.SUBS.put("sub:" + id, JSON.stringify({ subscription: { endpoint: sub.endpoint }, tokenHash: old.tokenHash, ver: randomHex(8), expiresAt: nowSec() + SUB_TTL, failCount: 0, rules: merged }), { expirationTtl: SUB_TTL });
           return json({ id }, 200, h);
         }
 
-        // New device: enforce device cap and verify the push address BEFORE writing any record to KV.
+        // New device: apply stricter subscribe rate limiter (RL_SUB) before outbound push verification or KV writes.
+        const subRlErr = await enforceRateLimit(req, env, "sub-new", env.RL_SUB || (env.REQUIRE_RL === "1" ? null : env.RL), h);
+        if (subRlErr) return subRlErr;
         const max = Math.min(KV_LIST_MAX, Math.max(1, Math.floor(Number(env.MAX_SUBS)) || KV_LIST_MAX)), have = await env.SUBS.list({ prefix: "sub:", limit: max });
         if (have.keys.length >= max) return json({ error: "full" }, 503, h);
         const status = await sendPush(sub.endpoint, env, privKey);
@@ -263,7 +291,7 @@ export default {
           return json({ error: "push service refused this subscription" }, 400, h);
         }
         const token = randomHex(32), tokenHash = await sha256Hex(token);
-        await env.SUBS.put("sub:" + id, JSON.stringify({ subscription: { endpoint: sub.endpoint }, tokenHash, ver: randomHex(8), rules }), { expirationTtl: SUB_TTL });
+        await env.SUBS.put("sub:" + id, JSON.stringify({ subscription: { endpoint: sub.endpoint }, tokenHash, ver: randomHex(8), expiresAt: nowSec() + SUB_TTL, failCount: 0, rules }), { expirationTtl: SUB_TTL });
         await addPending(env, id, [{ title: "Bitline", body: "Background alerts are on." }]);
         return json({ id, token }, 200, h);
       }
@@ -313,6 +341,9 @@ async function get(url) { const r = await fetch(url, { signal: AbortSignal.timeo
 const need0 = (rules) => rules.some(r => r.t === "feeCheap");
 
 export async function run(env) {
+  const maxSubrequests = Math.max(4, Math.floor(Number(env.MAX_SUBREQUESTS)) || DEFAULT_MAX_SUBREQUESTS);
+  const maxSubsPerRun = Math.max(1, Math.floor(Number(env.MAX_SUBS_PER_RUN)) || KV_LIST_MAX);
+  let usedSubrequests = 3; // price, fee, height
   const [price, fee, height] = await Promise.all([
     get("https://api.kraken.com/0/public/Ticker?pair=XBTUSD").then(j => {
       const v = +Object.values(j.result)[0].c[0];
@@ -328,9 +359,14 @@ export async function run(env) {
     }).catch(() => null)
   ]);
   let cheapP = null; // fetched once per run, and only if some subscriber wants it
-  const cheap = () => cheapP || (cheapP = get("https://mempool.space/api/v1/statistics/24h").then(cheapness).catch(() => null));
+  const cheap = () => {
+    if (cheapP) return cheapP;
+    if (usedSubrequests >= maxSubrequests) return Promise.resolve(null);
+    usedSubrequests++;
+    return (cheapP = get("https://mempool.space/api/v1/statistics/24h").then(cheapness).catch(() => null));
+  };
   // One lookup per transaction or address per run, allocated fairly round-robin across subscribers and fetched with bounded concurrency.
-  const budget = Math.max(10, Number(env.MAX_LOOKUPS) || 300);
+  const budget = Math.min(Math.max(10, Number(env.MAX_LOOKUPS) || 300), Math.max(0, maxSubrequests - usedSubrequests));
   const key = await importVapidKey(env);
 
   // Collect all subscriber keys and shuffle their order each run so no cohort gets priority.
@@ -342,13 +378,15 @@ export async function run(env) {
     for (const k of page.keys) allKeys.push(k.name);
   } while (cursor);
   shuffleInPlace(allKeys);
+  const runKeys = allKeys.slice(0, maxSubsPerRun);
 
   // Load valid subscriber records and plan round-robin lookup allocation so a handful of heavy subscribers cannot starve small ones.
   const entries = [];
-  for (const name of allKeys) {
+  for (const name of runKeys) {
     const rec = await env.SUBS.get(name, "json");
     if (!rec || !Array.isArray(rec.rules) || !rec.rules.length) continue;
-    if (!rec.subscription || !pushEndpointOk(rec.subscription.endpoint, extraHosts(env))) { await env.SUBS.delete(name); continue; } // never send to anything but a push service
+    if (typeof rec.expiresAt === "number" && rec.expiresAt <= nowSec()) { await env.SUBS.delete(name); await clearPending(env, name.slice(4)); continue; }
+    if (!rec.subscription || !pushEndpointOk(rec.subscription.endpoint, extraHosts(env))) { await env.SUBS.delete(name); await clearPending(env, name.slice(4)); continue; } // never send to anything but a push service
     const need = neededState(rec.rules);
     const queue = [
       ...need.tx.map(id => ({ kind: "tx", key: id, url: "https://mempool.space/api/tx/" + id + "/status", parse: s => !!(s && s.confirmed) })),
@@ -357,7 +395,7 @@ export async function run(env) {
     entries.push({ name, rec, need, queue });
   }
 
-  // Round-robin pass: collect unique lookup tasks fairly across subscribers up to MAX_LOOKUPS.
+  // Round-robin pass: collect unique lookup tasks fairly across subscribers up to MAX_LOOKUPS (and subrequest budget).
   const tasksByUrl = new Map();
   let round = 0, progressed = true;
   while (progressed && tasksByUrl.size < budget) {
@@ -380,37 +418,74 @@ export async function run(env) {
   const workerCount = Math.min(MAX_CONCURRENT_FETCHES, pendingTasks.length);
   await Promise.all(Array.from({ length: workerCount }, async () => {
     while (taskIdx < pendingTasks.length) {
+      if (usedSubrequests >= maxSubrequests) break;
       const item = pendingTasks[taskIdx++];
+      usedSubrequests++;
       const v = await get(item.url).then(item.parse).catch(() => undefined);
       results.set(item.url, v);
     }
   }));
 
   for (const { name, rec, queue } of entries) {
+    const id = name.slice(4);
     const state = { price, fee, height, tx: {}, addr: {}, cheap: need0(rec.rules) ? await cheap() : null };
     for (const item of queue) {
       const v = results.get(item.url);
       if (v !== undefined) state[item.kind][item.key] = v;
     }
     const { fired, keep } = evaluate(rec.rules, state);
+    // If this subscriber needs a push but the run hit its subrequest cap, defer to next minute without dropping fired one-shots.
+    if (fired.length && usedSubrequests >= maxSubrequests) continue;
+
     let active = true;
     if (JSON.stringify(keep) !== JSON.stringify(rec.rules)) {
       // Re-read before writing to avoid overwriting concurrent /subscribe updates or resurrecting an unsubscribed record.
       const latest = await env.SUBS.get(name, "json");
       if (!latest) { active = false; }
       else {
-        const latestRules = Array.isArray(latest.rules) ? latest.rules : [];
-        const nextRules = latest.ver === rec.ver ? keep : reconcileRules(latestRules, rec.rules, keep);
-        const nextRec = { ...latest, rules: nextRules };
-        delete nextRec.pending;
-        await env.SUBS.put(name, JSON.stringify(nextRec), { expirationTtl: SUB_TTL });
+        const rem = remainingTtl(latest);
+        if (rem < MIN_KV_TTL) {
+          await env.SUBS.delete(name);
+          await clearPending(env, id);
+          active = false;
+        } else {
+          const latestRules = Array.isArray(latest.rules) ? latest.rules : [];
+          const nextRules = latest.ver === rec.ver ? keep : reconcileRules(latestRules, rec.rules, keep);
+          const nextRec = { ...latest, rules: nextRules };
+          delete nextRec.pending;
+          await env.SUBS.put(name, JSON.stringify(nextRec), { expirationTtl: rem });
+        }
       }
     }
     if (active && fired.length) {
-      const id = name.slice(4);
+      usedSubrequests++;
       await addPending(env, id, fired.slice(-10));
       const status = await sendPush(rec.subscription.endpoint, env, key);
-      if (status === 404 || status === 410) { await env.SUBS.delete(name); await clearPending(env, id); }
+      if (status === 404 || status === 410) {
+        await env.SUBS.delete(name);
+        await clearPending(env, id);
+      } else if (status >= 200 && status < 300) {
+        if (Number(rec.failCount) > 0) {
+          const latest = await env.SUBS.get(name, "json");
+          if (latest) {
+            const rem = remainingTtl(latest);
+            if (rem < MIN_KV_TTL) { await env.SUBS.delete(name); await clearPending(env, id); }
+            else await env.SUBS.put(name, JSON.stringify({ ...latest, failCount: 0 }), { expirationTtl: rem });
+          }
+        }
+      } else {
+        const latest = await env.SUBS.get(name, "json");
+        if (latest) {
+          const nextFails = (Number(latest.failCount) || 0) + 1;
+          const rem = remainingTtl(latest);
+          if (nextFails >= MAX_PUSH_FAILS || rem < MIN_KV_TTL) {
+            await env.SUBS.delete(name);
+            await clearPending(env, id);
+          } else {
+            await env.SUBS.put(name, JSON.stringify({ ...latest, failCount: nextFails }), { expirationTtl: rem });
+          }
+        }
+      }
     }
   }
 }

@@ -71,7 +71,12 @@ function pushUrlAllowed(raw) {
 }
 self.addEventListener("message", function (e) {
   if (!e.data || !e.source || !e.source.url) return;
-  try { if (new URL(e.source.url).origin !== location.origin) return; } catch (x) { return; }
+  try {
+    const src = new URL(e.source.url);
+    if (src.origin !== location.origin) return;
+    const scope = self.registration && self.registration.scope;
+    if (scope && !src.href.startsWith(scope)) return;
+  } catch (x) { return; }
   if (e.data.type === "push-clear") {
     e.waitUntil(caches.delete("bitline-push"));
     return;
@@ -96,7 +101,7 @@ self.addEventListener("push", function (e) {
       body: JSON.stringify({ id: cfg.id })
     }).then(function (res) { return res.ok ? res.json() : null; }).then(function (j) { return j && j.items && j.items.length ? j.items : [{ title: "Bitline", body: "You have an alert." }]; }).catch(function () { return [{ title: "Bitline", body: "You have an alert." }]; });
   }).then(function (items) {
-    return Promise.all(items.slice(0, 5).map(function (it) { return self.registration.showNotification(it.title || "Bitline", { body: it.body || "", icon: "icon-192.png", badge: "icon-192.png", tag: it.title + it.body }); }));
+    return Promise.all(items.slice(0, 10).map(function (it) { return self.registration.showNotification(it.title || "Bitline", { body: it.body || "", icon: "icon-192.png", badge: "icon-192.png", tag: it.title + it.body }); }));
   }));
 });
 self.addEventListener("notificationclick", function (e) {

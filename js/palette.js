@@ -6,6 +6,7 @@
 
   function build(q) {
     var out = [], t = q.trim(), raw = t.replace(/[,\s]/g, "");
+    if (B.looksLikeSecret && B.looksLikeSecret(t)) return [];
     if (/^\d{1,8}$/.test(raw)) out.push({ label: "Open block " + Number(raw).toLocaleString(), hint: "Search", run: function () { B.go("blocks"); B.search(raw); } });
     else if (/^(02|03)[0-9a-fA-F]{64}$/.test(raw)) out.push({ label: "Open Lightning node " + raw.slice(0, 14) + "…", hint: "Lightning", run: function () { if (B.openLnNode) B.openLnNode(raw.toLowerCase()); } });
     else if (/^[0-9a-fA-F]{64}$/.test(raw)) out.push({ label: "Look up " + raw.slice(0, 12) + "…", hint: "Block or transaction", run: function () { B.go("blocks"); B.search(raw); } });
@@ -49,7 +50,16 @@
     $("palIn").setAttribute("aria-activedescendant", shown.length ? "pal" + sel : "");
     var el = $("pal" + sel); if (el && el.scrollIntoView) el.scrollIntoView({ block: "nearest" });
   }
-  function update() { shown = build($("palIn").value).slice(0, 30); sel = 0; paint(); }
+  function update() {
+    var val = $("palIn").value;
+    var sec = B.looksLikeSecret && B.looksLikeSecret(val);
+    if (sec) {
+      $("palIn").value = "";
+      B.toast(sec === "seed" ? "Refused: never paste a recovery seed phrase here." : "Refused: never paste a private key here.");
+      val = "";
+    }
+    shown = build(val).slice(0, 30); sel = 0; paint();
+  }
   function run(i) { var x = shown[i]; if (!x) return; B.closeSheet(); setTimeout(x.run, 30); }
 
   B.openPalette = function () { $("palIn").value = ""; update(); B.openSheet("palette"); setTimeout(function () { $("palIn").focus(); }, 40); };

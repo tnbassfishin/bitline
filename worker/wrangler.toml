@@ -10,15 +10,25 @@ binding = "SUBS"
 id = "d4acbac1fcd242108fa9d35049314d8e"
 
 [vars]
-ALLOWED_ORIGIN = "https://tnbassfishin.github.io"
+ALLOWED_ORIGIN = "https://tnbassfishin.github.io" # for production with xpubs/portfolio, migrate to a dedicated domain/subdomain
 VAPID_SUBJECT = "mailto:tnbassfishin@gmail.com"
 VAPID_PUBLIC_KEY = "BOOzQiYHNdxN8pmbxLridGQxlpOCWSlBMY911MhHcv14e6Ki9sa889cUoPuBo6BT0BVozLmjhNBEna6Ebwop07Y"
-MAX_SUBS = "1000"   # most devices this Worker will hold (1000 at most)
-MAX_LOOKUPS = "300"   # most transaction and address lookups in one minute, shared by all devices
+MAX_SUBS = "1000"        # most devices this Worker will hold (1000 at most)
+MAX_SUBS_PER_RUN = "250" # most subscribers evaluated per cron tick (shuffled fairly each minute)
+MAX_LOOKUPS = "25"       # most tx/addr lookups per minute (safe for Cloudflare Free's 50-subrequest cap; raise on Paid)
+MAX_SUBREQUESTS = "45"   # total outbound fetch cap per cron run (50 cap on Free; raise up to 900 on Paid)
+REQUIRE_RL = "1"         # fail closed (500) if rate-limiter bindings are missing
 
-# Cloudflare's per-IP rate limiter on Worker POST calls (enabled by default).
+# Cloudflare's per-IP rate limiter on Worker POST and /proxy calls.
 [[unsafe.bindings]]
 name = "RL"
 type = "ratelimit"
 namespace_id = "1001"
 simple = { limit = 20, period = 60 }
+
+# Stricter per-IP rate limiter on new /subscribe registrations (limits outbound verification push abuse).
+[[unsafe.bindings]]
+name = "RL_SUB"
+type = "ratelimit"
+namespace_id = "1002"
+simple = { limit = 5, period = 60 }

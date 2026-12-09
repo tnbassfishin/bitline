@@ -103,6 +103,13 @@
     $("lnSearchForm").addEventListener("submit", function (e) {
       e.preventDefault();
       var q = ($("lnSearch").value || "").trim();
+      var sec = B.looksLikeSecret && B.looksLikeSecret(q);
+      if (sec) {
+        $("lnSearch").value = "";
+        lnQuery = "";
+        B.toast(sec === "seed" ? "Refused: never paste a recovery seed phrase here." : "Refused: never paste a private key here.");
+        return;
+      }
       lnQuery = q;
       if (!q) { loadNodes(); return; }
       if (/^(02|03)[0-9a-fA-F]{64}$/.test(q) && B.openLnNode) { B.openLnNode(q.toLowerCase()); return; }

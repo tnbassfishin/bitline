@@ -43,6 +43,7 @@
 
   // ── Views ──
   function go(view, fromHash) {
+    if (B.isFramed && B.isFramed()) return;
     if (!VIEWS[view]) view = "overview";
     var hub = hubOf(view), memo = B.load().hubView || {};
     memo[hub] = view;
@@ -221,6 +222,7 @@
 
   // ── Keyboard ──
   function command(name) {
+    if (B.isFramed && B.isFramed()) return;
     if (name === "clock") { openClock(); return; }
     if (name === "alerts") { closeClock(); openAlerts(); return; }
     if (name === "palette") { closeClock(); B.openPalette(); return; }
@@ -230,6 +232,7 @@
   B.command = command;
   var FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
   document.addEventListener("keydown", function (e) {
+    if (B.isFramed && B.isFramed()) return;
     if (e.key === "Tab") {
       var open = document.querySelector(".scrim.on");
       if (open) {

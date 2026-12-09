@@ -54,13 +54,24 @@
     Notification.requestPermission().then(function (perm) {
       if (perm !== "granted") { box.checked = false; note("Notifications are blocked for this site. Allow them in your browser's settings."); return; }
       return navigator.serviceWorker.ready.then(function (reg) {
-        return reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key(cfg.publicKey) }).then(function (sub) {
+        function register(sub, retried) {
           var prev = B.load().push;
-          return post("/subscribe", { subscription: sub.toJSON(), rules: rules() }, prev && prev.token).then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); }).then(function (j) {
+          return post("/subscribe", { subscription: sub.toJSON(), rules: rules() }, prev && prev.token).then(function (r) {
+            if (r.status === 401 && !(prev && prev.token) && !retried) {
+              return sub.unsubscribe().catch(function () {}).then(function () {
+                return reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key(cfg.publicKey) });
+              }).then(function (fresh) { return register(fresh, true); });
+            }
+            if (!r.ok) throw new Error("HTTP " + r.status);
+            return r.json();
+          }).then(function (j) {
             var next = { id: j.id, token: j.token || (prev && prev.token) };
             if (!next.token) throw new Error("Missing push token");
             B.save({ push: next }); tellSw(reg, next); show(); B.toast("Background alerts are on");
           });
+        }
+        return reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key(cfg.publicKey) }).then(function (sub) {
+          return register(sub, false);
         });
       });
     }).catch(function () { box.checked = false; note("Couldn't turn that on. Check the alert service and try again."); });

@@ -4,11 +4,13 @@
   // Clickjacking defense-in-depth for static hosts (e.g. GitHub Pages) that cannot send frame-ancestors/X-Frame-Options headers.
   // Only exact read-only #/embed/... widget routes are permitted inside iframes; malformed or navigated hashes fail closed.
   var EMBED_HASH_RE = /^#\/embed\/(?:price|mempool|halving|chart\/[a-z0-9-]+)$/i;
+  var IS_EMBED_PAGE = /(?:^|\/)embed\.html$/i.test(location.pathname || "");
   function isFramed() {
     try { return window.self !== window.top; } catch (e) { return true; }
   }
   function enforceFrameGuard() {
     if (!isFramed()) return true;
+    if (IS_EMBED_PAGE) return true;
     var h = location.hash || "";
     if (EMBED_HASH_RE.test(h)) return true;
     document.documentElement.style.display = "none";
@@ -368,7 +370,7 @@
     var words = cleanedSeed ? cleanedSeed.split(/\s+/) : [];
     var isSeedWords = function (arr) { return arr.every(function (w) { return /^[a-z]{3,8}$/i.test(w); }); };
     if ((words.length === 12 || words.length === 15 || words.length === 18 || words.length === 21 || words.length === 24) && isSeedWords(words)) return "seed";
-    if (words.length === 25 && isSeedWords(words.slice(0, 24))) return "seed";
+    if ((words.length === 13 && isSeedWords(words.slice(0, 12))) || (words.length === 25 && isSeedWords(words.slice(0, 24)))) return "seed";
     var tokens = s.match(/[1-9A-HJ-NP-Za-km-z]{100,120}/g) || [];
     for (var i = 0; i < tokens.length; i++) {
       try { var b = b58DecodeLite(tokens[i]); if (b && b.length === 82 && b[45] === 0) return "key"; } catch (e) {}
@@ -470,7 +472,7 @@
     return rows.map(function (r) {
       return r.map(function (c) {
         c = c == null ? "" : String(c);
-        if (/^[=+\-@\t\r]/.test(c) && isNaN(Number(c))) c = "'" + c;
+        if ((/^[\t\r]/.test(c) || /^\s*[=+\-@|]/.test(c)) && !/^-\d+(?:\.\d+)?$/.test(c)) c = "'" + c;
         return /[",\n\r]/.test(c) ? '"' + c.replace(/"/g, '""') + '"' : c;
       }).join(",");
     }).join("\r\n") + "\r\n";

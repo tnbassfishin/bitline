@@ -682,7 +682,14 @@
 
   // ── Search ──
   function search(q) {
-    q = q.trim().replace(/[,\s]/g, "");
+    var rawQ = String(q || "").trim();
+    var sec = B.looksLikeSecret && B.looksLikeSecret(rawQ);
+    if (sec) {
+      if ($("search")) $("search").value = "";
+      B.toast(sec === "seed" ? "Refused: never paste a recovery seed phrase here." : "Refused: never paste a private key here.");
+      return;
+    }
+    q = rawQ.replace(/[,\s]/g, "");
     if (!q) return;
     if (/^\d{1,8}$/.test(q)) {
       var h = +q;

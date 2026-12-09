@@ -260,10 +260,13 @@
   // Masked password sheet (avoids cleartext window.prompt and confirms passphrase on encryption)
   function askPassphrase(opts) {
     return new Promise(function (resolve) {
-      var done = false;
+      var done = false, p1 = null, p2 = null;
       function finish(val) {
         if (done) return;
         done = true;
+        if (p1) p1.value = "";
+        if (p2) p2.value = "";
+        if ($("detailBody")) $("detailBody").innerHTML = "";
         B.closeSheet();
         resolve(val);
       }
@@ -277,7 +280,8 @@
         '<div id="bkPassErr" class="neg" role="alert"></div>' +
         '<div class="sheet-actions" data-s="margin-top:8px"><button class="btn" id="bkPassCancel" type="button">Cancel</button><span class="tb-space"></span><button class="btn primary" type="submit">' + esc(opts.submit || "Continue") + '</button></div>' +
         '</form>';
-      var form = $("bkPassForm"), p1 = $("bkPass1"), p2 = $("bkPass2"), errEl = $("bkPassErr"), cancel = $("bkPassCancel");
+      var form = $("bkPassForm"), errEl = $("bkPassErr"), cancel = $("bkPassCancel");
+      p1 = $("bkPass1"); p2 = $("bkPass2");
       if (cancel) cancel.addEventListener("click", function () { finish(null); });
       form.addEventListener("submit", function (e) {
         e.preventDefault();
@@ -288,7 +292,6 @@
         } else if (!v1) {
           errEl.textContent = "Enter the backup passphrase."; p1.focus(); return;
         }
-        p1.value = ""; if (p2) p2.value = "";
         finish(v1);
       });
       var sheet = $("detail");

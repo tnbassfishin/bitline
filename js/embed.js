@@ -17,7 +17,12 @@
   }
 
   function fullAppUrl(hash) {
-    return location.origin + location.pathname + (hash || "");
+    var base = location.pathname.replace(/embed\.html$/i, "");
+    return location.origin + base + (hash || "");
+  }
+  function embedPageUrl(hash) {
+    var dir = location.pathname.replace(/\/[^/]*$/, "/");
+    return location.origin + dir + "embed.html" + (hash || "");
   }
 
   function renderPrice(host) {
@@ -162,7 +167,7 @@
       var k = kSel.value;
       cRow.hidden = k !== "chart";
       var hash = k === "chart" ? "#/embed/chart/" + encodeURIComponent(cSel.value) : "#/embed/" + k;
-      var url = fullAppUrl(hash);
+      var url = embedPageUrl(hash);
       var h = k === "chart" ? 320 : 210;
       codeEl.value = '<iframe src="' + url + '" width="100%" height="' + h + '" frameborder="0" loading="lazy" title="Bitline Bitcoin widget"></iframe>';
       prevEl.href = url;
@@ -173,4 +178,32 @@
     sync();
     B.openSheet("detail");
   };
+
+  // Standalone boot for isolated embed.html (no full app shell, portfolio, or push UI loaded).
+  if (document.body && document.body.classList.contains("embed-standalone")) {
+    function safeDec(s) { try { return decodeURIComponent(s); } catch (e) { return ""; } }
+    function routeStandalone() {
+      var parts = (location.hash || "").replace(/^#\/?/, "").split("/").map(safeDec);
+      var kind = parts[0] === "embed" ? (parts[1] || "price") : (parts[0] || "price");
+      var arg = parts[0] === "embed" ? parts[2] : parts[1];
+      B.routes.embed(kind, arg);
+    }
+    function pollStandalonePrice() {
+      B.getJSON("https://api.kraken.com/0/public/Ticker?pair=XBTUSD").then(function (j) {
+        var tk = j && j.result && j.result[Object.keys(j.result)[0]];
+        if (!tk || !tk.c) return;
+        var p = +tk.c[0], o = +tk.o;
+        if (isFinite(p) && p > 0) {
+          B.price = p;
+          if (isFinite(o) && o > 0) B.change = ((p - o) / o) * 100;
+          B.emit("price", p);
+        }
+      }).catch(function () {});
+    }
+    window.addEventListener("hashchange", routeStandalone);
+    window.addEventListener("popstate", routeStandalone);
+    routeStandalone();
+    pollStandalonePrice();
+    setInterval(pollStandalonePrice, 15000);
+  }
 })();

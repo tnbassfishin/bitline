@@ -735,6 +735,162 @@ const { mocks, now } = require("./mocks");
   });
   await emb.goto(`http://localhost:${port}/index.html#/embed/mempool`); await emb.waitForTimeout(700);
   checks.push(["#/embed/mempool renders standalone widget in embed-mode", await emb.evaluate(() => document.documentElement.classList.contains("embed-mode") && /Next block/.test(document.getElementById("embedRoot").textContent))]);
+  await emb.close();
+
+  // Audit round-4 regressions:
+  // 1. F-01: Secrets (WIF, xprv, 12-word, 13-word seed+passphrase) refused & cleared in palette, LN search, block search, and C.lnSearch with zero network calls
+  await m14.goto(`http://localhost:${port}/index.html#/charts`); await m14.waitForTimeout(600);
+  const leakedUrls = [];
+  const trackSecret = req => {
+    const u = req.url();
+    if (/lightning\/search|L5oLkpV3|xprv9s21|abandon/i.test(u)) leakedUrls.push(u);
+  };
+  m14.on("request", trackSecret);
+  const secTestOk = await m14.evaluate(async () => {
+    const B = window.Bitline;
+    const wif = "L5oLkpV3aqBjhki6LmvChTCV6odsp4SXM6FfU2Gppt5kFLaHLuZ9";
+    const xprv = "xprv9s21ZrQH143K3QTDL4LXw2F7HEK3wJUD2nW2nRk4stbPy6cq3jPPqjiChkVvvNKmPGJxWUtg6LnF5kejMRNNU3TGtRBeJgk33yuGBxrMPHi";
+    const seed13 = "abandon ability able about above absent absorb abstract absurd abuse access accident extra";
+    if (B.looksLikeSecret(seed13) !== "seed") return false;
+    // Command palette refuses and clears secret
+    B.openPalette();
+    const palIn = document.getElementById("palIn");
+    palIn.value = wif;
+    palIn.dispatchEvent(new Event("input", { bubbles: true }));
+    const palCleared = palIn.value === "" && !document.getElementById("palList").textContent.includes(wif.slice(0, 12));
+    B.closeSheet(true);
+    // Lightning search form refuses and clears secret
+    const lnIn = document.getElementById("lnSearch");
+    if (!lnIn) return false;
+    lnIn.value = xprv;
+    document.getElementById("lnSearchForm").dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+    const lnCleared = lnIn.value === "";
+    // Direct C.lnSearch guard rejects locally
+    let lnApiBlocked = false;
+    try { await B.chain.lnSearch(seed13); } catch (e) { lnApiBlocked = /Refused/i.test(e.message); }
+    // Block search refuses and clears secret (including space-separated 13-word seed)
+    const blkIn = document.getElementById("search");
+    blkIn.value = seed13;
+    B.search(seed13);
+    const blkCleared = blkIn.value === "";
+    return palCleared && lnCleared && lnApiBlocked && blkCleared;
+  });
+  await m14.waitForTimeout(300);
+  m14.off("request", trackSecret);
+  checks.push(["Audit round-4 (F-01): Command palette, LN search, block search, and C.lnSearch block & clear WIF/xprv/13-word seeds with zero network leakage", secTestOk && leakedUrls.length === 0]);
+
+  // 2. F-02 & F-06: PSBT & raw tx hardening + honest unverified UI labels
+  const txHardeningOk = await m14.evaluate(async () => {
+    const T = window.BitlineTx;
+    const lb = h => ("0" + (h.length / 2).toString(16)).slice(-2);
+    const uTx = "0200000001" + "aa".repeat(32) + "0000000000fdffffff" + "01" + "40420f0000000000160014751e76e8199196d454941c45d1b3a323f1433bd6" + "00000000";
+    // Duplicate outpoints in raw tx
+    const dupTx = "0200000002" + ("aa".repeat(32) + "0000000000fdffffff").repeat(2) + "01" + "40420f0000000000160014751e76e8199196d454941c45d1b3a323f1433bd6" + "00000000";
+    let dupBlocked = false;
+    try { await T.decode(dupTx); } catch (e) { dupBlocked = /duplicate/i.test(e.message); }
+    // P2PKH WITNESS_UTXO-only must be rejected
+    const wUtxoP2pkh = "50420f0000000000" + "19" + "76a914" + "11".repeat(20) + "88ac";
+    const p2pkhPsbt = "70736274ff" + "0100" + lb(uTx) + uTx + "00" + "0101" + lb(wUtxoP2pkh) + wUtxoP2pkh + "00" + "00";
+    let p2pkhBlocked = false;
+    try { await T.decode(p2pkhPsbt); } catch (e) { p2pkhBlocked = /NON_WITNESS_UTXO/i.test(e.message); }
+    // P2SH WITNESS_UTXO-only without SegWit redeemScript must be rejected
+    const wUtxoP2sh = "50420f0000000000" + "17" + "a914" + "22".repeat(20) + "87";
+    const p2shPsbt = "70736274ff" + "0100" + lb(uTx) + uTx + "00" + "0101" + lb(wUtxoP2sh) + wUtxoP2sh + "00" + "00";
+    let p2shBlocked = false;
+    try { await T.decode(p2shPsbt); } catch (e) { p2shBlocked = /NON_WITNESS_UTXO/i.test(e.message); }
+    // Negative fee PSBT must be rejected
+    const wUtxoLow = "20a1070000000000" + "16" + "0014751e76e8199196d454941c45d1b3a323f1433bd6";
+    const negFeePsbt = "70736274ff" + "0100" + lb(uTx) + uTx + "00" + "0101" + lb(wUtxoLow) + wUtxoLow + "00" + "00";
+    let negFeeBlocked = false;
+    try { await T.decode(negFeePsbt); } catch (e) { negFeeBlocked = /negative fee/i.test(e.message); }
+    // PSBT v2 + global unsigned tx must be rejected
+    const v2Psbt = "70736274ff" + "0100" + lb(uTx) + uTx + "01fb0402000000" + "00" + "00" + "00";
+    let v2Blocked = false;
+    try { await T.decode(v2Psbt); } catch (e) { v2Blocked = /PSBT_GLOBAL_UNSIGNED_TX/i.test(e.message); }
+    // Malformed PSBT_IN_PARTIAL_SIG (bad pubkey length) & PSBT_IN_FINAL_SCRIPTWITNESS (trailing bytes)
+    const badSigPsbt = "70736274ff" + "0100" + lb(uTx) + uTx + "00" + "0202aa04deadbeef" + "00" + "00";
+    let badSigBlocked = false;
+    try { await T.decode(badSigPsbt); } catch (e) { badSigBlocked = /PARTIAL_SIG/i.test(e.message); }
+    const badWitPsbt = "70736274ff" + "0100" + lb(uTx) + uTx + "00" + "0108050101aa99ff" + "00" + "00";
+    let badWitBlocked = false;
+    try { await T.decode(badWitPsbt); } catch (e) { badWitBlocked = /FINAL_SCRIPTWITNESS/i.test(e.message); }
+    // Signed version -1 & 2-input null outpoint not coinbase
+    const negVerTx = "ffffffff" + "02" + ("00".repeat(32) + "ffffffff0100ffffffff") + ("bb".repeat(32) + "0000000000ffffffff") + "01" + "40420f0000000000160014751e76e8199196d454941c45d1b3a323f1433bd6" + "00000000";
+    const nv = await T.decode(negVerTx);
+    const nvOk = nv.version === -1 && nv.vin[0].isCoinbase === false;
+    // SAMPLE_PSBT marks feeVerified=false and sigsVerified=false
+    const sp = await T.decode(T.SAMPLE_PSBT_HEX);
+    const spOk = sp.feeVerified === false && sp.sigsVerified === false;
+    return dupBlocked && p2pkhBlocked && p2shBlocked && negFeeBlocked && v2Blocked && badSigBlocked && badWitBlocked && nvOk && spOk;
+  });
+  await m14.goto(`http://localhost:${port}/index.html#/calc`); await m14.waitForTimeout(300);
+  await m14.click("#decTab button[data-dm='tx']"); await m14.waitForTimeout(100);
+  await m14.click("#decSamplePsbt"); await m14.waitForTimeout(250);
+  const unverifiedFeeUiOk = await m14.evaluate(() => /unverified \(WITNESS_UTXO only\)/i.test(document.getElementById("decOut").textContent));
+  // Also decode a PSBT carrying a 64-byte Taproot key-path sig (0x13) and verify UI labels it as unverified sig data
+  await m14.evaluate(() => {
+    const lb = h => ("0" + (h.length / 2).toString(16)).slice(-2);
+    const uTx = "0200000001" + "aa".repeat(32) + "0000000000fdffffff" + "01" + "40420f0000000000160014751e76e8199196d454941c45d1b3a323f1433bd6" + "00000000";
+    const tapSigPsbt = "70736274ff" + "0100" + lb(uTx) + uTx + "00" + "011340" + "33".repeat(64) + "00" + "00";
+    const inp = document.getElementById("decIn");
+    inp.value = tapSigPsbt;
+    inp.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await m14.waitForTimeout(250);
+  const unverifiedSigUiOk = await m14.evaluate(() => /1\/1 sig data \(unverified\)/i.test(document.getElementById("decOut").textContent));
+  checks.push(["Audit round-4 (F-02/F-06): PSBT/raw-tx decoder rejects spoofed non-SegWit WITNESS_UTXO, dup outpoints, neg fee, v2+tx, bad sigs, and labels unverified fee/sigs", txHardeningOk && unverifiedFeeUiOk && unverifiedSigUiOk]);
+
+  // 3. F-08: Framed #/embed/price disables app shortcuts & navigation; isolated embed.html renders widgets without full app shell; embed builder uses embed.html
+  const embedBuilderOk = await m14.evaluate(() => {
+    window.Bitline.openEmbedBuilder("mempool");
+    const code = document.getElementById("emCode").value;
+    window.Bitline.closeSheet(true);
+    return /embed\.html#\/embed\/mempool/.test(code);
+  });
+  const embFrameHost = await browser.newPage({ viewport: { width: 640, height: 480 } });
+  embFrameHost.on("pageerror", e => errors.push("embFrameHost: " + e.message));
+  await embFrameHost.route(/^https?:\/\/(?!localhost|127\.0\.0\.1)/, route => {
+    const m = mocks.find(x => x[0].test(route.request().url()));
+    if (!m) return route.abort();
+    route.fulfill({ contentType: "application/json", headers: { "access-control-allow-origin": "*" }, body: JSON.stringify(m[1](route.request().url())) });
+  });
+  await embFrameHost.setContent(
+    `<iframe id="legacyEm" src="http://localhost:${port}/index.html#/embed/price" width="480" height="220"></iframe>` +
+    `<iframe id="isoEm" src="http://localhost:${port}/embed.html#/embed/mempool" width="480" height="220"></iframe>`
+  );
+  await embFrameHost.waitForTimeout(900);
+  const legacyFr = embFrameHost.frames().find(fr => fr.url().includes("/index.html#/embed/price"));
+  const isoFr = embFrameHost.frames().find(fr => fr.url().includes("/embed.html#/embed/mempool"));
+  const legacyLocked = !!(legacyFr && await legacyFr.evaluate(() => {
+    window.Bitline.go("portfolio");
+    document.dispatchEvent(new KeyboardEvent("keydown", { key: "k", ctrlKey: true, bubbles: true }));
+    document.dispatchEvent(new KeyboardEvent("keydown", { key: "?", bubbles: true }));
+    return window.Bitline.view !== "portfolio" && !document.querySelector(".scrim.on");
+  }));
+  const isoOk = !!(isoFr && await isoFr.evaluate(() => {
+    return !document.querySelector(".app") && !document.getElementById("palIn") && /Next block/.test(document.getElementById("embedRoot").textContent);
+  }));
+  await embFrameHost.close();
+  checks.push(["Audit round-4 (F-08): Framed index.html disables shortcuts/go(); isolated embed.html renders without app shell; builder links embed.html", embedBuilderOk && legacyLocked && isoOk]);
+
+  // 4. F-09: CSV defuses leading-whitespace & pipe formulas while keeping negative numbers; passphrase modal zeroes inputs on cancel
+  const csvAndPwOk = await m14.evaluate(() => {
+    const B = window.Bitline;
+    const out = B.csv([["a", "b", "c", "d"], [" =1+1", "|cmd", "\t+2", "-42.5"]]);
+    const csvOk = out.includes("' =1+1,'|cmd,'\t+2,-42.5") && !out.includes("'-42.5");
+    // Open backup passphrase prompt, type secret, then click Cancel -> body cleared and no password left in DOM
+    B.openCustomize();
+    document.getElementById("bkEncOut").click();
+    const p1 = document.getElementById("bkPass1"), p2 = document.getElementById("bkPass2");
+    if (!p1 || !p2) return false;
+    p1.value = "super-secret-passphrase-123";
+    p2.value = "super-secret-passphrase-123";
+    document.getElementById("bkPassCancel").click();
+    const pwCleared = p1.value === "" && p2.value === "" && !document.getElementById("bkPass1");
+    B.closeSheet(true);
+    return csvOk && pwCleared;
+  });
+  checks.push(["Audit round-4 (F-09): CSV defuses whitespace/pipe formulas (keeps negatives) and passphrase prompt zeroes inputs on cancel", csvAndPwOk]);
 
   await browser.close(); server.close();
   let bad = errors.length;

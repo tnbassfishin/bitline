@@ -979,15 +979,18 @@
     badges.push('<span class="pill">' + (tx.kind === "psbt" ? "PSBT v" + (tx.psbtVersion || 0) : "Raw Tx v" + tx.version) + '</span>');
     if (tx.isSegwit) badges.push('<span class="pill">SegWit</span>');
     if (tx.isRbf) badges.push('<span class="pill">RBF</span>');
-    if (tx.kind === "psbt") badges.push('<span class="pill">' + tx.signedCount + '/' + tx.vin.length + ' signed</span>');
+    if (tx.kind === "psbt") badges.push('<span class="pill">' + tx.signedCount + '/' + tx.vin.length + (tx.signedCount > 0 ? ' sig data (unverified)' : ' signed') + '</span>');
     var kpis = stat("Outputs total", F.btc(tx.totalOutSats, 8), B.spot() ? money(tx.totalOutSats / 1e8 * B.spot()) : "") +
       stat("Size", F.int(tx.vsize) + " vB", F.int(tx.size) + " B · " + F.int(tx.weight) + " WU") +
       stat("Locktime", esc(tx.locktimeLabel), tx.vin.length + " in → " + tx.vout.length + " out");
     if (tx.kind === "psbt" && tx.feeSats != null) {
-      kpis += stat("PSBT fee", F.int(tx.feeSats) + " sats", (tx.feeRate != null ? F.rate(tx.feeRate) + " sat/vB est." : "") + (B.spot() ? " · " + money(tx.feeSats / 1e8 * B.spot()) : ""), tx.feeSats < 0 ? "neg" : "");
+      var feeSub = (tx.feeRate != null ? F.rate(tx.feeRate) + " sat/vB est." : "") +
+        (B.spot() ? " · " + money(tx.feeSats / 1e8 * B.spot()) : "") +
+        (tx.feeVerified ? " · prev-tx verified" : " · unverified (WITNESS_UTXO only)");
+      kpis += stat("PSBT fee", F.int(tx.feeSats) + " sats", feeSub, tx.feeSats < 0 ? "neg" : "");
     }
     var inHtml = tx.vin.slice(0, 20).map(function (i, idx) {
-      var st = tx.kind === "psbt" ? (i.finalized ? "Finalized" : i.signed ? "Signed" : "Unsigned") : (i.witness && i.witness.length ? i.witness.length + " wit" : i.isCoinbase ? "Coinbase" : "Legacy");
+      var st = tx.kind === "psbt" ? (i.finalized ? "Final script (unverified)" : i.signed ? "Sig data (unverified)" : "Unsigned") : (i.witness && i.witness.length ? i.witness.length + " wit" : i.isCoinbase ? "Coinbase" : "Legacy");
       var addr = i.prevAddress ? i.prevAddress : (i.txid.slice(0, 12) + "…:" + i.vout);
       return '<div class="txio-row"><span class="pill">' + esc(i.prevType || st) + '</span><span class="txio-addr"><code>' + esc(addr) + '</code></span><b>' + (i.prevValue != null ? F.btc(i.prevValue, 6) : esc(st)) + '</b></div>';
     }).join("");

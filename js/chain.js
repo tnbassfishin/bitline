@@ -152,7 +152,13 @@
   C.txCpfp = function (txid) { return B.getJSON(API() + "/v1/cpfp/" + encodeURIComponent(txid)); };
   C.mempoolRecent = function () { return B.getJSON(API() + "/mempool/recent"); };
   C.lnRankings = function (by) { return B.getJSON(API() + "/v1/lightning/nodes/rankings/" + (by === "liquidity" ? "liquidity" : "connectivity")); };
-  C.lnSearch = function (q) { return B.getJSON(API() + "/v1/lightning/search?searchText=" + encodeURIComponent(String(q || "").trim())); };
+  C.lnSearch = function (q) {
+    var s = String(q || "").trim();
+    if (B.looksLikeSecret && B.looksLikeSecret(s)) {
+      return Promise.reject(new Error("Refused: never paste a private key or seed phrase here."));
+    }
+    return B.getJSON(API() + "/v1/lightning/search?searchText=" + encodeURIComponent(s));
+  };
   C.lnNode = function (pubKey) { return B.getJSON(API() + "/v1/lightning/nodes/" + encodeURIComponent(pubKey)); };
   C.lnNodeChannels = function (pubKey) { return B.getJSON(API() + "/v1/lightning/channels?public_key=" + encodeURIComponent(pubKey) + "&status=open"); };
   C.isWsLive = function () { return wsLive; };

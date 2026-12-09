@@ -77,7 +77,7 @@
         '<div class="t-label">Latest block</div>' +
         '<div class="hb-h" id="ovHeight" role="button" tabindex="0">—</div><div class="t-sub" id="ovAge">&nbsp;</div>' +
         '<div class="hb-fill"><div class="kv"><span>Block space</span><b id="ovFull">—</b></div><div class="meter"><i id="ovFullBar"></i></div></div>' +
-        '<div class="t-rows"><div class="kv"><span>Mined by</span><b id="ovPool">—</b></div><div class="kv"><span>Reward</span><b id="ovReward">—</b></div><div class="kv"><span>Transactions</span><b id="ovTx">—</b></div><div class="kv"><span>Size</span><b id="ovSize">—</b></div><div class="kv"><span>Median fee</span><b id="ovMed">—</b></div></div>' +
+        '<div class="t-rows"><div class="kv"><span>Mined by</span><b class="txt" id="ovPool">—</b></div><div class="kv"><span>Reward</span><b id="ovReward">—</b></div><div class="kv"><span>Transactions</span><b id="ovTx">—</b></div><div class="kv"><span>Size</span><b id="ovSize">—</b></div><div class="kv"><span>Median fee</span><b id="ovMed">—</b></div></div>' +
         '<button class="btn hb-clock" id="ovClock" type="button"><svg><use href="#i-clock"/></svg>Block Clock</button>' +
       '</section>' +
       '<section class="card heroring">' +
@@ -189,10 +189,10 @@
     var d = pts.map(function (p, i) { return (i ? "L" : "M") + X(p[0]).toFixed(1) + " " + Y(ys[i]).toFixed(1); }).join("");
     var up = pts[pts.length - 1][1] >= pts[0][1], col = up ? "var(--up)" : "var(--down)";
     var openY = Y(ys[0]).toFixed(1), xEnd = (W - GUT).toFixed(1);
-    svg.innerHTML = '<defs><pattern id="ovHatch" width="6" height="6" patternTransform="rotate(45)" patternUnits="userSpaceOnUse"><line y2="6" stroke="' + col + '" stroke-opacity=".18" stroke-width="1"/></pattern></defs>' +
+    svg.innerHTML = '<defs><linearGradient id="ovWash" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="' + col + '" stop-opacity=".11"/><stop offset="100%" stop-color="' + col + '" stop-opacity="0"/></linearGradient></defs>' +
       gridLines(min, max, log, W, H, Y) +
       '<line x1="0" x2="' + xEnd + '" y1="' + openY + '" y2="' + openY + '" class="datum"/>' +
-      '<path d="' + d + "L" + xEnd + " " + H + "L0 " + H + 'Z" fill="url(#ovHatch)"/>' +
+      '<path d="' + d + "L" + xEnd + " " + H + "L0 " + H + 'Z" fill="url(#ovWash)"/>' +
       '<path d="' + d + '" fill="none" stroke="' + col + '" stroke-width="1.75" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>' +
       '<line id="ovCross" y1="0" y2="' + H + '" class="cross" data-s="display:none"/><circle id="ovDot" r="4" class="dot-c" data-s="display:none" fill="' + col + '"/>';
     svg._map = { X: X, Y: Y, ys: ys, W: W };
@@ -364,7 +364,8 @@
     }).join("");
     $("plBlocks").innerHTML = mb.map(function (b, i) {
       var fill = Math.max(6, Math.min(100, (b.blockVSize || 0) / 1e6 * 100)), col = B.feeColor ? B.feeColor(b.medianFee) : "currentColor";
-      return '<div title="' + (i === 0 ? "Next block" : "In about " + (i + 1) * 10 + " minutes") + '"><i><u data-s="height:' + fill.toFixed(0) + '%;background:' + col + '"></u></i><b>' + F.rate(b.medianFee) + '</b><span>' + (i === 0 ? "Next" : (i + 1) * 10 + "m") + '</span></div>';
+      var eta = i === 0 ? "Next" : (i + 1) * 10 + "m";
+      return '<div title="' + (i === 0 ? "Next block" : "In about " + (i + 1) * 10 + " minutes") + ' · ' + F.rate(b.medianFee) + ' sat/vB · ' + Math.round(fill) + '% full"><i><u data-s="height:' + fill.toFixed(0) + '%;background:' + col + '"></u></i><b>' + Math.round(fill) + '%</b><span>' + eta + '</span></div>';
     }).join("");
     $("plMemSub").textContent = m && m.count != null ? F.int(m.count) + " transactions waiting · " + (m.vsize / 1e6).toFixed(1) + " vMB" : "\u00a0";
     $("plRecent").innerHTML = C.blocks.slice(0, 6).map(function (b) {
@@ -373,11 +374,13 @@
     }).join("");
     var pf = Array.isArray(B.load().portfolio) ? B.load().portfolio : [], p = B.spot();
     if (!pf.length) {
+      var spd = p ? F.int(Math.round(1e8 / (p * B.cur.rate))) : "—";
+      var tenth = p ? F.usd0(p * 0.1) : "—";
       $("plPort").innerHTML = '<div class="pl-empty">' +
         '<div class="t-big pl-zero">0.00000000 <small>BTC</small></div>' +
         '<p class="pl-copy">Log buys or follow an xpub locally. Zero accounts or servers.</p>' +
-        '<div class="t-rows pl-bench"><div class="kv"><span>Cost basis</span><b>FIFO · LIFO · HIFO · Avg</b></div>' +
-        '<div class="kv"><span>Watchlist</span><b>Address · xpub · descriptor</b></div></div>' +
+        '<div class="t-rows pl-bench"><div class="kv"><span>0.1 BTC today</span><b>' + tenth + '</b></div>' +
+        '<div class="kv"><span>Sats per ' + esc(B.cur.code) + '</span><b>' + spd + ' sats</b></div></div>' +
         '<span class="pl-go">Add a purchase or xpub</span></div>';
       return;
     }

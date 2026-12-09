@@ -47,7 +47,7 @@
         '<div class="dial-wrap"><svg class="dial" id="dial" viewBox="-14 -14 428 428" role="img" aria-label="Timechain clock">' +
           ringBg(R.sup) + ringBg(R.era) + ringBg(R.dif) +
           ringFg("rSup", R.sup, "sup") + ringFg("rEra", R.era, "era") + ringFg("rDif", R.dif, "dif") +
-          '<g class="dial-tk" aria-hidden="true"><text x="200" y="-3" text-anchor="middle">0</text><text x="' + (200 + R.sup + 18) + '" y="203" text-anchor="middle">25</text><text x="200" y="' + (400 + 11) + '" text-anchor="middle">50</text><text x="' + (200 - R.sup - 18) + '" y="203" text-anchor="middle">75</text></g>' +
+          '<g class="dial-tk" aria-hidden="true"><text x="200" y="-3" text-anchor="middle">0%</text><text x="' + (200 + R.sup + 18) + '" y="203" text-anchor="middle">25%</text><text x="200" y="' + (400 + 11) + '" text-anchor="middle">50%</text><text x="' + (200 - R.sup - 18) + '" y="203" text-anchor="middle">75%</text></g>' +
           '<g id="supTicks"></g><g id="dayRing"></g><g id="dayHand"></g>' +
           '<circle class="dial-now" cx="200" cy="200" r="' + (R.sup + 7) + '" pathLength="1000" stroke-dasharray="4 996" aria-hidden="true"/>' +
           '<text x="200" y="168" class="dial-k" id="dialLabel">Block</text>' +
@@ -55,7 +55,7 @@
           '<text x="200" y="236" class="dial-d" id="dialD">—</text>' +
           '<text x="200" y="258" class="dial-e" id="dialE"></text>' +
         '</svg>' +
-        '<div class="legend"><span><i data-s="background:var(--ring-1)"></i>Supply issued <b id="lgSup">—</b></span><span><i data-s="background:var(--ring-2)"></i>Halving era <b id="lgEra">—</b></span><span><i data-s="background:var(--ring-3)"></i>Difficulty period <b id="lgDif">—</b></span><span id="lgDayWrap"><i data-s="background:var(--label-3)"></i>Blocks today, on a 24-hour clock</span></div></div>' +
+        '<div class="legend"><span><i data-s="background:var(--ring-1)"></i>Supply issued <b id="lgSup">—</b></span><span><i data-s="background:var(--ring-2)"></i>Halving era <b id="lgEra">—</b></span><span><i data-s="background:var(--ring-3)"></i>Difficulty period <b id="lgDif">—</b></span><span id="lgDayWrap"><i class="lg-spec" aria-hidden="true"></i>Blocks today (24h, fee color)</span></div></div>' +
         '<div class="scrub">' +
           '<div class="scrub-row"><button class="btn icon" id="tcPrev" type="button" aria-label="One block back"><svg><use href="#i-left"/></svg></button>' +
           '<input type="range" id="tcSlider" min="0" max="1" value="1" step="1" aria-label="Rewind through blocks">' +

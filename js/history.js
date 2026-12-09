@@ -27,7 +27,8 @@
 
   var chart = LightweightCharts.createChart($("hsChart"), {
     autoSize: true, layout: { background: { type: "solid", color: "transparent" }, fontFamily: '"IBM Plex Mono", ui-monospace, monospace', fontSize: 11 },
-    rightPriceScale: { borderVisible: false, minimumWidth: 74 }, timeScale: { borderVisible: false, timeVisible: true, secondsVisible: false, rightOffset: 2 },
+    rightPriceScale: { borderVisible: false, minimumWidth: 80, scaleMargins: { top: 0.14, bottom: 0.14 } },
+    timeScale: { borderVisible: false, timeVisible: true, secondsVisible: false, rightOffset: 3, fixLeftEdge: true },
     grid: { vertLines: { visible: false } }, crosshair: { mode: 0 }
   });
   var series = chart.addAreaSeries({ lineWidth: 2, priceLineVisible: true, lastValueVisible: true });

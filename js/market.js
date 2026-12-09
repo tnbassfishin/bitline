@@ -731,23 +731,30 @@
     return Array.from(map.keys()).sort(function (a, b) { return asc ? a - b : b - a; }).slice(0, 25)
       .map(function (p) { cum += map.get(p); return [p, map.get(p), cum]; });
   }
+  function bookCap(el, fallback) {
+    var h = el && el.clientHeight;
+    if (!h) return fallback;
+    return Math.max(4, Math.min(25, Math.floor(h / 22)));
+  }
   function renderAll() {
     dirty = false;
     if (document.hidden || B.view !== "market") return;
-    var a = levels(asks, true), b = levels(bids, false);
-    var ai = Math.min(a.length, 12) - 1, bi = Math.min(b.length, 12) - 1;
-    var max = Math.max(ai >= 0 ? a[ai][2] : 0, bi >= 0 ? b[bi][2] : 0) || 1;
-    $("asks").innerHTML = a.map(function (r) { return bookRow(r, "down", max); }).join("");
-    $("bids").innerHTML = b.map(function (r) { return bookRow(r, "up", max); }).join("");
+    var aEl = $("asks"), bEl = $("bids"), tEl = $("trades");
+    var aCap = bookCap(aEl, 8), bCap = bookCap(bEl, 8), tCap = bookCap(tEl, 10);
+    var a = levels(asks, true).slice(0, aCap), b = levels(bids, false).slice(0, bCap);
+    var max = Math.max(a.length ? a[a.length - 1][2] : 0, b.length ? b[b.length - 1][2] : 0) || 1;
+    aEl.innerHTML = a.map(function (r) { return bookRow(r, "down", max); }).join("");
+    bEl.innerHTML = b.map(function (r) { return bookRow(r, "up", max); }).join("");
     if (a.length && b.length) $("mid").textContent = "Spread " + fmt2.format(a[0][0] - b[0][0]) + " USD";
-    $("trades").innerHTML = tradeList.map(function (t) {
+    tEl.innerHTML = tradeList.slice(0, tCap).map(function (t) {
       var cls = t.side === "buy" ? "up" : "down";
       return '<div class="row' + (t.price * t.qty >= 50000 ? ' big' : '') + '"><span class="' + cls + '">' + fmt2.format(t.price) + '</span>' +
         '<span class="r">' + fmt4.format(t.qty) + '</span>' +
         '<span class="r">' + new Date(t.timestamp).toLocaleTimeString([], { hour12: false }) + '</span></div>';
     }).join("");
   }
-  B.on("view", function (v) { if (v === "market") { schedule(); setTimeout(function () { B.thumb($("tf")); B.thumb($("tabs")); if ($("mktVenue")) B.thumb($("mktVenue")); }, 30); pollVenueTape(); } });
+  B.on("view", function (v) { if (v === "market") { schedule(); setTimeout(function () { B.thumb($("tf")); B.thumb($("tabs")); if ($("mktVenue")) B.thumb($("mktVenue")); schedule(); }, 40); pollVenueTape(); } });
+  window.addEventListener("resize", function () { if (B.view === "market") schedule(); });
   document.addEventListener("visibilitychange", schedule);
 
   function setTickerStats(pct, high, low, vol) {
@@ -1088,10 +1095,6 @@
       }
       if (s.optionsOiBtc > 0) {
         items.push('<div class="dv-item"><span>Options OI · P/C</span><b>' + F.int(Math.round(s.optionsOiBtc / 1000)) + 'k BTC</b><em>Put/Call ' + F.fixed(s.putCallRatio || 0, 2) + '</em></div>');
-      }
-      if (s.coinbasePremiumPct != null) {
-        var pc = s.coinbasePremiumPct > 0 ? "pos" : s.coinbasePremiumPct < 0 ? "neg" : "";
-        items.push('<div class="dv-item"><span>Coinbase premium</span><b class="' + pc + '">' + F.pct(s.coinbasePremiumPct, 3) + '</b><em>vs Kraken spot</em></div>');
       }
       if (!items.length) return;
       box.innerHTML = '<div class="dv-head"><b>Derivatives &amp; microstructure</b><span class="muted">Updated ' + B.esc(d.updated ? new Date(d.updated).toLocaleDateString([], { month: "short", day: "numeric" }) : "recently") + '</span></div><div class="dv-row">' + items.join("") + '</div>';

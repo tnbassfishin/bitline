@@ -368,9 +368,9 @@ kbd { font: 600 11px var(--num); padding: 2px 6px; border-radius: var(--r-contro
   background: var(--card); position: relative; z-index: 4;
 }
 .rail[hidden] { display: none; }
-.rail-meta { display: flex; align-items: baseline; gap: 10px; min-width: 0; grid-row: 1 / span 2; }
+.rail-meta { display: grid; gap: 1px; min-width: 0; grid-row: 1 / span 2; }
 .rail-meta b { font-weight: 600; font-size: 12px; color: var(--label-strong); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.rail-meta span { font-size: var(--t-micro); color: var(--label-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rail-meta span { font-size: var(--t-micro); color: var(--label-3); line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .rail-track { position: relative; height: 13px; border-bottom: 1px solid var(--rule); }
 .rail-track i { position: absolute; display: block; }
 .rail-fut { right: 0; top: 0; bottom: 0; width: 16.667%; background: repeating-linear-gradient(135deg, transparent 0 4px, var(--fill-2) 4px 5px); }

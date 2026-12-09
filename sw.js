@@ -1,5 +1,5 @@
 /* Bitline service worker: lets the app install and open offline. */
-const CACHE = "bitline-shell-v25";
+const CACHE = "bitline-shell-v26";
 // On install, save the page and everything it loads, so the app opens offline even for views never visited.
 self.addEventListener("install", function (e) {
   self.skipWaiting();
@@ -22,6 +22,7 @@ self.addEventListener("fetch", function (e) {
   const req = e.request, url = new URL(req.url);
   if (req.method !== "GET" || url.origin !== location.origin) return; // never touch live data requests
   const path = url.pathname;
+  if (req.headers.has("range") || /\.(?:mp4|webm|m4v|mov)$/i.test(path)) return; // let browser stream video range requests natively
   const isHtml = req.mode === "navigate" || /\/$|\.html$/i.test(path);
   const isImmutable = /\/fonts\/|\/js\/vendor\/|\.(?:woff2|png|svg|ico)$/i.test(path);
   const isAsset = /\.(?:css|js|webmanifest)$/i.test(path);

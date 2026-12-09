@@ -18,14 +18,14 @@
 ## Video
 
 <p align="center">
-  <a href="https://raw.githubusercontent.com/tnbassfishin/bitline/media/launch-video/bitline-intro.mp4">
+  <a href="https://tnbassfishin.github.io/bitline/video.html">
     <img src="docs/video-poster.png" alt="Watch the Bitline 1080p narrated launch video (1:18)" width="860">
   </a>
 </p>
 <p align="center">
-  <a href="https://raw.githubusercontent.com/tnbassfishin/bitline/media/launch-video/bitline-intro.mp4"><b>Watch / Download 1080p MP4 (1:18, with voice) →</b></a>
+  <a href="https://tnbassfishin.github.io/bitline/video.html"><b>Watch 1080p Launch Film (1:18, with voice) →</b></a>
   &nbsp;·&nbsp;
-  <a href="https://github.com/tnbassfishin/bitline/blob/media/launch-video/bitline-intro.mp4">View on GitHub</a>
+  <a href="https://tnbassfishin.github.io/bitline/docs/bitline-intro.mp4">Direct MP4</a>
 </p>
 
 ## Screenshots

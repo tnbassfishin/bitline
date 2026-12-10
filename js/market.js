@@ -531,15 +531,15 @@
     return location.origin + location.pathname + "#/market/" + encodeURIComponent(q.join(";"));
   }
   B.routes["view:market"] = function (str) {
-    var o = {}; str.split(";").forEach(function (kv) { var i = kv.indexOf("="); if (i > 0) o[kv.slice(0, i)] = kv.slice(i + 1); });
-    var on = (o.ind || "").split("+");
+    var o = new Map(); str.split(";").forEach(function (kv) { var i = kv.indexOf("="); if (i > 0) o.set(kv.slice(0, i), kv.slice(i + 1)); });
+    var on = (o.get("ind") || "").split("+");
     INDS.forEach(function (k) { mode[k] = on.indexOf(k) >= 0; });
     mode.osc = ["rsi", "macd", "stoch", "atr", "obv"].filter(function (k) { return on.indexOf(k) >= 0; })[0] || null;
-    if (/^(candle|hollow|ha|renko|bars|line|area|baseline)$/.test(o.type || "")) mode.type = o.type;
-    if (/^(normal|log|percent)$/.test(o.scale || "")) mode.scale = o.scale;
-    mode.cmp = /^[A-Z]{3,5}USD$/.test(o.cmp || "") ? o.cmp : "";
-    pendingRange = /^(ytd|all|\d{1,6})$/.test(o.range || "") ? o.range : null; markRange();
-    var tf = +o.tf; applyMode();
+    if (/^(candle|hollow|ha|renko|bars|line|area|baseline)$/.test(o.get("type") || "")) mode.type = o.get("type");
+    if (/^(normal|log|percent)$/.test(o.get("scale") || "")) mode.scale = o.get("scale");
+    mode.cmp = /^[A-Z]{3,5}USD$/.test(o.get("cmp") || "") ? o.get("cmp") : "";
+    pendingRange = /^(ytd|all|\d{1,6})$/.test(o.get("range") || "") ? o.get("range") : null; markRange();
+    var tf = +o.get("tf"); applyMode();
     if (tf && $("tf").querySelector('[data-i="' + tf + '"]')) setTf(tf, true);
     else loadCmp();
     B.setHash("market");

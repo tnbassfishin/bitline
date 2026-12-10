@@ -154,9 +154,10 @@
 
   // Share: #/overview/accent=Blue;hide=tile-mcap+sec:Converter (applied ephemerally; user changes persist)
   B.routes["view:overview"] = function (str) {
-    var o = {}; str.split(";").forEach(function (kv) { var i = kv.indexOf("="); if (i > 0) o[kv.slice(0, i)] = kv.slice(i + 1); });
-    if (COLORS.some(function (c) { return c[0] === o.accent; })) accent = o.accent;
-    hidden = (o.hide || "").split("+").filter(function (x) { return x.length <= 60 && /^(tile-[a-z0-9]+|sec:[^+]{1,56})$/i.test(x); }).slice(0, 200);
+    var o = new Map(); str.split(";").forEach(function (kv) { var i = kv.indexOf("="); if (i > 0) o.set(kv.slice(0, i), kv.slice(i + 1)); });
+    var acc = o.get("accent");
+    if (COLORS.some(function (c) { return c[0] === acc; })) accent = acc;
+    hidden = (o.get("hide") || "").split("+").filter(function (x) { return x.length <= 60 && /^(tile-[a-z0-9]+|sec:[^+]{1,56})$/i.test(x); }).slice(0, 200);
     applyAccent(); applyHidden(); B.setHash("overview");
   };
   function shareLookUrl() {

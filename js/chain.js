@@ -14,7 +14,7 @@
     hr: null,        // { hashrate, difficulty }
     fng: null        // fear and greed { value, label }
   };
-  var ws = null, wsLive = false, pingT = null, retryT = null, blockCache = {};
+  var ws = null, wsLive = false, pingT = null, retryT = null, blockCache = new Map();
 
   function changed(part) { B.emit("chain", part); }
 
@@ -30,12 +30,12 @@
     list = (list || []).map(normBlock).filter(Boolean);
     if (!list.length) return;
     var prev = C.blocks[0];
-    var byH = {};
-    C.blocks.concat(list).forEach(function (b) { byH[b.height] = b; });
-    C.blocks = Object.keys(byH).map(function (h) { return byH[h]; })
+    var byH = new Map();
+    C.blocks.concat(list).forEach(function (b) { if (isFinite(b.height)) byH.set(b.height, b); });
+    C.blocks = Array.from(byH.values())
       .sort(function (a, b) { return b.height - a.height; }).slice(0, 40);
     B.tip = C.blocks[0];
-    blockCache[B.tip.id] = B.tip;
+    if (B.tip && typeof B.tip.id === "string") blockCache.set(B.tip.id, B.tip);
     changed("blocks");
     if (prev && B.tip.height > prev.height) B.emit("newblock", B.tip);
   }
@@ -121,11 +121,12 @@
 
   // ── Lookups for the explorer ──
   C.blockByHash = function (hash) {
-    if (blockCache[hash] && blockCache[hash].extras && blockCache[hash].extras.reward != null) return Promise.resolve(blockCache[hash]);
+    var cached = blockCache.get(hash);
+    if (cached && cached.extras && cached.extras.reward != null) return Promise.resolve(cached);
     var api = API();
     return B.getJSON(api + "/v1/block/" + encodeURIComponent(hash)).catch(function () {
       return B.getJSON(api + "/block/" + encodeURIComponent(hash));
-    }).then(function (b) { b = normBlock(b); blockCache[hash] = b; return b; });
+    }).then(function (b) { b = normBlock(b); if (typeof hash === "string") blockCache.set(hash, b); return b; });
   };
   C.blockByHeight = function (h) {
     var hit = C.blocks.filter(function (b) { return b.height === h; })[0];
@@ -138,7 +139,7 @@
       return B.getJSON(api + "/blocks/" + encodeURIComponent(h));
     }).then(function (list) {
       list = list.map(normBlock);
-      list.forEach(function (b) { blockCache[b.id] = blockCache[b.id] || b; });
+      list.forEach(function (b) { if (b && typeof b.id === "string" && !blockCache.has(b.id)) blockCache.set(b.id, b); });
       return list;
     });
   };

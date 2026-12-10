@@ -33,15 +33,16 @@ const mockEtf = {
 };
 
 (async () => {
-  const rootDir = path.resolve(root);
+  const rootDir = fs.realpathSync(root);
   const server = http.createServer((q, r) => {
     const cleanUrl = decodeURIComponent(q.url.split("?")[0]);
     if (cleanUrl === "/data/onchain.json") { r.writeHead(200, { "content-type": "application/json" }); r.end(JSON.stringify(mockOnchain)); return; }
     if (cleanUrl === "/data/hodl.json") { r.writeHead(200, { "content-type": "application/json" }); r.end(JSON.stringify(mockHodl)); return; }
     if (cleanUrl === "/data/etf.json") { r.writeHead(200, { "content-type": "application/json" }); r.end(JSON.stringify(mockEtf)); return; }
     let rel = cleanUrl; if (rel.endsWith("/")) rel += "index.html";
-    const f = path.resolve(rootDir, "." + rel);
-    if (f !== rootDir && !f.startsWith(rootDir + path.sep)) { r.writeHead(403); r.end(); return; }
+    let f;
+    try { f = fs.realpathSync(path.resolve(rootDir, "." + rel)); } catch { r.writeHead(404); r.end(); return; }
+    if (!f.startsWith(rootDir + path.sep)) { r.writeHead(403); r.end(); return; }
     fs.readFile(f, (e, d) => { if (e) { r.writeHead(404); r.end(); return; } r.writeHead(200, { "content-type": types[path.extname(f)] || "application/octet-stream" }); r.end(d); });
   }).listen(0);
   const port = server.address().port;

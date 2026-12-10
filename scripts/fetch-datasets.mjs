@@ -31,8 +31,9 @@ function writeJson(file, obj) {
     throw new Error(`Refusing to write malformed dataset object for ${file}`);
   }
   const serialized = JSON.stringify(obj) + "\n";
-  if (serialized.length > MAX_RESPONSE_BYTES) {
-    throw new Error(`Refusing to write oversized dataset ${file} (${serialized.length} bytes)`);
+  const byteLen = Buffer.byteLength(serialized, "utf8");
+  if (byteLen > MAX_RESPONSE_BYTES) {
+    throw new Error(`Refusing to write oversized dataset ${file} (${byteLen} bytes)`);
   }
   fs.writeFileSync(path.join(DATA_DIR, file), serialized, "utf8");
   const kb = (fs.statSync(path.join(DATA_DIR, file)).size / 1024).toFixed(1);
@@ -260,6 +261,7 @@ function parseBgHodl(rows) {
     const t = r.unixTs != null ? Number(r.unixTs) : (r.d ? Date.parse(r.d + "T00:00:00Z") / 1000 : NaN);
     if (!Number.isFinite(t)) continue;
     const d = dayTs(t);
+    if (d < 1230940800) continue; // before Genesis (2009-01-03)
     const vals = HODL_KEYS.map(k => Math.round(Number(r[k]) || 0));
     const sum = vals.reduce((a, b) => a + b, 0);
     if (sum > 0) byDay.set(d, vals);

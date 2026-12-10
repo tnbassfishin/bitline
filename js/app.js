@@ -42,9 +42,10 @@
   });
 
   // ── Views ──
+  function isView(v) { return typeof v === "string" && Object.prototype.hasOwnProperty.call(VIEWS, v); }
   function go(view, fromHash) {
     if (B.isFramed && B.isFramed()) return;
-    if (!VIEWS[view]) view = "overview";
+    if (!isView(view)) view = "overview";
     var hub = hubOf(view), memo = B.load().hubView || {};
     memo[hub] = view;
     B.view = view; B.hub = hub;
@@ -243,7 +244,7 @@
     if (name === "alerts") { closeClock(); openAlerts(); return; }
     if (name === "palette") { closeClock(); B.openPalette(); return; }
     if (name === "search") { closeClock(); B.closeSheet(); go("blocks"); setTimeout(B.focusSearch, 40); return; }
-    if (VIEWS[name]) { closeClock(); go(name); }
+    if (isView(name)) { closeClock(); go(name); }
   }
   B.command = command;
   var FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
@@ -335,8 +336,8 @@
     go(saved.view || "overview", true);
     var first = location.hash.replace(/^#\/?/, "").split("/")[0];
     if (first === "clock") { go(saved.view || "overview", true); openClock(); }
-    else if (VIEWS[first]) go(first, true);
-    else if (first && B.routes[first]) { go(saved.view || "overview", true); route(); }
+    else if (isView(first)) go(first, true);
+    else if (first && Object.prototype.hasOwnProperty.call(B.routes, first)) { go(saved.view || "overview", true); route(); }
     else B.setHash(B.view);
   }
   function thumbs() { B.thumb && (B.thumb($("tf")), B.thumb($("tabs"))); }

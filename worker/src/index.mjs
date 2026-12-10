@@ -1,12 +1,12 @@
 // Bitline background alerts: a Cloudflare Worker that checks your alert rules every minute and sends a web push.
 // The push carries no text (so no encryption is needed); the service worker then asks POST /pending what to show.
-// Storage: "sub:<id>" holds a device's push address, hashed bearer token, version, and rules. Each message waiting to be shown is its own
-// "pend:<id>:<time>-<random>" key, so reading messages never rewrites the rules the cron is updating.
-import { evaluate, neededState, cleanRules, cheapness, pushEndpointOk, ruleKey } from "./rules.mjs";
+// Storage: "sub:<id>" holds a device's canonical push address, hashed bearer token, version, and rules. Fired alerts from a tick are batched
+// under "pend:<id>:<time>-<random>", so reading messages never rewrites the rules the cron is updating and KV writes stay bounded.
+import { evaluate, neededState, cleanRules, cheapness, normalizePushEndpoint, ruleKey } from "./rules.mjs";
 import { importPrivate, vapidHeader } from "./vapid.mjs";
 
 const enc = new TextEncoder();
-const json = (o, status = 200, extra = {}) => new Response(JSON.stringify(o), { status, headers: { "content-type": "application/json", ...extra } });
+const json = (o, status = 200, extra = {}) => new Response(JSON.stringify(o), { status, headers: { "content-type": "application/json", "cache-control": "no-store", "x-content-type-options": "nosniff", ...extra } });
 const hex = (buf) => [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, "0")).join("");
 const randomHex = (bytes) => hex(crypto.getRandomValues(new Uint8Array(bytes)));
 const sha256Hex = async (str) => hex(await crypto.subtle.digest("SHA-256", enc.encode(str)));
@@ -64,6 +64,7 @@ const extraHosts = (env) => String(env.PUSH_HOSTS || "").split(",").map(x => x.t
 // KV list() returns at most 1000 keys per call, and asking for more is an error.
 const KV_LIST_MAX = 1000;
 const PEND_TTL = 86400; // a message nobody fetched within a day is stale
+const MAX_PEND_KEYS = 20; // cap unread pending batch keys per subscriber to bound KV writes and cleanup
 const SUB_TTL = 60 * 86400;
 const MIN_KV_TTL = 60; // Cloudflare KV minimum expirationTtl
 const MAX_CONCURRENT_FETCHES = 6; // stay within Cloudflare Workers' 6-socket outbound concurrency cap
@@ -132,13 +133,32 @@ async function sendPush(endpoint, env, key) {
   return res ? res.status : 0;
 }
 async function addPending(env, id, items) {
-  for (const it of items) await env.SUBS.put("pend:" + id + ":" + Date.now().toString(36) + "-" + crypto.getRandomValues(new Uint32Array(1))[0].toString(36), JSON.stringify(it), { expirationTtl: PEND_TTL });
+  const batch = (items || []).slice(-10);
+  if (!batch.length) return;
+  const existing = await env.SUBS.list({ prefix: "pend:" + id + ":", limit: MAX_PEND_KEYS });
+  if (existing.keys.length >= MAX_PEND_KEYS) return;
+  await env.SUBS.put("pend:" + id + ":" + Date.now().toString(36) + "-" + randomHex(4), JSON.stringify(batch), { expirationTtl: PEND_TTL });
 }
 async function takePending(env, id) {
-  const page = await env.SUBS.list({ prefix: "pend:" + id + ":", limit: 20 });
-  // Only read and delete the keys we actually return (up to 10) so unread alerts are never silently discarded.
-  const keys = page.keys.map(k => k.name).sort().slice(0, 10), items = [];
-  for (const k of keys) { const v = await env.SUBS.get(k, "json"); if (v) items.push(v); await env.SUBS.delete(k); }
+  const page = await env.SUBS.list({ prefix: "pend:" + id + ":", limit: MAX_PEND_KEYS });
+  // Only read and delete up to 10 items per call so unread alerts are never silently discarded.
+  // Supports both batched arrays and legacy single-object entries.
+  const keys = page.keys.map(k => k.name).sort(), items = [];
+  for (const k of keys) {
+    if (items.length >= 10) break;
+    const v = await env.SUBS.get(k, "json");
+    if (!v) { await env.SUBS.delete(k); continue; }
+    const arr = Array.isArray(v) ? v : [v];
+    const space = 10 - items.length;
+    if (arr.length <= space) {
+      items.push(...arr);
+      await env.SUBS.delete(k);
+    } else {
+      items.push(...arr.slice(0, space));
+      await env.SUBS.put(k, JSON.stringify(arr.slice(space)), { expirationTtl: PEND_TTL });
+      break;
+    }
+  }
   return items;
 }
 async function clearPending(env, id) {
@@ -210,8 +230,12 @@ function reconcileRules(latestRules, evaluatedOldRules, keepRules) {
     if (firedOneShot.has(k)) continue;
     const kr = keptMap.get(k);
     if (r.t === "block" && kr && kr.last != null) out.push({ ...r, last: Math.max(r.last || 0, kr.last) });
-    else if (r.t === "addr" && kr && kr.n != null) out.push({ ...r, n: Math.max(r.n || 0, kr.n) });
-    else out.push(r);
+    else if (r.t === "addr" && kr && kr.n != null) {
+      const next = { ...r, n: Math.max(r.n || 0, kr.n) };
+      const lf = Math.max(Number(r.lastFired) || 0, Number(kr.lastFired) || 0);
+      if (lf > 0) next.lastFired = lf;
+      out.push(next);
+    } else out.push(r);
   }
   return out;
 }
@@ -235,7 +259,7 @@ export default {
           const hit = await cache.match(cacheKey).catch(() => null);
           if (hit) {
             const body = await hit.text();
-            return new Response(body, { status: 200, headers: { "content-type": "application/json", "cache-control": "public, max-age=" + feed.ttl, "x-bitline-cache": "hit", ...h } });
+            return new Response(body, { status: 200, headers: { "content-type": "application/json", "x-content-type-options": "nosniff", "cache-control": "public, max-age=" + feed.ttl, "x-bitline-cache": "hit", ...h } });
           }
         }
         const upstream = await fetch(feed.url, { redirect: "manual", signal: AbortSignal.timeout(8000), headers: { "user-agent": "Bitline-Worker/1.0", accept: "application/json" } });
@@ -243,7 +267,7 @@ export default {
         let text;
         try { text = await readTextBounded(upstream, MAX_PROXY_BYTES); } catch { return json({ error: "upstream response too large" }, 502, h); }
         try { JSON.parse(text); } catch { return json({ error: "invalid upstream json" }, 502, h); }
-        const resp = new Response(text, { status: 200, headers: { "content-type": "application/json", "cache-control": "public, max-age=" + feed.ttl, "x-bitline-cache": "miss", ...h } });
+        const resp = new Response(text, { status: 200, headers: { "content-type": "application/json", "x-content-type-options": "nosniff", "cache-control": "public, max-age=" + feed.ttl, "x-bitline-cache": "miss", ...h } });
         if (cache) await cache.put(cacheKey, resp.clone()).catch(() => {});
         return resp;
       }
@@ -258,10 +282,11 @@ export default {
 
       if (url.pathname === "/subscribe" && req.method === "POST") {
         const b = await readJson(req, 20000), sub = b && b.subscription;
-        if (!sub || typeof sub.endpoint !== "string" || !pushEndpointOk(sub.endpoint, extraHosts(env))) return json({ error: "bad subscription" }, 400, h);
+        const endpoint = sub && typeof sub.endpoint === "string" ? normalizePushEndpoint(sub.endpoint, extraHosts(env)) : null;
+        if (!endpoint) return json({ error: "bad subscription" }, 400, h);
         // Validate secrets up front so misconfiguration fails closed before touching KV.
         const privKey = await importVapidKey(env);
-        const id = await subId(sub.endpoint, env), old = await env.SUBS.get("sub:" + id, "json");
+        const id = await subId(endpoint, env), old = await env.SUBS.get("sub:" + id, "json");
         const rules = cleanRules(b.rules);
 
         if (old) {
@@ -274,24 +299,33 @@ export default {
           const prevRules = Array.isArray(old.rules) ? old.rules : [];
           const merged = rules.map(r => {
             if (r.t === "block") return prevRules.find(x => x.t === "block") || r;
-            if (r.t === "addr") { const o = prevRules.find(x => x.t === "addr" && x.v === r.v); return o ? { ...r, n: Math.max(r.n, o.n) } : r; }
+            if (r.t === "addr") {
+              const o = prevRules.find(x => x.t === "addr" && x.v === r.v);
+              if (!o) return r;
+              const next = { ...r, n: Math.max(r.n, o.n) };
+              if (typeof o.lastFired === "number" && Number.isFinite(o.lastFired)) next.lastFired = o.lastFired;
+              return next;
+            }
             return r;
           });
-          await env.SUBS.put("sub:" + id, JSON.stringify({ subscription: { endpoint: sub.endpoint }, tokenHash: old.tokenHash, ver: randomHex(8), expiresAt: nowSec() + SUB_TTL, failCount: 0, rules: merged }), { expirationTtl: SUB_TTL });
+          await env.SUBS.put("sub:" + id, JSON.stringify({ subscription: { endpoint }, tokenHash: old.tokenHash, ver: randomHex(8), expiresAt: nowSec() + SUB_TTL, failCount: 0, rules: merged }), { expirationTtl: SUB_TTL });
           return json({ id }, 200, h);
         }
 
         // New device: apply stricter subscribe rate limiter (RL_SUB) before outbound push verification or KV writes.
         const subRlErr = await enforceRateLimit(req, env, "sub-new", env.RL_SUB || (env.REQUIRE_RL === "1" ? null : env.RL), h);
         if (subRlErr) return subRlErr;
-        const max = Math.min(KV_LIST_MAX, Math.max(1, Math.floor(Number(env.MAX_SUBS)) || KV_LIST_MAX)), have = await env.SUBS.list({ prefix: "sub:", limit: max });
+        const parsedMax = env.MAX_SUBS != null && String(env.MAX_SUBS).trim() !== "" ? Math.floor(Number(env.MAX_SUBS)) : KV_LIST_MAX;
+        const max = Number.isFinite(parsedMax) ? Math.min(KV_LIST_MAX, Math.max(0, parsedMax)) : KV_LIST_MAX;
+        if (max === 0) return json({ error: "full" }, 503, h);
+        const have = await env.SUBS.list({ prefix: "sub:", limit: max });
         if (have.keys.length >= max) return json({ error: "full" }, 503, h);
-        const status = await sendPush(sub.endpoint, env, privKey);
+        const status = await sendPush(endpoint, env, privKey);
         if (status < 200 || status >= 300) {
           return json({ error: "push service refused this subscription" }, 400, h);
         }
         const token = randomHex(32), tokenHash = await sha256Hex(token);
-        await env.SUBS.put("sub:" + id, JSON.stringify({ subscription: { endpoint: sub.endpoint }, tokenHash, ver: randomHex(8), expiresAt: nowSec() + SUB_TTL, failCount: 0, rules }), { expirationTtl: SUB_TTL });
+        await env.SUBS.put("sub:" + id, JSON.stringify({ subscription: { endpoint }, tokenHash, ver: randomHex(8), expiresAt: nowSec() + SUB_TTL, failCount: 0, rules }), { expirationTtl: SUB_TTL });
         await addPending(env, id, [{ title: "Bitline", body: "Background alerts are on." }]);
         return json({ id, token }, 200, h);
       }
@@ -336,7 +370,11 @@ export default {
   async scheduled(event, env, ctx) { ctx.waitUntil(run(env)); }
 };
 
-async function get(url) { const r = await fetch(url, { signal: AbortSignal.timeout(8000) }); if (!r.ok) throw new Error(url + " " + r.status); return r.json(); } // a slow server must not stall every alert
+async function get(url) {
+  const r = await fetch(url, { redirect: "manual", signal: AbortSignal.timeout(8000) });
+  if (!r.ok) throw new Error(url + " " + r.status);
+  return JSON.parse(await readTextBounded(r, MAX_PROXY_BYTES));
+} // a slow, redirecting, or oversized server must not stall every alert
 
 const need0 = (rules) => rules.some(r => r.t === "feeCheap");
 
@@ -386,13 +424,14 @@ export async function run(env) {
     const rec = await env.SUBS.get(name, "json");
     if (!rec || !Array.isArray(rec.rules) || !rec.rules.length) continue;
     if (typeof rec.expiresAt === "number" && rec.expiresAt <= nowSec()) { await env.SUBS.delete(name); await clearPending(env, name.slice(4)); continue; }
-    if (!rec.subscription || !pushEndpointOk(rec.subscription.endpoint, extraHosts(env))) { await env.SUBS.delete(name); await clearPending(env, name.slice(4)); continue; } // never send to anything but a push service
+    const endpoint = rec.subscription && normalizePushEndpoint(rec.subscription.endpoint, extraHosts(env));
+    if (!endpoint) { await env.SUBS.delete(name); await clearPending(env, name.slice(4)); continue; } // never send to anything but a canonical push service
     const need = neededState(rec.rules);
     const queue = [
       ...need.tx.map(id => ({ kind: "tx", key: id, url: "https://mempool.space/api/tx/" + id + "/status", parse: s => !!(s && s.confirmed) })),
       ...need.addr.map(a => ({ kind: "addr", key: a, url: "https://mempool.space/api/address/" + a, parse: s => s && s.chain_stats && s.mempool_stats ? s.chain_stats.tx_count + s.mempool_stats.tx_count : undefined }))
     ];
-    entries.push({ name, rec, need, queue });
+    entries.push({ name, rec, endpoint, need, queue });
   }
 
   // Round-robin pass: collect unique lookup tasks fairly across subscribers up to MAX_LOOKUPS (and subrequest budget).
@@ -426,14 +465,15 @@ export async function run(env) {
     }
   }));
 
-  for (const { name, rec, queue } of entries) {
+  const tickNow = nowSec();
+  for (const { name, rec, endpoint, queue } of entries) {
     const id = name.slice(4);
     const state = { price, fee, height, tx: {}, addr: {}, cheap: need0(rec.rules) ? await cheap() : null };
     for (const item of queue) {
       const v = results.get(item.url);
       if (v !== undefined) state[item.kind][item.key] = v;
     }
-    const { fired, keep } = evaluate(rec.rules, state);
+    const { fired, keep } = evaluate(rec.rules, state, tickNow);
     // If this subscriber needs a push but the run hit its subrequest cap, defer to next minute without dropping fired one-shots.
     if (fired.length && usedSubrequests >= maxSubrequests) continue;
 
@@ -460,7 +500,7 @@ export async function run(env) {
     if (active && fired.length) {
       usedSubrequests++;
       await addPending(env, id, fired.slice(-10));
-      const status = await sendPush(rec.subscription.endpoint, env, key);
+      const status = await sendPush(endpoint, env, key);
       if (status === 404 || status === 410) {
         await env.SUBS.delete(name);
         await clearPending(env, id);

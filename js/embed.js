@@ -32,7 +32,7 @@
     var fee = C.fees && C.fees.fastestFee;
     var spd = p > 0 ? Math.round(1e8 / (p * B.cur.rate)) : null;
     host.innerHTML = '<div class="em-card">' +
-      '<div class="em-top"><span class="em-brand">BITLINE · BITCOIN LIVE</span><a class="em-link" href="' + esc(fullAppUrl("#/overview")) + '" target="_blank" rel="noopener">Open dashboard →</a></div>' +
+      '<div class="em-top"><span class="em-brand">BITLINE · BITCOIN LIVE</span><a class="em-link" href="' + esc(fullAppUrl("#/overview")) + '" target="_blank" rel="noopener noreferrer">Open dashboard →</a></div>' +
       '<div class="em-price num">' + (p ? F.usd0(p) : "—") + '</div>' +
       '<div class="em-sub"><span class="' + (chg > 0 ? "pos" : chg < 0 ? "neg" : "muted") + '">' + (chg != null ? F.pct(chg, 2) : "—") + '</span><span class="muted">24h</span>' +
       (spd ? '<span class="muted">· ' + F.int(spd) + ' sats/' + esc(B.cur.code) + '</span>' : '') + '</div>' +
@@ -46,7 +46,7 @@
   function renderMempool(host) {
     var f = C.fees, m = C.mempool, mb = (C.mblocks || [])[0];
     host.innerHTML = '<div class="em-card">' +
-      '<div class="em-top"><span class="em-brand">BITLINE · MEMPOOL &amp; FEES</span><a class="em-link" href="' + esc(fullAppUrl("#/mempool")) + '" target="_blank" rel="noopener">Open mempool →</a></div>' +
+      '<div class="em-top"><span class="em-brand">BITLINE · MEMPOOL &amp; FEES</span><a class="em-link" href="' + esc(fullAppUrl("#/mempool")) + '" target="_blank" rel="noopener noreferrer">Open mempool →</a></div>' +
       '<div class="em-fees">' +
       '<div><span>No rush</span><b>' + (f ? F.rate(f.economyFee) : "—") + '<small> sat/vB</small></b></div>' +
       '<div><span>1 hour</span><b>' + (f ? F.rate(f.hourFee) : "—") + '<small> sat/vB</small></b></div>' +
@@ -70,7 +70,7 @@
     var sub = h != null ? B.subsidy(h) / 1e8 : null;
     var est = left != null ? new Date(Date.now() + left * 600000).toLocaleDateString([], { month: "short", year: "numeric" }) : "—";
     host.innerHTML = '<div class="em-card">' +
-      '<div class="em-top"><span class="em-brand">BITLINE · HALVING CHRONOMETER</span><a class="em-link" href="' + esc(fullAppUrl("#/timechain")) + '" target="_blank" rel="noopener">Open timechain →</a></div>' +
+      '<div class="em-top"><span class="em-brand">BITLINE · HALVING CHRONOMETER</span><a class="em-link" href="' + esc(fullAppUrl("#/timechain")) + '" target="_blank" rel="noopener noreferrer">Open timechain →</a></div>' +
       '<div class="em-price num">' + (left != null ? F.int(left) : "—") + ' <small class="muted">blocks left</small></div>' +
       '<div class="em-sub"><span class="muted">Estimated ' + esc(est) + ' · Block ' + (nextH != null ? F.int(nextH) : "—") + '</span></div>' +
       '<div class="meter"><i data-s="width:' + pct.toFixed(1) + '%"></i></div>' +
@@ -90,7 +90,7 @@
     }
     if (emChart) { try { emChart.remove(); } catch (e) {} emChart = null; }
     host.innerHTML = '<div class="em-card em-card-chart">' +
-      '<div class="em-top"><span class="em-brand">BITLINE · ' + esc(c.t.toUpperCase()) + '</span><a class="em-link" href="' + esc(fullAppUrl("#/chart/" + encodeURIComponent(c.id) + "/all")) + '" target="_blank" rel="noopener">Explore →</a></div>' +
+      '<div class="em-top"><span class="em-brand">BITLINE · ' + esc(c.t.toUpperCase()) + '</span><a class="em-link" href="' + esc(fullAppUrl("#/chart/" + encodeURIComponent(c.id) + "/all")) + '" target="_blank" rel="noopener noreferrer">Explore →</a></div>' +
       '<div class="em-ch-head"><b id="emChVal">—</b><span class="muted">' + esc(c.d || "") + '</span></div>' +
       '<div class="em-plot" id="emPlot"><div class="loading" data-s="padding:24px"><span class="spinner"></span>Loading</div></div></div>';
     c.compute("all").then(function (res) {
@@ -158,7 +158,7 @@
       '</div>' +
       '<div class="txio-h">Embed HTML</div>' +
       '<textarea id="emCode" class="bc-hex" rows="3" readonly></textarea>' +
-      '<div class="sheet-actions" data-s="margin-top:10px"><a class="btn" id="emPrev" href="#" target="_blank" rel="noopener">Preview widget<svg><use href="#i-out"/></svg></a><span class="tb-space"></span><button class="btn primary" id="emCopy" type="button">Copy iframe code</button></div>';
+      '<div class="sheet-actions" data-s="margin-top:10px"><a class="btn" id="emPrev" href="#" target="_blank" rel="noopener noreferrer">Preview widget<svg><use href="#i-out"/></svg></a><span class="tb-space"></span><button class="btn primary" id="emCopy" type="button">Copy iframe code</button></div>';
 
     var KINDS = { price: "price", mempool: "mempool", halving: "halving", chart: "chart" };
     var kSel = $("emKind"), cSel = $("emChart"), cRow = $("emChartRow"), codeEl = $("emCode"), prevEl = $("emPrev");

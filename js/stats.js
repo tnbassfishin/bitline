@@ -203,6 +203,7 @@
         B.applyCurrency();
       }).catch(function () {});
   }
+  if (B.blockedFrame && B.blockedFrame()) return;
   restore();
   B.curPref = B.load().cur || "USD";
   loadFx(); setInterval(loadFx, 10 * 60e3);

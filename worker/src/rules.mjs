@@ -23,7 +23,8 @@ export function neededState(rules) {
   };
 }
 
-export function evaluate(rules, state) {
+export const ADDR_COOLDOWN_SEC = 600; // at most one push per watched address every 10 minutes
+export function evaluate(rules, state, now = Math.floor(Date.now() / 1000)) {
   const fired = [], keep = [];
   for (const r of rules) {
     if (r.t === "price" && state.price != null && (r.dir === "above" ? state.price >= r.v : state.price <= r.v)) {
@@ -37,8 +38,13 @@ export function evaluate(rules, state) {
     } else if (r.t === "tx" && state.tx && state.tx[r.v]) {
       fired.push({ title: "Bitline transaction alert", body: "Transaction " + r.v.slice(0, 8) + "… has confirmed." });
     } else if (r.t === "addr" && state.addr && state.addr[r.v] != null && state.addr[r.v] > r.n) {
-      fired.push({ title: "Bitline address alert", body: "New activity on " + r.v.slice(0, 8) + "…" });
-      keep.push({ ...r, n: state.addr[r.v] }); // keep watching, with the new count
+      const cooling = typeof r.lastFired === "number" && Number.isFinite(r.lastFired) && (now - r.lastFired) < ADDR_COOLDOWN_SEC;
+      if (cooling) {
+        keep.push({ ...r, n: state.addr[r.v] });
+      } else {
+        fired.push({ title: "Bitline address alert", body: "New activity on " + r.v.slice(0, 8) + "…" });
+        keep.push({ ...r, n: state.addr[r.v], lastFired: now }); // keep watching, with the new count & cooldown
+      }
     } else if (r.t === "block" && state.height != null) {
       if (r.last != null && state.height > r.last) fired.push({ title: "New Bitcoin block", body: "Block " + state.height.toLocaleString("en-US") + " was just mined." });
       keep.push({ ...r, last: state.height });
@@ -182,7 +188,8 @@ export function cleanRules(input) {
       const addr = normalizeAddress(String(r.v || ""));
       if (addr && seen.addr.size < MAX_LOOKUPS.addr && !seen.addr.has(addr)) {
         seen.addr.add(addr);
-        out.push({ t: "addr", v: addr, n: Math.max(0, Math.floor(Number(r.n) || 0)) });
+        const n = Number(r.n);
+        out.push({ t: "addr", v: addr, n: Number.isFinite(n) && n >= 0 ? Math.floor(n) : 0 });
       }
     } else if (r.t === "block") addOther({ t: "block" });
   }
@@ -193,9 +200,14 @@ export function cleanRules(input) {
 // and have it send requests there. `extra` lets a deployment or a test add hosts.
 const PUSH_HOSTS = ["fcm.googleapis.com", "updates.push.services.mozilla.com", "web.push.apple.com", "wns.windows.com"];
 const PUSH_SUFFIXES = [".push.services.mozilla.com", ".push.apple.com", ".notify.windows.com"];
-export function pushEndpointOk(endpoint, extra = []) {
-  let u; try { u = new URL(endpoint); } catch { return false; }
-  if (u.protocol !== "https:" || u.username || u.password || (u.port && u.port !== "443") || endpoint.length > 1000) return false;
+export function normalizePushEndpoint(endpoint, extra = []) {
+  if (typeof endpoint !== "string" || endpoint.length > 1000) return null;
+  let u; try { u = new URL(endpoint); } catch { return null; }
+  if (u.protocol !== "https:" || u.username || u.password || u.hash || (u.port && u.port !== "443")) return null;
   const h = u.hostname.toLowerCase();
-  return PUSH_HOSTS.includes(h) || PUSH_SUFFIXES.some(x => h.endsWith(x)) || extra.includes(h);
+  if (!(PUSH_HOSTS.includes(h) || PUSH_SUFFIXES.some(x => h.endsWith(x)) || extra.includes(h))) return null;
+  return u.href;
+}
+export function pushEndpointOk(endpoint, extra = []) {
+  return !!normalizePushEndpoint(endpoint, extra);
 }

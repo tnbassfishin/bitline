@@ -10,6 +10,7 @@
     seg.style.setProperty("--x", b.offsetLeft + "px");
     seg.style.setProperty("--w", b.offsetWidth + "px");
   };
+  if (B.blockedFrame && B.blockedFrame()) return;
 
   if (!window.LightweightCharts) {
     msg.style.display = "grid";
@@ -550,12 +551,13 @@
   });
 
   // ── Saved layouts: timeframe, indicators, chart type and drawings under a name ──
-  var layouts = B.load().layouts || {};
+  var layouts = Object.assign(Object.create(null), B.load().layouts || {});
   function layOptions(sel) {
     $("clay").innerHTML = '<option value="">Layouts</option>' + Object.keys(layouts).map(function (n) { return '<option value="' + B.esc(n) + '">' + B.esc(n) + '</option>'; }).join("");
     $("clay").value = sel || "";
   }
   function layApply(n) {
+    if (!Object.prototype.hasOwnProperty.call(layouts, n)) return;
     var L = layouts[n]; if (!L) return;
     Object.assign(mode, L.mode);
     clearDraw(); draws = (L.draws || []).slice(); draws.forEach(paintDraw); saveDraw();
@@ -567,12 +569,13 @@
     layOptions();
     $("clay").addEventListener("change", function () { if (this.value) layApply(this.value); });
     $("lSave").addEventListener("click", function () {
-      var n = (window.prompt("Name this layout") || "").trim().slice(0, 30); if (!n) return;
+      var n = (window.prompt("Name this layout") || "").trim().slice(0, 30);
+      if (!n || n === "__proto__" || n === "constructor" || n === "prototype") return;
       layouts[n] = { interval: interval, mode: JSON.parse(JSON.stringify(mode)), draws: JSON.parse(JSON.stringify(draws)), range: pendingRange };
       B.save({ layouts: layouts }); layOptions(n); B.toast("Layout saved");
     });
     $("lDel").addEventListener("click", function () {
-      var n = $("clay").value; if (!n) { B.toast("Pick a layout to delete."); return; }
+      var n = $("clay").value; if (!n || !Object.prototype.hasOwnProperty.call(layouts, n)) { B.toast("Pick a layout to delete."); return; }
       delete layouts[n]; B.save({ layouts: layouts }); layOptions();
     });
   }

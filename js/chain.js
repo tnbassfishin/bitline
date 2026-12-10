@@ -215,6 +215,7 @@
     if (stale) { dropWs(); connect(); }
   });
 
+  if (B.blockedFrame && B.blockedFrame()) return;
   connect();
   pollFast(); pollSlow();
   setInterval(pollFast, 30000);

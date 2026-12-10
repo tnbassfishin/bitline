@@ -8,11 +8,13 @@
   function isFramed() {
     try { return window.self !== window.top; } catch (e) { return true; }
   }
+  var blockedFrame = false;
   function enforceFrameGuard() {
     if (!isFramed()) return true;
     if (IS_EMBED_PAGE) return true;
     var h = location.hash || "";
     if (EMBED_HASH_RE.test(h)) return true;
+    blockedFrame = true;
     document.documentElement.style.display = "none";
     try { window.top.location = window.self.location.href; } catch (e) {}
     return false;
@@ -25,6 +27,7 @@
     change: null,
     tip: null,
     isFramed: isFramed,
+    blockedFrame: function () { return blockedFrame; },
     enforceFrameGuard: enforceFrameGuard
   };
   B.routes = {}; // link handlers, e.g. B.routes.block(height), registered by each module
@@ -40,7 +43,7 @@
       var i = part.indexOf(":"); if (i < 1) return;
       var prop = part.slice(0, i).trim().toLowerCase(), val = part.slice(i + 1).trim();
       if (!Object.prototype.hasOwnProperty.call(SAFE_STYLE, prop) || !val) return;
-      if (/url\s*\(|expression\s*\(|@import|\\/i.test(val)) return;
+      if (/url\s*\(|image-set\s*\(|cross-fade\s*\(|src\s*\(|expression\s*\(|@import|[\\"']/i.test(val)) return;
       if (prop === "position" && val !== "absolute") return;
       el.style.setProperty(prop, val);
     });
@@ -64,7 +67,7 @@
   var UNITS = { USD: "dollar", EUR: "euro", GBP: "pound", JPY: "yen", CAD: "Canadian dollar", AUD: "Australian dollar", CHF: "Swiss franc" };
   B.currencies = Object.keys(SYMS);
   B.cur = { code: "USD", rate: 1 };
-  B.curUnit = function (code) { var c = code || B.cur.code; return UNITS[c] || c; };
+  B.curUnit = function (code) { var c = code || B.cur.code; return Object.prototype.hasOwnProperty.call(UNITS, c) ? UNITS[c] : c; };
   var usdN = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
   var usdN0 = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 });
   var curN, curN0;
@@ -83,7 +86,7 @@
     B.cur.code = next; B.cur.rate = rate; mkCur(); B.emit("currency", next);
   };
   B.setCurrency = function (code) {
-    if (!SYMS[code]) code = "USD";
+    if (!Object.prototype.hasOwnProperty.call(SYMS, code)) code = "USD";
     B.curPref = code; B.save({ cur: code }); B.applyCurrency();
   };
   B.fmt = {
@@ -297,8 +300,16 @@
       return u.origin + p;
     } catch (e) { return null; }
   };
+  var VIEW_NAMES = ["overview", "timechain", "market", "blocks", "mempool", "charts", "portfolio", "calc"];
+  function isValidAddr(s) {
+    if (typeof s !== "string" || s.length < 14 || s.length > 90) return false;
+    if (window.BitlineXpub && window.BitlineXpub.normalizeAddress) return !!window.BitlineXpub.normalizeAddress(s);
+    return /^(?:bc1[0-9a-z]{11,87}|[13][1-9A-HJ-NP-Za-km-z]{25,34})$/i.test(s);
+  }
   var SCHEMA = {
-    accent: str(20), chCat: str(20), chRange: str(20), cur: str(5), hsMetric: str(10), hsRange: str(5), ovRange: str(10), theme: str(5), view: str(20),
+    accent: str(20), chCat: str(20), chRange: str(20), hsMetric: str(10), hsRange: str(5), ovRange: str(10), theme: str(5),
+    cur: function (x) { return typeof x === "string" && Object.prototype.hasOwnProperty.call(SYMS, x); },
+    view: function (x) { return VIEW_NAMES.indexOf(x) >= 0; },
     poolRange: function (x) { return ["24h", "1w", "1m", "1y", "all"].indexOf(x) >= 0; },
     costBasis: function (x) { return ["fifo", "lifo", "hifo", "avg"].indexOf(x) >= 0; },
     venue: function (x) { return ["kraken", "coinbase", "okx"].indexOf(x) >= 0; },
@@ -306,7 +317,13 @@
     interval: tf, rail: bool, blockNotify: bool, clockOled: bool, tabTicker: bool, satsFirst: bool,
     hidden: listOf(str(60), 200),
     alerts: listOf(function (a) { return isObj(a) && num(a.price) && a.price > 0 && (a.dir === "above" || a.dir === "below"); }, 100),
-    netAlerts: listOf(function (a) { return isObj(a) && /^(feeBelow|feeAbove|feeCheap|height|tx|addr)$/.test(a.kind) && (num(a.v) || str(120)(a.v)) && (a.n == null || num(a.n)); }, 200),
+    netAlerts: listOf(function (a) {
+      if (!isObj(a) || (a.n != null && !num(a.n))) return false;
+      if (a.kind === "feeBelow" || a.kind === "feeAbove" || a.kind === "feeCheap" || a.kind === "height") return num(a.v);
+      if (a.kind === "tx") return typeof a.v === "string" && /^[0-9a-f]{64}$/i.test(a.v);
+      if (a.kind === "addr") return isValidAddr(a.v) && !B.looksLikeSecret(a.v);
+      return false;
+    }, 200),
     portfolio: function (x) {
       if (!Array.isArray(x)) return undefined;
       return x.filter(function (e) {
@@ -320,12 +337,12 @@
     watchlist: function (x) {
       if (!Array.isArray(x)) return undefined;
       return x.filter(function (w) {
-        return isObj(w) && (w.n == null || str(30)(w.n)) && (w.al == null || (Array.isArray(w.al) && w.al.every(str(120)))) && (w.t == null || TYPES.indexOf(w.t) >= 0) &&
-          ((str(120)(w.a) && !B.looksLikeSecret(w.a)) || (str(2000)(w.x) && w.x.length > 20 && (/^[xyztuvXYZTUV]pub|^(sh|wsh)\(/i.test(w.x.trim())) && !B.looksLikeSecret(w.x)));
+        return isObj(w) && (w.n == null || str(30)(w.n)) && (w.al == null || (Array.isArray(w.al) && w.al.every(function (s) { return str(120)(s) && !B.looksLikeSecret(s); }))) && (w.t == null || TYPES.indexOf(w.t) >= 0) &&
+          ((isValidAddr(w.a) && !B.looksLikeSecret(w.a)) || (str(2000)(w.x) && w.x.length > 20 && (/^[xyztuvXYZTUV]pub|^(sh|wsh)\(/i.test(w.x.trim())) && !B.looksLikeSecret(w.x)));
       }).slice(0, 25).map(function (w) {
         var o = {};
         if (w.n != null) o.n = w.n;
-        if (str(120)(w.a)) o.a = w.a;
+        if (isValidAddr(w.a)) o.a = w.a;
         else if (str(2000)(w.x)) o.x = w.x;
         if (w.t) o.t = w.t;
         if (Array.isArray(w.al)) o.al = w.al.slice(0, 30);

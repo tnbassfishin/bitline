@@ -433,8 +433,7 @@
     pf = pf.filter(function (x) { return x.id !== b.dataset.del; }); pfSave(); pfRender();
   });
   $("pfExport").addEventListener("click", function () {
-    var a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([JSON.stringify(pf, null, 2)], { type: "application/json" }));
-    a.download = "bitline-portfolio.json"; document.body.appendChild(a); a.click(); a.remove();
+    B.download("bitline-portfolio.json", JSON.stringify(pf, null, 2), "application/json");
   });
   $("pfImport").addEventListener("change", function () {
     var f = this.files[0]; if (!f) return;
@@ -817,7 +816,10 @@
   });
   $("shSave").addEventListener("click", function () {
     drawCard(); $("shCanvas").toBlob(function (b) {
-      var a = document.createElement("a"); a.href = URL.createObjectURL(b); a.download = "bitline-" + shMode + "-" + today() + ".png"; document.body.appendChild(a); a.click(); a.remove();
+      if (!b) return;
+      var u = URL.createObjectURL(b);
+      var a = document.createElement("a"); a.href = u; a.download = "bitline-" + shMode + "-" + today() + ".png"; document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(function () { URL.revokeObjectURL(u); }, 2000);
     });
   });
   if (navigator.canShare) {

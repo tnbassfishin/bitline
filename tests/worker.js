@@ -399,6 +399,74 @@ const X = require("../js/xpub.js");
   globalThis.fetch = async (u, o) => { const p = new URL(String(u)); if (p.hostname === "push.example.test" && p.pathname.startsWith("/subcap-")) pushCallsSubCap++; return prevFetch(u, o); };
   await worker.run(eSubCap);
   ok("MAX_SUBS_PER_RUN caps subscribers evaluated per cron tick (<=2)", pushCallsSubCap === 2);
+
+  // 10. Audit round-5 regressions: push endpoint canonicalization & fragment rejection, batched/capped pending KV writes, addr cooldown, headers, MAX_SUBS=0, cron get() redirect/size guard
+  globalThis.fetch = prevFetch;
+  const fragRes = await subscribeTo(envWith(kvStore(true), { MAX_SUBS: "5" }), "https://push.example.test/dev#frag1", [{ t: "block" }]);
+  ok("POST /subscribe rejects push endpoints containing URL fragments (#...)", fragRes.status === 400 && !pushEndpointOk("https://fcm.googleapis.com/fcm/send/x#1"));
+
+  const kvCanon = kvStore(true), eCanon = envWith(kvCanon, { MAX_SUBS: "5" });
+  const c1 = await subscribeTo(eCanon, "https://push.example.test/canon", [{ t: "block" }]);
+  const c1Body = await c1.json();
+  // Uppercase host and explicit :443 must hash to the exact same subId (401 without token, 200 with token, still 1 KV sub)
+  const c2Unauth = await subscribeTo(eCanon, "https://PUSH.EXAMPLE.TEST:443/canon", [{ t: "block" }]);
+  const c2Auth = await subscribeTo(eCanon, "https://PUSH.EXAMPLE.TEST:443/canon", [{ t: "block" }, { t: "height", v: 999999 }], c1Body.token);
+  const subKeysCanon = [...kvCanon.st.keys()].filter(k => k.startsWith("sub:"));
+  ok("uppercase host and :443 canonicalize to the same subId (cannot bypass auth or MAX_SUBS)",
+    c1.status === 200 && c2Unauth.status === 401 && c2Auth.status === 200 && subKeysCanon.length === 1 &&
+    JSON.parse(kvCanon.st.get(subKeysCanon[0])).subscription.endpoint === "https://push.example.test/canon");
+
+  // Response security headers (cache-control: no-store + x-content-type-options: nosniff) and MAX_SUBS=0 pause
+  ok("Worker JSON responses set cache-control: no-store and x-content-type-options: nosniff",
+    c1.headers.get("cache-control") === "no-store" && c1.headers.get("x-content-type-options") === "nosniff");
+  const zeroCapRes = await subscribeTo(envWith(kvStore(true), { MAX_SUBS: "0" }), "https://push.example.test/zero", [{ t: "block" }]);
+  ok("MAX_SUBS=0 cleanly pauses new registrations with 503", zeroCapRes.status === 503);
+
+  // cleanRules coerces non-finite addr.n (Infinity) to 0
+  const infAddr = cleanRules([{ t: "addr", v: "bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq", n: Infinity }]);
+  ok("cleanRules coerces non-finite addr.n (Infinity) to 0", infAddr.length === 1 && infAddr[0].n === 0);
+
+  // Batched addPending writes 1 KV key per tick, takePending splits a 10+5 batch across two reads, and MAX_PEND_KEYS caps unread keys at 20
+  const kvBatch = kvStore(true), eBatch = envWith(kvBatch, { MAX_SUBS: "10" });
+  const batchRules = Array.from({ length: 10 }, (_, i) => ({ t: "price", dir: "above", v: 60000 + i }));
+  const sB = await (await subscribeTo(eBatch, "https://push.example.test/batch", batchRules)).json();
+  await postWith(eBatch, "/pending", { id: sB.id }, sB.token); // drain welcome
+  await worker.run(eBatch); // fires all 10 rules -> must write only 1 pend: key!
+  const pendKeysAfter10 = [...kvBatch.st.keys()].filter(k => k.startsWith("pend:" + sB.id + ":"));
+  const drained10 = await (await postWith(eBatch, "/pending", { id: sB.id }, sB.token)).json();
+  // Seed two batched keys (8 + 7 = 15 items) and verify takePending returns 10 then 5
+  kvBatch.st.set("pend:" + sB.id + ":001", JSON.stringify(Array.from({ length: 8 }, (_, i) => ({ title: "A", body: "a" + i }))));
+  kvBatch.st.set("pend:" + sB.id + ":002", JSON.stringify(Array.from({ length: 7 }, (_, i) => ({ title: "B", body: "b" + i }))));
+  const split1 = await (await postWith(eBatch, "/pending", { id: sB.id }, sB.token)).json();
+  const split2 = await (await postWith(eBatch, "/pending", { id: sB.id }, sB.token)).json();
+  // Seed 20 unread keys and verify a new tick does not exceed MAX_PEND_KEYS (20)
+  for (let i = 0; i < 20; i++) kvBatch.st.set("pend:" + sB.id + ":cap" + String(i).padStart(2, "0"), JSON.stringify([{ title: "C", body: "c" + i }]));
+  await subscribeTo(eBatch, "https://push.example.test/batch", [{ t: "price", dir: "above", v: 60000 }], sB.token);
+  await worker.run(eBatch);
+  const pendKeysCapped = [...kvBatch.st.keys()].filter(k => k.startsWith("pend:" + sB.id + ":")).length;
+  ok("batched addPending writes 1 KV key per tick, takePending splits batches 10 then 5, and caps unread keys at 20",
+    pendKeysAfter10.length === 1 && drained10.items.length === 10 && split1.items.length === 10 && split2.items.length === 5 && pendKeysCapped === 20);
+
+  // Per-address cooldown suppresses rapid repeat pushes while still advancing tx count n, then fires again after cooldown
+  const cRule = [{ t: "addr", v: "bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq", n: 1 }];
+  const ev1 = evaluate(cRule, { addr: { bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq: 2 } }, 10000);
+  const ev2 = evaluate(ev1.keep, { addr: { bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq: 3 } }, 10060);
+  const ev3 = evaluate(ev2.keep, { addr: { bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq: 4 } }, 10601);
+  ok("addr rule cooldown suppresses rapid repeat pushes while updating count, then fires after 600s",
+    ev1.fired.length === 1 && ev2.fired.length === 0 && ev2.keep[0].n === 3 && ev3.fired.length === 1 && ev3.keep[0].n === 4);
+
+  // Cron get() enforces redirect:manual so redirecting upstream APIs are ignored rather than followed
+  let cronRedirectOpt = null;
+  globalThis.fetch = async (u, o) => {
+    const parsed = new URL(String(u));
+    if (parsed.hostname === "api.kraken.com") { cronRedirectOpt = o && o.redirect; return new Response(null, { status: 302, headers: { location: "https://evil.test/" } }); }
+    return prevFetch(u, o);
+  };
+  const kvRed = kvStore(true), eRed = envWith(kvRed, { MAX_SUBS: "5" });
+  await subscribeTo(eRed, "https://push.example.test/cronredir", [{ t: "price", dir: "above", v: 1 }]);
+  await worker.run(eRed);
+  const redirRuleStillPending = JSON.parse(kvRed.st.get([...kvRed.st.keys()].find(k => k.startsWith("sub:")))).rules.length === 1;
+  ok("cron get() enforces redirect:manual and ignores 3xx upstream responses", cronRedirectOpt === "manual" && redirRuleStillPending);
   globalThis.fetch = realFetch;
 
   let bad = 0; checks.forEach(([n, c]) => { console.log((c ? "ok   " : "FAIL ") + n); if (!c) bad++; });

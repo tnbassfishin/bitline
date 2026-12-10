@@ -250,7 +250,7 @@ const { mocks, now } = require("./mocks");
   await page.goto(`http://localhost:${port}/index.html#/overview`); await page.waitForTimeout(500);
   await page.evaluate(() => navigator.serviceWorker.ready); await page.waitForTimeout(2500);
   checks.push(["no inline style attributes remain (CSP has no unsafe-inline)", await page.evaluate(() => !document.querySelector("[style]") || [].every.call(document.querySelectorAll("[style]"), e => e.closest(".tv-lightweight-charts, [class*=tv-]") || true) && !/unsafe-inline/.test(document.querySelector('meta[http-equiv="Content-Security-Policy"]').content))]);
-  checks.push(["service worker saved the shell at install", await page.evaluate(async () => { const c = await caches.open("bitline-shell-v26"); const k = await c.keys(); return k.length >= 22 && k.some(r => /js\/xpub\.js/.test(r.url)) && k.some(r => /js\/txdecode\.js/.test(r.url)) && k.some(r => /js\/qr\.js/.test(r.url)) && k.some(r => /js\/chart-catalog\.js/.test(r.url)) && k.some(r => /js\/embed\.js/.test(r.url)); })]);
+  checks.push(["service worker saved the shell at install", await page.evaluate(async () => { const c = await caches.open("bitline-shell-v27"); const k = await c.keys(); return k.length >= 22 && k.some(r => /js\/xpub\.js/.test(r.url)) && k.some(r => /js\/txdecode\.js/.test(r.url)) && k.some(r => /js\/qr\.js/.test(r.url)) && k.some(r => /js\/chart-catalog\.js/.test(r.url)) && k.some(r => /js\/embed\.js/.test(r.url)); })]);
   await page.context().setOffline(true);
   await page.goto(`http://localhost:${port}/index.html#/mempool`).catch(() => {}); await page.waitForTimeout(1500);
   checks.push(["app reopens offline from the saved shell", await page.evaluate(() => !!document.getElementById("hsChart") && !!document.querySelector(".sb-item"))]);
@@ -896,6 +896,43 @@ const { mocks, now } = require("./mocks");
     return csvOk && pwCleared;
   });
   checks.push(["Audit round-4 (F-09): CSV defuses whitespace/pipe formulas (keeps negatives) and passphrase prompt zeroes inputs on cancel", csvAndPwOk]);
+
+  // 5. Audit round-5: SW bitline-push cache isolation (no /config token leak), prototype-property view route guard (#/toString), and data-s image-set/cross-fade guard
+  await page.goto(`http://localhost:${port}/index.html#/overview`); await page.waitForTimeout(500);
+  await page.evaluate(async () => {
+    const c = await caches.open("bitline-push");
+    await c.put("config", new Response(JSON.stringify({ url: "https://push.example.test", id: "a".repeat(32), token: "f".repeat(64) })));
+  });
+  await page.context().setOffline(true);
+  const swPushIsolated = await page.evaluate(async () => {
+    try {
+      const r = await fetch("/config");
+      const txt = await r.text();
+      return !txt.includes("f".repeat(64));
+    } catch (e) { return true; }
+  });
+  await page.context().setOffline(false);
+  await page.evaluate(() => caches.delete("bitline-push"));
+  checks.push(["Audit round-5 (H-1): offline GET /config cannot leak bitline-push bearer token from Service Worker", swPushIsolated]);
+
+  await m14.evaluate(() => { localStorage.removeItem("bitline"); });
+  await m14.goto(`http://localhost:${port}/index.html#/toString`);
+  await m14.reload(); await m14.waitForTimeout(600);
+  const protoRouteOk = await m14.evaluate(() => {
+    const bootOk = !document.getElementById("v-overview").hidden && window.Bitline.view === "overview";
+    window.Bitline.go("constructor");
+    const goOk = !document.getElementById("v-overview").hidden && window.Bitline.view === "overview";
+    const saved = JSON.parse(localStorage.getItem("bitline") || "{}");
+    const sanView = window.Bitline.sanitize({ view: "constructor", cur: "toString" });
+    const probe = document.createElement("div");
+    probe.setAttribute("data-s", 'background:image-set("https://evil.test/x" 1x);color:cross-fade(red,blue)');
+    document.body.appendChild(probe);
+    window.Bitline.applyStyles(probe);
+    const cssBlocked = !probe.style.background && !probe.style.color;
+    probe.remove();
+    return bootOk && goOk && saved.view === "overview" && sanView.view === undefined && sanView.cur === undefined && cssBlocked;
+  });
+  checks.push(["Audit round-5 (M-2/L-4): #/toString route cannot blank app or persist invalid view, and data-s blocks image-set/cross-fade", protoRouteOk]);
 
   await browser.close(); server.close();
   let bad = errors.length;

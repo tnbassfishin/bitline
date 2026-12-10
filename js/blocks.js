@@ -206,7 +206,7 @@
   function explorerLink(path) {
     var base = B.chainWeb ? B.chainWeb() : "https://mempool.space";
     var label = B.nodeLabel ? B.nodeLabel() : "mempool.space";
-    return '<a class="btn" href="' + esc(base + path) + '" target="_blank" rel="noopener">View on ' + esc(label) + '<svg><use href="#i-out"/></svg></a>';
+    return '<a class="btn" href="' + esc(base + path) + '" target="_blank" rel="noopener noreferrer">View on ' + esc(label) + '<svg><use href="#i-out"/></svg></a>';
   }
 
   var blkTxState = { bid: "", loaded: 0, total: 0, busy: false };

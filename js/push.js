@@ -2,6 +2,7 @@
 (function () {
   "use strict";
   var B = window.Bitline, $ = B.$, cfg = window.BITLINE_PUSH || {};
+  if ((B.blockedFrame && B.blockedFrame()) || (B.isFramed && B.isFramed())) return;
   var ready = cfg.url && cfg.publicKey && "serviceWorker" in navigator && "PushManager" in window && "Notification" in window && location.protocol === "https:";
   if (!ready) return;
   $("bgBox").hidden = false; $("noBg").hidden = true;

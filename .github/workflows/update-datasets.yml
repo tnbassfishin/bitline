@@ -97,6 +97,7 @@ jobs:
           else
             git commit -m "chore(data): refresh daily chart datasets"
             AUTH_B64=$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)
+            echo "::add-mask::${AUTH_B64}"
             GIT_CONFIG_COUNT=1 \
             GIT_CONFIG_KEY_0="http.https://github.com/.extraheader" \
             GIT_CONFIG_VALUE_0="AUTHORIZATION: basic ${AUTH_B64}" \

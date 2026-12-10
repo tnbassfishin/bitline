@@ -78,10 +78,12 @@
     if (head === "clock") { B.closeSheet(true); openClock(); return true; }
     if (Object.prototype.hasOwnProperty.call(VIEWS, head)) {
       closeClock(); B.closeSheet(true); go(head, true);
-      if (parts[1] && Object.prototype.hasOwnProperty.call(B.routes, "view:" + head)) B.routes["view:" + head](parts[1]);
+      var viewRoute = parts[1] && Object.prototype.hasOwnProperty.call(B.routes, "view:" + head) ? B.routes["view:" + head] : null;
+      if (typeof viewRoute === "function") viewRoute(parts[1]);
       return true;
     }
-    if (Object.prototype.hasOwnProperty.call(B.routes, head) && parts[1]) { B.routes[head](parts[1], parts[2]); return true; }
+    var routeFn = parts[1] && Object.prototype.hasOwnProperty.call(B.routes, head) ? B.routes[head] : null;
+    if (typeof routeFn === "function") { routeFn(parts[1], parts[2]); return true; }
     return false;
   }
   window.addEventListener("popstate", route);

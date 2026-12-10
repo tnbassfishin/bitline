@@ -7,8 +7,11 @@ const types = { ".html": "text/html", ".js": "text/javascript", ".css": "text/cs
 const { mocks, now } = require("./mocks");
 
 (async () => {
+  const rootDir = path.resolve(root);
   const server = http.createServer((q, r) => {
-    let f = path.join(root, decodeURIComponent(q.url.split("?")[0])); if (f.endsWith("/")) f += "index.html";
+    let rel = decodeURIComponent(q.url.split("?")[0]); if (rel.endsWith("/")) rel += "index.html";
+    const f = path.resolve(rootDir, "." + rel);
+    if (f !== rootDir && !f.startsWith(rootDir + path.sep)) { r.writeHead(403); r.end(); return; }
     fs.readFile(f, (e, d) => { if (e) { r.writeHead(404); r.end(); return; } r.writeHead(200, { "content-type": types[path.extname(f)] || "application/octet-stream" }); r.end(d); });
   }).listen(0);
   const port = server.address().port;
@@ -256,7 +259,8 @@ const { mocks, now } = require("./mocks");
   await down.addInitScript(() => { window.WebSocket = function () { this.close = () => {}; this.send = () => {}; }; });
   await down.route(/^https?:\/\/(?!localhost|127\.0\.0\.1)/, route => {
     const u = route.request().url();
-    const m = /blockchain\.info/.test(u) ? null : mocks.find(x => x[0].test(u));
+    const isBlockchainInfo = (() => { try { return new URL(u).hostname === "api.blockchain.info"; } catch { return false; } })();
+    const m = isBlockchainInfo ? null : mocks.find(x => x[0].test(u));
     if (!m) return route.abort();
     route.fulfill({ contentType: "application/json", headers: { "access-control-allow-origin": "*" }, body: JSON.stringify(m[1](route.request().url())) });
   });

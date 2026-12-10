@@ -317,10 +317,16 @@
   })();
 
   // ── Section jump bar, clickable blocks and clickable tiles ──
+  function findSec(name) {
+    if (!name) return null;
+    var secs = root.querySelectorAll(".sec[data-sec]");
+    for (var i = 0; i < secs.length; i++) if (secs[i].dataset.sec === name) return secs[i];
+    return null;
+  }
   function syncJumps() {
     var any = false;
     [].forEach.call($("ovJumps").querySelectorAll("button[data-jump]"), function (b) {
-      var sec = root.querySelector('.sec[data-sec="' + b.dataset.jump.replace(/"/g, '\\"') + '"]');
+      var sec = findSec(b.dataset.jump);
       var off = !sec || sec.classList.contains("cz-off");
       b.hidden = off;
       if (!off) any = true;
@@ -329,7 +335,7 @@
   }
   $("ovJumps").addEventListener("click", function (e) {
     var b = e.target.closest("button[data-jump]"); if (!b) return;
-    var sec = root.querySelector('.sec[data-sec="' + b.dataset.jump.replace(/"/g, '\\"') + '"]');
+    var sec = findSec(b.dataset.jump);
     if (sec && !sec.classList.contains("cz-off")) sec.scrollIntoView({ behavior: "smooth", block: "start" });
   });
   B.on("customize", syncJumps);
@@ -661,7 +667,7 @@
   B.on("price", function (p) { queue(); if (Math.abs(p - lastChartPrice) / p > 0.001) { lastChartPrice = p; queueChart(); } });
   var CURNAMES = { USD: "US dollars", EUR: "Euros", GBP: "British pounds", JPY: "Japanese yen", CAD: "Canadian dollars", AUD: "Australian dollars", CHF: "Swiss francs" };
   B.on("currency", function (c) {
-    $("ovCurName").textContent = "· " + (CURNAMES[c] || c).replace(/s$/, "").replace("British pound", "British pound");
+    $("ovCurName").textContent = "· " + (CURNAMES[c] || c).replace(/s$/, "");
     $("cUsdName").textContent = CURNAMES[c] || c; $("cUsdCode").textContent = c;
     renderPresets();
     lastEdited = "cBtc"; convert("cBtc"); queue(); queueChart();

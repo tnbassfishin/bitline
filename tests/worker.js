@@ -87,14 +87,15 @@ const X = require("../js/xpub.js");
   };
   const pushes = [], realFetch = globalThis.fetch;
   globalThis.fetch = async (u, o) => {
-    u = String(u);
-    if (u.includes("kraken.com")) return new Response(JSON.stringify({ result: { XXBTZUSD: { c: ["71000", "1"] } } }));
-    if (u.includes("fees/recommended")) return new Response(JSON.stringify({ fastestFee: 12 }));
-    if (u.includes("blocks/tip/height")) return new Response("900001");
-    if (u.includes("push.example.test")) {
-      pushes.push({ u, o });
-      if (/\/redir/.test(u)) return new Response(null, { status: 302, headers: { location: "https://evil.test/" } });
-      return new Response(null, { status: /\/fake/.test(u) ? 404 : 201 });
+    const parsed = new URL(String(u));
+    const host = parsed.hostname, p = parsed.pathname;
+    if (host === "api.kraken.com") return new Response(JSON.stringify({ result: { XXBTZUSD: { c: ["71000", "1"] } } }));
+    if (host === "mempool.space" && p.endsWith("/fees/recommended")) return new Response(JSON.stringify({ fastestFee: 12 }));
+    if (host === "mempool.space" && p.endsWith("/blocks/tip/height")) return new Response("900001");
+    if (host === "push.example.test") {
+      pushes.push({ u: parsed.href, o });
+      if (p.startsWith("/redir")) return new Response(null, { status: 302, headers: { location: "https://evil.test/" } });
+      return new Response(null, { status: p.startsWith("/fake") ? 404 : 201 });
     }
     return new Response("{}", { status: 404 });
   };
@@ -271,7 +272,8 @@ const X = require("../js/xpub.js");
   // 8. Optional edge-cached public data proxy routes
   const eProxy = envWith(kvStore(true));
   globalThis.fetch = async (u) => {
-    if (/alternative\.me\/fng/.test(String(u))) return new Response(JSON.stringify({ data: [{ value: "62" }] }), { status: 200 });
+    const parsed = new URL(String(u));
+    if (parsed.hostname === "api.alternative.me" && parsed.pathname.startsWith("/fng")) return new Response(JSON.stringify({ data: [{ value: "62" }] }), { status: 200 });
     return new Response("unexpected", { status: 500 });
   };
   const pOk = await worker.default.fetch(new Request("https://w.example/proxy/fng", { method: "GET" }), eProxy);
@@ -313,9 +315,10 @@ const X = require("../js/xpub.js");
   let proxyRedirectOpt = null;
   globalThis.fetch = async (u, o) => {
     proxyRedirectOpt = o && o.redirect;
-    if (/alternative\.me/.test(String(u))) return new Response(null, { status: 302, headers: { location: "https://evil.test/" } });
-    if (/coingecko\.com\/api\/v3\/global/.test(String(u))) return new Response("<html>not json</html>", { status: 200 });
-    if (/deribit\.com/.test(String(u))) return new Response('{"big":"' + "a".repeat(2 * 1024 * 1024 + 64) + '"}', { status: 200 });
+    const parsed = new URL(String(u));
+    if (parsed.hostname === "api.alternative.me") return new Response(null, { status: 302, headers: { location: "https://evil.test/" } });
+    if (parsed.hostname === "api.coingecko.com" && parsed.pathname.startsWith("/api/v3/global")) return new Response("<html>not json</html>", { status: 200 });
+    if (parsed.hostname === "www.deribit.com") return new Response('{"big":"' + "a".repeat(2 * 1024 * 1024 + 64) + '"}', { status: 200 });
     return new Response("{}", { status: 404 });
   };
   const pRedir = await worker.default.fetch(new Request("https://w.example/proxy/fng", { method: "GET" }), eProxy);
@@ -359,9 +362,9 @@ const X = require("../js/xpub.js");
   const sZom = await (await subscribeTo(eZom, "https://push.example.test/zombie", [{ t: "block" }])).json();
   let curHeight = 900010;
   globalThis.fetch = async (u, o) => {
-    const s = String(u);
-    if (s.includes("blocks/tip/height")) return new Response(String(curHeight));
-    if (s.includes("push.example.test/zombie")) return new Response(null, { status: 500 });
+    const parsed = new URL(String(u));
+    if (parsed.hostname === "mempool.space" && parsed.pathname.endsWith("/blocks/tip/height")) return new Response(String(curHeight));
+    if (parsed.hostname === "push.example.test" && parsed.pathname === "/zombie") return new Response(null, { status: 500 });
     return prevFetch(u, o);
   };
   await worker.run(eZom); // records baseline block height (no push yet)
@@ -393,7 +396,7 @@ const X = require("../js/xpub.js");
   const kvSubCap = kvStore(true), eSubCap = envWith(kvSubCap, { MAX_SUBS: "10", MAX_SUBS_PER_RUN: "2" });
   for (let i = 0; i < 5; i++) await subscribeTo(eSubCap, "https://push.example.test/subcap-" + i, [{ t: "price", dir: "above", v: 70000 }]);
   let pushCallsSubCap = 0;
-  globalThis.fetch = async (u, o) => { if (String(u).includes("push.example.test/subcap-")) pushCallsSubCap++; return prevFetch(u, o); };
+  globalThis.fetch = async (u, o) => { const p = new URL(String(u)); if (p.hostname === "push.example.test" && p.pathname.startsWith("/subcap-")) pushCallsSubCap++; return prevFetch(u, o); };
   await worker.run(eSubCap);
   ok("MAX_SUBS_PER_RUN caps subscribers evaluated per cron tick (<=2)", pushCallsSubCap === 2);
   globalThis.fetch = realFetch;

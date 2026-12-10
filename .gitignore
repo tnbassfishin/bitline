@@ -8,3 +8,8 @@ worker/node_modules/
 shots/
 worker/.vapid-private.jwk
 worker/.id-hmac.secret
+worker/.dev.vars
+.env
+.env.*
+*.pem
+*.key

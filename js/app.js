@@ -67,6 +67,23 @@
   // ── Links: #/charts, #/clock, #/block/900000, #/tx/<id>, #/address/<a>, #/chart/hash/1year ──
   B.setHash = function (path) { try { history.replaceState(null, "", "#/" + path); } catch (e) {} };
   function safeDecode(s) { try { return decodeURIComponent(s); } catch (e) { return null; } }
+  function callViewRoute(head, arg) {
+    if (!arg) return;
+    if (head === "market" && typeof B.routes["view:market"] === "function") B.routes["view:market"](arg);
+    else if (head === "overview" && typeof B.routes["view:overview"] === "function") B.routes["view:overview"](arg);
+  }
+  function callRoute(head, a, b) {
+    if (!a) return false;
+    var fn = null;
+    if (head === "block") fn = B.routes.block;
+    else if (head === "tx") fn = B.routes.tx;
+    else if (head === "address") fn = B.routes.address;
+    else if (head === "chart") fn = B.routes.chart;
+    else if (head === "embed") fn = B.routes.embed;
+    if (typeof fn !== "function") return false;
+    fn(a, b);
+    return true;
+  }
   function route() {
     if (B.enforceFrameGuard && !B.enforceFrameGuard()) return false;
     var raw = location.hash.replace(/^#\/?/, "").split("/");
@@ -78,13 +95,10 @@
     if (head === "clock") { B.closeSheet(true); openClock(); return true; }
     if (Object.prototype.hasOwnProperty.call(VIEWS, head)) {
       closeClock(); B.closeSheet(true); go(head, true);
-      var viewRoute = parts[1] && Object.prototype.hasOwnProperty.call(B.routes, "view:" + head) ? B.routes["view:" + head] : null;
-      if (typeof viewRoute === "function") viewRoute(parts[1]);
+      callViewRoute(head, parts[1]);
       return true;
     }
-    var routeFn = parts[1] && Object.prototype.hasOwnProperty.call(B.routes, head) ? B.routes[head] : null;
-    if (typeof routeFn === "function") { routeFn(parts[1], parts[2]); return true; }
-    return false;
+    return callRoute(head, parts[1], parts[2]);
   }
   window.addEventListener("popstate", route);
   window.addEventListener("hashchange", route);

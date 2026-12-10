@@ -200,7 +200,7 @@
   };
 
   B.on("node", function () {
-    blockCache = {};
+    blockCache = new Map();
     dropWs();
     C.vbps = null; changed("vbps");
     connect();

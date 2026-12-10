@@ -24,7 +24,7 @@ self.addEventListener("fetch", function (e) {
   const path = url.pathname;
   if (req.headers.has("range") || /\.(?:mp4|webm|m4v|mov)$/i.test(path)) return; // let browser stream video range requests natively
   const isHtml = req.mode === "navigate" || /\/$|\.html$/i.test(path);
-  const isImmutable = /\/fonts\/|\/js\/vendor\/|\.(?:woff2|png|svg|ico)$/i.test(path);
+  const isImmutable = path.indexOf("/fonts/") >= 0 || path.indexOf("/js/vendor/") >= 0 || /\.(?:woff2|png|svg|ico)$/i.test(path);
   const isAsset = /\.(?:css|js|webmanifest)$/i.test(path);
 
   if (isImmutable) {
@@ -71,6 +71,7 @@ function pushUrlAllowed(raw) {
   } catch (e) { return false; }
 }
 self.addEventListener("message", function (e) {
+  if (e.origin !== location.origin) return;
   if (!e.data || !e.source || !e.source.url) return;
   try {
     const src = new URL(e.source.url);

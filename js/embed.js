@@ -160,17 +160,26 @@
       '<textarea id="emCode" class="bc-hex" rows="3" readonly></textarea>' +
       '<div class="sheet-actions" data-s="margin-top:10px"><a class="btn" id="emPrev" href="#" target="_blank" rel="noopener">Preview widget<svg><use href="#i-out"/></svg></a><span class="tb-space"></span><button class="btn primary" id="emCopy" type="button">Copy iframe code</button></div>';
 
+    var KINDS = { price: "price", mempool: "mempool", halving: "halving", chart: "chart" };
     var kSel = $("emKind"), cSel = $("emChart"), cRow = $("emChartRow"), codeEl = $("emCode"), prevEl = $("emPrev");
-    kSel.value = kind;
-    if (chartId && cSel.querySelector('option[value="' + chartId.replace(/"/g, "") + '"]')) cSel.value = chartId;
+    kSel.value = Object.prototype.hasOwnProperty.call(KINDS, kind) ? KINDS[kind] : "price";
+    for (var oi = 0; oi < cSel.options.length; oi++) {
+      if (cSel.options[oi].value === chartId) { cSel.value = chartId; break; }
+    }
     function sync() {
-      var k = kSel.value;
+      var k = Object.prototype.hasOwnProperty.call(KINDS, kSel.value) ? KINDS[kSel.value] : "price";
       cRow.hidden = k !== "chart";
-      var hash = k === "chart" ? "#/embed/chart/" + encodeURIComponent(cSel.value) : "#/embed/" + k;
+      var chosenChart = null;
+      if (k === "chart") {
+        for (var ci = 0; ci < cat.length; ci++) {
+          if (cat[ci].id === cSel.value) { chosenChart = cat[ci].id; break; }
+        }
+      }
+      var hash = k === "chart" ? "#/embed/chart/" + encodeURIComponent(chosenChart || "power-law") : "#/embed/" + k;
       var url = embedPageUrl(hash);
       var h = k === "chart" ? 320 : 210;
-      codeEl.value = '<iframe src="' + url + '" width="100%" height="' + h + '" frameborder="0" loading="lazy" title="Bitline Bitcoin widget"></iframe>';
-      prevEl.href = url;
+      codeEl.value = '<iframe src="' + esc(url) + '" width="100%" height="' + h + '" frameborder="0" loading="lazy" title="Bitline Bitcoin widget"></iframe>';
+      prevEl.setAttribute("href", "embed.html" + hash);
     }
     kSel.addEventListener("change", sync);
     cSel.addEventListener("change", sync);

@@ -1,0 +1,10 @@
+# Default repository owner for all changes
+* @tnbassfishin
+
+# Security-sensitive paths
+/.github/ @tnbassfishin
+/worker/ @tnbassfishin
+/scripts/ @tnbassfishin
+/SECURITY.md @tnbassfishin
+/sw.js @tnbassfishin
+/_headers @tnbassfishin

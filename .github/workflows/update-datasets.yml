@@ -3,28 +3,94 @@ on:
   schedule:
     - cron: "23 */6 * * *"
   workflow_dispatch:
-permissions:
-  contents: write
+permissions: {}
+concurrency:
+  group: update-datasets
+  cancel-in-progress: false
 jobs:
-  update:
+  fetch:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
       - name: Fetch daily datasets
         env:
           BGEOMETRICS_TOKEN: ${{ secrets.BGEOMETRICS_TOKEN }}
         run: node scripts/fetch-datasets.mjs
+      - name: Upload fetched datasets
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: datasets
+          path: data/*.json
+          retention-days: 1
+          if-no-files-found: error
+
+  commit:
+    needs: fetch
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - name: Download fetched datasets
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: datasets
+          path: _staged_data
+      - name: Validate and stage datasets
+        run: |
+          node -e '
+            const fs = require("node:fs");
+            const path = require("node:path");
+            const allowed = new Set([
+              "derivatives.json", "etf-issuers.json", "etf.json", "hodl.json",
+              "macro.json", "onchain.json", "protocol.json", "treasuries.json"
+            ]);
+            const maxBytes = 25 * 1024 * 1024;
+            const entries = fs.readdirSync("_staged_data");
+            if (!entries.length) throw new Error("No staged datasets found");
+            for (const name of entries) {
+              if (!allowed.has(name)) throw new Error(`Unexpected staged file: ${name}`);
+              const src = path.join("_staged_data", name);
+              const st = fs.lstatSync(src);
+              if (!st.isFile() || st.isSymbolicLink()) throw new Error(`Not a regular file: ${name}`);
+              if (st.size === 0 || st.size > maxBytes) throw new Error(`Invalid size for ${name}: ${st.size}`);
+              const parsed = JSON.parse(fs.readFileSync(src, "utf8"));
+              if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+                throw new Error(`Dataset ${name} is not a JSON object`);
+              }
+              fs.copyFileSync(src, path.join("data", name));
+            }
+            fs.rmSync("_staged_data", { recursive: true, force: true });
+          '
       - name: Commit updated datasets
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add data/*.json
+          git add -- data/*.json
           if git diff --cached --quiet; then
             echo "No dataset changes to commit."
           else
             git commit -m "chore(data): refresh daily chart datasets"
-            git push
+            AUTH_B64=$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)
+            GIT_CONFIG_COUNT=1 \
+            GIT_CONFIG_KEY_0="http.https://github.com/.extraheader" \
+            GIT_CONFIG_VALUE_0="AUTHORIZATION: basic ${AUTH_B64}" \
+            git push origin HEAD:refs/heads/main
           fi
